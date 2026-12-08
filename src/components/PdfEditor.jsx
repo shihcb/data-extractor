@@ -1441,6 +1441,12 @@ export default function PdfEditor({ active }) {
           const px = canvas.width;
           canvas.width = canvas.height = 0;
           page.cleanup();
+          // Decoded before it replaces the old picture (swapped in raw, a
+          // big page's picture was decoded as it was drawn: a blank frame,
+          // or a long one, as the page sharpened)
+          const pre = new Image();
+          pre.src = url;
+          await pre.decode().catch(() => {});
           if (stale || viewRef.current !== open) {
             URL.revokeObjectURL(url);
             return;
