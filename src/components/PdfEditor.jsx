@@ -2427,6 +2427,9 @@ export default function PdfEditor({ active }) {
   const swapTimer = useRef(null);
   const [swapping, setSwapping] = useState(null); // 'add' | 'find' while the other one shuts
   const openPanel = (which) => {
+    // Already on its way (the other one still shutting): let it come in its
+    // turn — opened now, both panels moved at once (a line tapped, Ctrl + F)
+    if (swapping === which) return;
     clearTimeout(swapTimer.current);
     const other = which === 'add' ? findOpen : adding;
     const open = () => {
