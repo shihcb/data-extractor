@@ -94,6 +94,18 @@ export function shareFiles(files) {
 // straight into building a PDF, the page froze before the spinner came,
 // and its glide played only after the save was done — the button bulged
 // once it had already turned green)
+// A drag that really left its drop box (not just crossed onto a child):
+// Safari often gives dragleave no relatedTarget, so the highlight went off
+// and on again (easing each time) as a file was dragged over the cards —
+// where the pointer is decides when it can't say
+export function dragLeft(e) {
+  const box = e.currentTarget;
+  if (e.relatedTarget) return !box.contains(e.relatedTarget);
+  const r = box.getBoundingClientRect();
+  const { clientX: x, clientY: y } = e;
+  return (x === 0 && y === 0) || x <= r.left || x >= r.right || y <= r.top || y >= r.bottom;
+}
+
 export const workShown = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
 export async function saveFiles(entries) {

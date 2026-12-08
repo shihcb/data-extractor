@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, ImageUp, X } from 'lucide-react';
 import { IMAGE_FORMATS, encodeImage, estimateImage, jpegsToPdf, loadImage, makeThumb, targetSize } from '../imageConvert';
-import { baseName, copyImageBlob, isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, saveFiles, shortName, uniqueNamer, workShown, useDoneFlags, usePastedFiles } from '../utils';
+import { baseName, copyImageBlob, isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, dragLeft, saveFiles, shortName, uniqueNamer, workShown, useDoneFlags, usePastedFiles } from '../utils';
 import { carryOver, readMeta, writeMeta } from '../exif';
 import { MOTION_MS, fadeInOnLoad } from '../motion';
 import { useToast } from '../toastContext';
@@ -307,7 +307,7 @@ function ConvertImages({ active }) {
   };
 
   const onDragLeave = (e) => {
-    if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false);
+    if (dragLeft(e)) setDragging(false);
   };
 
 

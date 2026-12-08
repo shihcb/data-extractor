@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { ChevronLeft, ChevronRight, ImageUp, X } from 'lucide-react';
 import { GROUPS, applyFields, readFields, readMeta, sizeText, writeMeta, writeTiff } from '../exif';
 import { loadImage, makeThumb } from '../imageConvert';
-import { isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, saveFiles, shortName, uniqueNamer, workShown, useDoneFlags, usePastedFiles } from '../utils';
+import { isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, dragLeft, saveFiles, shortName, uniqueNamer, workShown, useDoneFlags, usePastedFiles } from '../utils';
 import { MOTION_MS, fadeInOnLoad } from '../motion';
 import { whenStill } from '../engine';
 import { useToast } from '../toastContext';
@@ -301,7 +301,7 @@ export default function MetaEditor({ active }) {
   };
 
   const onDragLeave = (e) => {
-    if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false);
+    if (dragLeft(e)) setDragging(false);
   };
 
   // One photo's details (the one leaving keeps its own while it goes)

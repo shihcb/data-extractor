@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ClipboardPaste, Copy, ImageUp } from 'lucide-react';
 import QRCode from 'qrcode';
 import jsQR from 'jsqr';
-import { copyImageBlob, copyText, isImageFile, keepFocus, readClipboard, saveFiles, shortName, touchFirst, useDoneFlags, usePastedFiles } from '../utils';
+import { copyImageBlob, copyText, isImageFile, keepFocus, readClipboard, dragLeft, saveFiles, shortName, touchFirst, useDoneFlags, usePastedFiles } from '../utils';
 import { loadImage } from '../imageConvert';
 import { MOTION_MS, flashOutline } from '../motion';
 import { useToast } from '../toastContext';
@@ -373,7 +373,7 @@ function ScanQr({ active }) {
         innerClassName="drop-box qr-scan-box"
         onClick={() => { if (!camera) inputRef.current?.click(); }}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }}
+        onDragLeave={(e) => { if (dragLeft(e)) setDragging(false); }}
         onDrop={(e) => { e.preventDefault(); setDragging(false); scanFiles(e.dataTransfer?.files || []); }}
         role="button"
         tabIndex={0}

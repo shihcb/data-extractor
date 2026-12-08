@@ -4,7 +4,7 @@ import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, 
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel } from '../ocr';
 import { findIn, replaceIn } from '../findText';
 import { removeText } from '../pdfText';
-import { baseName, canvasToBlob, isPdfFile, loadLibrary, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
+import { baseName, canvasToBlob, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
 import { MOTION, MOTION_MS, canAnimate, motionEase, prefersReducedMotion } from '../motion';
 import { whenStill } from '../engine';
 import { useToast } from '../toastContext';
@@ -2663,7 +2663,7 @@ export default function PdfEditor({ active }) {
         // Empty: anywhere opens the picker; with a PDF, only the space around it
         onClick={(e) => { if (!doc || e.target === e.currentTarget || e.target === scrollRef.current || e.target.classList.contains('pdf-drop-inner')) inputRef.current?.click(); }}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false); }}
+        onDragLeave={(e) => { if (dragLeft(e)) setDragging(false); }}
         onDrop={(e) => { e.preventDefault(); setDragging(false); openFile(e.dataTransfer?.files || []); }}
         aria-label="Open a PDF"
       >
