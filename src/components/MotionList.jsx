@@ -165,8 +165,11 @@ export default function MotionList({ items, getKey, renderItem, variant = 'rows'
   // loaded and faded in again — the page flashed as it started to go.
   // Spotted here, while rendering, not after: by then React has already
   // taken the old element away.
+  const keySet = new Set(items.map(getKey));
+  // A key that's back (undone mid-leave) is one of the items again, not a
+  // leaving copy too: left in both, it was drawn twice under one key
+  keySet.forEach(key => exiting.current.delete(key));
   if (prevKeys.current && containerRef.current && canAnimate(containerRef.current)) {
-    const keySet = new Set(items.map(getKey));
     prevKeys.current.forEach((key, index) => {
       if (keySet.has(key) || exiting.current.has(key)) return;
       const pos = positions.current.get(key);
