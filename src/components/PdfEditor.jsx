@@ -128,6 +128,13 @@ function colorsIn(source, x, y, w, h) {
 }
 
 const rgbCss = (c) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+// How opaque a CSS colour is (0 for 'transparent' or anything unread)
+const alphaOf = (c) => {
+  const m = /rgba?\(([^)]*)\)/.exec(c || '');
+  if (!m) return 0;
+  const parts = m[1].split(/[\s,/]+/).filter(Boolean);
+  return parts.length > 3 ? parseFloat(parts[3]) : 1;
+};
 
 // Characters the standard fonts can't write become "?" (they only cover
 // Western European letters and common symbols).
@@ -873,27 +880,45 @@ function TextItem({ edited, editStyle, plainStyle, content, className, ...rest }
     const el = ref.current;
     if (!el || was.current === edited) return;
     was.current = edited;
+    // Changed back mid-way (undone while it came in, redone while it went):
+    // carried on from how the patch and the words are drawn now. Started
+    // over, the words flashed to full and faded, or the patch vanished and
+    // showed the old words before fading back in
+    const w = el.firstElementChild;
+    const midway = anims.current.some(a => a.playState === 'running');
+    let patchFrom = null;
+    let patchOn = edited ? 0 : 1;
+    let wordsOn = edited ? 0 : 1;
+    if (midway) {
+      const cs = getComputedStyle(el);
+      patchFrom = { backgroundColor: cs.backgroundColor, boxShadow: cs.boxShadow };
+      const full = alphaOf(kept.current.style.background);
+      // (a patch that covers nothing has nothing to wait for)
+      patchOn = full ? Math.min(1, alphaOf(cs.backgroundColor) / full) : (edited ? 1 : 0);
+      // (new words in a fresh element aren't drawn yet: from nothing)
+      wordsOn = w && w.getAnimations().length ? +getComputedStyle(w).opacity : (edited ? 0 : 1);
+    }
     stopAll();
     if (!canAnimate(el)) {
       setLeaving(false);
       bump(n => n + 1); // (drawn as it is now, not as it was)
       return;
     }
-    const patch = (from, to, opts) => el.animate([
-      { backgroundColor: from ? kept.current.style.background : 'transparent', boxShadow: from ? kept.current.style.boxShadow : 'none' },
-      { backgroundColor: to ? kept.current.style.background : 'transparent', boxShadow: to ? kept.current.style.boxShadow : 'none' },
-    ], opts);
-    const words = (from, to, opts) => el.firstElementChild?.animate([{ opacity: from }, { opacity: to }], opts);
+    const on = { backgroundColor: kept.current.style.background, boxShadow: kept.current.style.boxShadow };
+    const off = { backgroundColor: 'transparent', boxShadow: 'none' };
     if (edited) {
       setLeaving(false);
+      const patchGoes = !midway || patchOn < 0.99;
       anims.current = [
-        patch(false, true, { ...MOTION, fill: 'backwards' }),
-        words(0, 1, { ...MOTION, delay: MOTION.duration, fill: 'backwards' }),
+        patchGoes && el.animate([patchFrom ?? off, on], { ...MOTION, fill: 'backwards' }),
+        w?.animate([{ opacity: wordsOn }, { opacity: 1 }], { ...MOTION, delay: patchGoes ? MOTION.duration : 0, fill: 'backwards' }),
       ].filter(Boolean);
     } else {
       setLeaving(true);
-      const last = patch(true, false, { ...MOTION, delay: MOTION.duration, fill: 'forwards' });
-      anims.current = [words(1, 0, { ...MOTION, fill: 'forwards' }), last].filter(Boolean);
+      const wordsGo = !!w && wordsOn > 0.01;
+      const first = wordsGo && w.animate([{ opacity: wordsOn }, { opacity: 0 }], { ...MOTION, fill: 'forwards' });
+      const last = el.animate([patchFrom ?? on, off], { ...MOTION, delay: midway && !wordsGo ? 0 : MOTION.duration, fill: 'forwards' });
+      anims.current = [first, last].filter(Boolean);
       last.finished.then(() => { if (!was.current && anims.current.includes(last)) setLeaving(false); }, () => {});
     }
   }, [edited]);
