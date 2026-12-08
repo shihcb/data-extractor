@@ -4,6 +4,20 @@ import './index.css'
 import App from './App.jsx'
 import { MOTION, prefersReducedMotion } from './motion.js'
 
+// A box that only clips (overflow hidden: a tab area mid-push, a panel or
+// box easing its height) is never scrolled: focus landing inside one (Tab
+// into a tab sliding in, focus handed on mid-ease) made the browser scroll
+// it to show the button, and the whole pane leapt 294px in a frame. Put
+// back as the scroll is heard, before the frame is drawn. Each axis on its
+// own (the tab bar scrolls sideways, but never up and down)
+document.addEventListener('scroll', (e) => {
+  const el = e.target
+  if (!(el instanceof Element) || (!el.scrollTop && !el.scrollLeft)) return
+  const cs = getComputedStyle(el)
+  if (el.scrollLeft && (cs.overflowX === 'hidden' || cs.overflowX === 'clip')) el.scrollLeft = 0
+  if (el.scrollTop && (cs.overflowY === 'hidden' || cs.overflowY === 'clip')) el.scrollTop = 0
+}, true)
+
 // The opening spinner (index.html, financial-dashboard's boot) goes once the
 // app has drawn and its fonts are in: it fades out as the app fades in, on
 // the shared curve. Never kept past 3s.
