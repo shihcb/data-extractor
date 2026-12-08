@@ -2885,6 +2885,7 @@ export default function PdfEditor({ active }) {
         onTrash={selectedItem ? deleteSelected : close}
         trashDisabled={!doc}
         trashTitle={selectedItem ? 'Delete this text' : 'Close the PDF'}
+        trashKeepsKeys={!!selectedItem}
         held={!!doc}
       >
         <div className="tool-meta tool-stats" aria-live="polite">

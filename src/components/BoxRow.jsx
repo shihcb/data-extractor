@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { Redo2, Trash2, Undo2 } from 'lucide-react';
-import { workHeld } from '../utils';
+import { keepFocus, workHeld } from '../utils';
 import FlipRow from './FlipRow';
 
 // The row right under a tab's box: undo · redo on the left, the tab's input
@@ -14,7 +14,7 @@ import FlipRow from './FlipRow';
 // emptied box looks as it did at first, Ctrl + Z still undoing), and the
 // stats fade out in place. The case converter doesn't
 // pass it: its row stays as it is.
-export default function BoxRow({ history, actions, children, end, onTrash, trashDisabled, trashTitle = 'Clear', held, empty = false }) {
+export default function BoxRow({ history, actions, children, end, onTrash, trashDisabled, trashTitle = 'Clear', trashKeepsKeys = false, held, empty = false }) {
   const ref = useRef(null);
   const id = useRef({});
   const lastFocus = useRef(null);
@@ -65,7 +65,13 @@ export default function BoxRow({ history, actions, children, end, onTrash, trash
       <div className="box-row-mid">{actions ? <FlipRow>{actions}</FlipRow> : null}</div>
       <div className={`box-row-side box-row-end ${quiet ? 'quiet' : ''}`} {...sides}>
         {end}
-        <button className="btn btn-icon box-trash" onClick={press(onTrash)} disabled={trashDisabled} title={trashTitle} aria-label={trashTitle}>
+        {/* (trashKeepsKeys: the keys stay where they are as it's pressed — the
+            PDF editor's line being typed goes in one step, not saved first) */}
+        <button
+          className="btn btn-icon box-trash"
+          onMouseDown={trashKeepsKeys ? keepFocus : undefined}
+          onPointerDown={trashKeepsKeys ? keepFocus : undefined}
+          onClick={press(onTrash)} disabled={trashDisabled} title={trashTitle} aria-label={trashTitle}>
           <Trash2 size={14} />
         </button>
       </div>
