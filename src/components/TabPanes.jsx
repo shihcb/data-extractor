@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { MOTION_MS, MOTION_EASING, canAnimate } from '../motion';
 import { animateTo, isMoving, naturalSize } from '../engine';
+import { trackEasedHeight } from '../heightMotion';
 
 // Ported from instagram-follower-checker's instructions steps: every pane
 // sits in the same spot (stacked) and stays mounted, so each tab keeps its
@@ -49,7 +50,8 @@ export default function TabPanes({ tabs, active, children }) {
       return;
     }
 
-    animateTo(container, 'height', naturalSize(container, 'height'), { from: fromHeight });
+    container._heightTo = naturalSize(container, 'height');
+    animateTo(container, 'height', container._heightTo, { from: fromHeight });
 
     const w = container.clientWidth;
     const dir = order(active) > order(oldKey) ? 1 : -1;
@@ -87,10 +89,14 @@ export default function TabPanes({ tabs, active, children }) {
     const container = containerRef.current;
     if (typeof ResizeObserver !== 'function') return undefined;
     const ro = new ResizeObserver(() => {
-      if (isMoving(container, 'height')) animateTo(container, 'height', naturalSize(container, 'height'));
+      if (!isMoving(container, 'height')) return;
+      container._heightTo = naturalSize(container, 'height');
+      animateTo(container, 'height', container._heightTo);
     });
     Object.values(paneRefs.current).forEach(p => p && ro.observe(p));
-    return () => ro.disconnect();
+    // (where it's headed counts for the page's glide to top)
+    const untrack = trackEasedHeight(container, () => container._heightTo ?? container.offsetHeight);
+    return () => { ro.disconnect(); untrack(); };
   }, []);
 
   return (

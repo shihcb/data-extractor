@@ -1,3 +1,5 @@
+import { isMoving } from './engine';
+
 // Height easing for boxes that hold other boxes (AutoHeight, Collapse).
 //
 // One ResizeObserver watches every box's content, so all the sizes that
@@ -64,9 +66,22 @@ export function registerHeightBox(c) {
 // from its first frame instead of chasing it once it has moved.
 export function heightStillToCome() {
   let d = 0;
+  const outer = [...eased].filter(([el]) => isMoving(el, 'height'));
+  outer.forEach(([el, to]) => { d += to() - el.offsetHeight; });
   boxes.forEach(c => {
     if (!c.running() || ancestors(c).some(a => a.running())) return;
+    if (outer.some(([el]) => el.contains(c.box))) return; // (carried by it)
     d += c.last - c.box.offsetHeight;
   });
   return d;
+}
+
+// Other boxes whose height the engine eases (the tab push's area), counted
+// in heightStillToCome too: left out, a tab switch looked like nothing
+// shrinking, the page skipped its one glide to the top and was dragged up
+// by the shrinking page instead, stopping dead. `to()`: where it's headed.
+const eased = new Map(); // element -> to()
+export function trackEasedHeight(el, to) {
+  eased.set(el, to);
+  return () => { if (eased.get(el) === to) eased.delete(el); };
 }
