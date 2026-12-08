@@ -2669,7 +2669,11 @@ export default function PdfEditor({ active }) {
                   }}
                   onDoubleClick={(e) => { if (!leaving && e.target === e.currentTarget) addAt(p, e); }}
                 >
-                  {readingOrder(p.items).map(raw => {
+                  {/* (a page on its way out draws only its changed lines: the
+                      rest are empty boxes that show nothing, and drawing them
+                      all again froze the first frame of a long PDF closing,
+                      ~300ms for 40 pages on a slowed phone) */}
+                  {readingOrder(leaving ? p.items.filter(raw => leavingDoc.current?.edits?.[raw.id]) : p.items).map(raw => {
                     // (a page on its way out shows its own document's changes)
                     const gone = leaving ? leavingDoc.current : null;
                     const edit = (gone ? gone.edits : edits)[raw.id];
