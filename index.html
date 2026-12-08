@@ -66,6 +66,10 @@
       .boot-spinner { width: 22px; height: 22px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid #e6e5e0; border-top-color: #09090b; animation: boot-spin 0.8s linear infinite; }
       html[data-theme='dark'] .boot-spinner { border-color: rgba(255, 255, 255, 0.08); border-top-color: #f4f4f5; }
       @keyframes boot-spin { to { transform: rotate(360deg); } }
+      /* The app stays hidden under the spinner until it fades in (drawn
+         behind it at full strength, in the stand-in font, it then dropped
+         to nothing and faded in: a flash) */
+      .boot:not(.done) ~ #root { opacity: 0; }
     </style>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">

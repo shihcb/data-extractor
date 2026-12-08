@@ -14,6 +14,7 @@ function bootDone() {
   const boot = document.getElementById('boot')
   const root = document.getElementById('root')
   const still = prefersReducedMotion()
+  boot?.classList.add('done') // (the app's no longer held hidden: its fade shows it)
   if (!still && boot?.animate) {
     boot.animate([{ opacity: 1 }, { opacity: 0 }], { ...MOTION, fill: 'forwards' })
     root.animate([{ opacity: 0 }, { opacity: 1 }], { ...MOTION, fill: 'backwards' })

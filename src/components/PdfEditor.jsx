@@ -2565,15 +2565,17 @@ export default function PdfEditor({ active }) {
       // The words being typed fade out where they are (the box itself goes
       // at once): a copy of it, gone once faded
       const input = dropBox.current?.querySelector('.pdf-text-input');
-      if (input?.value && canAnimate(input)) {
+      // (from the strength it's drawn at, as every ghost: never from 1 —
+      // and none for a box not drawn at all: `0 || 1` flashed it to full)
+      const shownAt = input ? parseFloat(getComputedStyle(input).opacity) : 0;
+      if (input?.value && canAnimate(input) && shownAt > 0.05) {
         const ghost = document.createElement('div');
         ghost.className = 'pdf-text-input pdf-text-ghost';
         ghost.style.cssText = input.style.cssText;
         ghost.textContent = input.value;
         ghost.setAttribute('aria-hidden', 'true');
         input.parentElement.appendChild(ghost);
-        // (from the strength it's drawn at, as every ghost: never from 1)
-        const fade = ghost.animate([{ opacity: +getComputedStyle(input).opacity || 1 }, { opacity: 0 }], { ...MOTION, fill: 'forwards' });
+        const fade = ghost.animate([{ opacity: shownAt }, { opacity: 0 }], { ...MOTION, fill: 'forwards' });
         fade.onfinish = fade.oncancel = () => ghost.remove();
       }
       cancelled.current = true;
