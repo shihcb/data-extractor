@@ -335,15 +335,17 @@ button:disabled {
 .tab-panes {
   position: relative;
   overflow: hidden;
-  padding: 3px 3px 16px;
-  margin: -3px -3px -16px;
+  /* (4px: a focus ring sits 2px out from a button and is 2px wide — at 3px
+     the ring of the box row's end buttons, undo and the trash, was cut) */
+  padding: 4px 4px 16px;
+  margin: -4px -4px -16px;
 }
 
 .tab-pane {
   position: absolute;
-  top: 3px;
-  left: 3px;
-  right: 3px;
+  top: 4px;
+  left: 4px;
+  right: 4px;
   visibility: hidden;
   pointer-events: none;
 }
