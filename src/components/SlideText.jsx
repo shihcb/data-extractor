@@ -16,12 +16,16 @@ export default function SlideText({ show, children }) {
     if (prev.current === show) return;
     prev.current = show;
     const from = el.getBoundingClientRect().width;
+    // How strong it's drawn now (`|| 1` took a drawn 0 for "unknown": shown
+    // and hidden again before a frame, its words flashed in, then faded)
+    const shown = parseFloat(getComputedStyle(el).opacity);
+    const drawn = Number.isFinite(shown) ? shown : (show ? 0 : 1);
     if (show) {
       animateTo(el, 'width', el.scrollWidth, { from });
-      animateTo(el, 'opacity', 1, { from: parseFloat(getComputedStyle(el).opacity) || 0 });
+      animateTo(el, 'opacity', 1, { from: drawn });
     } else {
       animateTo(el, 'width', 0, { from, keep: true });
-      animateTo(el, 'opacity', 0, { from: parseFloat(getComputedStyle(el).opacity) || 1 });
+      animateTo(el, 'opacity', 0, { from: drawn });
     }
   }, [show]);
 
