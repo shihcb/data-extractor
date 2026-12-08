@@ -493,6 +493,10 @@ const sameStyle = (a, b) => JSON.stringify(cleanStyle(a)) === JSON.stringify(cle
 // A page's items in reading order: top to bottom, and along a row left to
 // right (pictures, read lines and new lines were added at the end, so Tab
 // jumped from the body back up to an email's header)
+// The pages whose lines are drawn with them when a PDF opens (the rest
+// follow once all is still)
+const FIRST_LINE_PAGES = 3;
+
 function readingOrder(items) {
   return items.slice().sort((a, b) => {
     const ab = a.box || {};
@@ -2227,6 +2231,25 @@ export default function PdfEditor({ active }) {
   };
   // The add text panel's line, and its look as it is now
   const allItems = doc ? doc.pages.flatMap(p => p.items) : [];
+  // A long PDF's lines are drawn a few pages at a time: the first pages'
+  // with the pages, the rest once all is still, four pages a frame (all
+  // 1,200 lines of 40 pages drawn at once froze the opening ~700ms on a
+  // slowed phone before the pages could pop in). The page of the line being
+  // typed in, or selected, is always drawn.
+  const [linesDrawn, setLinesDrawn] = useState({ id: null, upTo: 0 });
+  const linesUpTo = doc && linesDrawn.id === doc.id ? linesDrawn.upTo : FIRST_LINE_PAGES;
+  useEffect(() => {
+    if (!doc || linesUpTo >= doc.pages.length) return undefined;
+    let off = false;
+    let f = 0;
+    whenStill().then(() => {
+      if (off) return;
+      f = requestAnimationFrame(() => setLinesDrawn({ id: doc.id, upTo: linesUpTo + 4 }));
+    });
+    return () => { off = true; cancelAnimationFrame(f); };
+  }, [doc, linesUpTo]);
+  const busyPages = new Set([editing, selected].map(id => (id ? allItems.find(q => q.id === id)?.page : undefined)).filter(n => n !== undefined));
+  const linesShown = (p) => p.num - 1 < linesUpTo || busyPages.has(p.num - 1);
   const targetId = adding ? (allItems.find(q => q.id === editing)?.added ? editing : picked) : null;
   const target = targetId ? allItems.find(q => q.id === targetId && q.added) || null : null;
   const typingTarget = !!target && editing === target.id;
@@ -2673,7 +2696,7 @@ export default function PdfEditor({ active }) {
                       rest are empty boxes that show nothing, and drawing them
                       all again froze the first frame of a long PDF closing,
                       ~300ms for 40 pages on a slowed phone) */}
-                  {readingOrder(leaving ? p.items.filter(raw => leavingDoc.current?.edits?.[raw.id]) : p.items).map(raw => {
+                  {readingOrder(leaving ? p.items.filter(raw => leavingDoc.current?.edits?.[raw.id]) : linesShown(p) ? p.items : []).map(raw => {
                     // (a page on its way out shows its own document's changes)
                     const gone = leaving ? leavingDoc.current : null;
                     const edit = (gone ? gone.edits : edits)[raw.id];
