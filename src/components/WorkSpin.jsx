@@ -45,7 +45,12 @@ export default function WorkSpin({ on }) {
     } else {
       // (it goes a little quicker than it came, its room shutting just after)
       spin.animate(drawn ? [drawn, SWOOP_IN[0]] : [...SWOOP_IN].reverse(), { duration: MOTION_MS * 0.6, easing: 'cubic-bezier(0.5, 0, 0.9, 0.4)', fill: 'forwards' });
-      setTimeout(() => { if (!prev.current) animateTo(el, 'width', 0, { from: el.getBoundingClientRect().width, keep: true }); }, MOTION_MS * 0.35);
+      // Done before it was all there (a save in a blink): its room shuts now,
+      // turning round where it's drawn — after the usual pause it kept
+      // opening, and the button swelled 17px once it was already green
+      const shut = () => { if (!prev.current) animateTo(el, 'width', 0, { from: el.getBoundingClientRect().width, keep: true }); };
+      if (drawn) shut();
+      else setTimeout(shut, MOTION_MS * 0.35);
     }
   }, [on]);
 

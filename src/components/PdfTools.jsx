@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FilePlus, RotateCcw, RotateCw, Scissors, X } from 'lucide-react';
 import { closePdf, loadPdfLib, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
-import { baseName, canvasToBlob, isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, saveFiles, shortName, uniqueNamer, useDoneFlags, usePastedFiles } from '../utils';
+import { baseName, canvasToBlob, isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, saveFiles, shortName, uniqueNamer, workShown, useDoneFlags, usePastedFiles } from '../utils';
 import { MOTION_MS, fadeInOnLoad } from '../motion';
 import { useToast } from '../toastContext';
 import MotionList from './MotionList';
@@ -289,6 +289,7 @@ export default function PdfTools({ active }) {
     if (busy) return;
     try {
       setBusy(key);
+      await workShown();
       // Made, then saved: the share sheet (or a download each), every file
       // as itself — a page each is that many PDFs / PNGs, never a zip
       const files = await job();

@@ -107,6 +107,13 @@ let frameTime = null;
 const painted = typeof MessageChannel === 'function' ? new MessageChannel() : null;
 if (painted) painted.port1.onmessage = () => { frameTime = null; };
 
+// The frame being drawn, if a motion is asked for in it — not one long
+// gone: work started in a frame callback (a save begun two frames after its
+// tap) ran on before the frame's end was heard, and a motion it asked for
+// took that old frame's time, starting a long frame's worth along (the
+// spinner's room jumped 11px, back to 5, on to 10)
+const inFrame = () => (frameTime !== null && performance.now() - frameTime < 50 ? frameTime : null);
+
 function step(now) {
   frame = null;
   frameTime = now;
@@ -148,7 +155,7 @@ function kick(el) {
   // Written now too, so the first frame already shows the starting point
   // (just the element that changed: the others are written as they stand)
   const s = active.get(el);
-  if (s) write(el, s, frameTime ?? performance.now());
+  if (s) write(el, s, inFrame() ?? performance.now());
 }
 
 // Too small a change to bother moving: half a pixel for sizes and slides,
@@ -161,7 +168,8 @@ const tiny = (name) => (name === 'scale' || name === 'opacity' ? 0.002 : 0.5);
 // `keep`: hold the target as an inline style once settled (an explicit size).
 export function animateTo(el, name, target, { from, duration = MOTION_MS, onSettle, keep = false } = {}) {
   if (!el) return;
-  const now = frameTime ?? performance.now();
+  const at = inFrame();
+  const now = at ?? performance.now();
   const s = stateOf(el);
   const prop = s.props[name];
   const drawn = prop ? valueOf(prop, now) : (from ?? target);
@@ -182,11 +190,11 @@ export function animateTo(el, name, target, { from, duration = MOTION_MS, onSett
   }
   if (prop) {
     // Keep what's in flight; this change rides on top of it
-    prop.pieces.push({ offset: prop.target - target, start: frameTime, duration });
+    prop.pieces.push({ offset: prop.target - target, start: at, duration });
     prop.target = target;
     prop.keep = keep;
   } else {
-    s.props[name] = { target, keep, pieces: [{ offset: drawn - target, start: frameTime, duration }] };
+    s.props[name] = { target, keep, pieces: [{ offset: drawn - target, start: at, duration }] };
   }
   if (onSettle) s.settle.push(onSettle);
   kick(el);
@@ -199,7 +207,7 @@ export function shift(el, name, offset, { duration = MOTION_MS } = {}) {
   const s = stateOf(el);
   const rest = PROPS[name].rest ?? 0;
   if (!s.props[name]) s.props[name] = { target: rest, pieces: [] };
-  s.props[name].pieces.push({ offset, start: frameTime, duration });
+  s.props[name].pieces.push({ offset, start: inFrame(), duration });
   kick(el);
 }
 

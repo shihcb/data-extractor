@@ -89,6 +89,13 @@ export function shareFiles(files) {
   });
 }
 
+// A save's spinner drawn before its heavy work starts: two frames on, its
+// first frame is on screen, and its glide's clock running (set busy and
+// straight into building a PDF, the page froze before the spinner came,
+// and its glide played only after the save was done — the button bulged
+// once it had already turned green)
+export const workShown = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+
 export async function saveFiles(entries) {
   const files = entries.map(fileOf);
   if (!files.length) return 'cancelled';

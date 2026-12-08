@@ -4,7 +4,7 @@ import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, 
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel } from '../ocr';
 import { findIn, replaceIn } from '../findText';
 import { removeText } from '../pdfText';
-import { baseName, canvasToBlob, isPdfFile, loadLibrary, saveFiles, shortName, useDoneFlags, usePastedFiles } from '../utils';
+import { baseName, canvasToBlob, isPdfFile, loadLibrary, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
 import { MOTION, MOTION_MS, canAnimate, motionEase, prefersReducedMotion } from '../motion';
 import { whenStill } from '../engine';
 import { useToast } from '../toastContext';
@@ -1756,6 +1756,7 @@ export default function PdfEditor({ active }) {
     if (!doc || busy) return;
     setBusy(true);
     try {
+      await workShown();
       const lib = await loadPdfLib();
       const { PDFDocument, StandardFonts, rgb, degrees, pushGraphicsState, popGraphicsState, setCharacterSqueeze, setCharacterSpacing } = lib;
       const pdf = await PDFDocument.load(doc.bytes);
