@@ -718,6 +718,9 @@ function FontMenu({ value, onPick, ready }) {
   const menuRef = useRef(null);
   const btnRef = useRef(null);
   const current = fontOf(value) || TEXT_FONTS[0];
+  // Its panel shut (Ctrl + F, the PDF closed) shuts it too: left open in
+  // the closed panel, it came back open and took the next Escape
+  useEffect(() => { if (!ready) setOpen(false); }, [ready]);
   useEffect(() => {
     if (!open) return undefined;
     const away = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
