@@ -518,6 +518,11 @@ button:disabled {
     border-color: var(--text-main);
     box-shadow: var(--shadow-btn-hover);
   }
+  /* A switch that's off: hovered, its border only greys — black was the
+     "on" outline, so one switched off under the pointer looked still on */
+  .btn[aria-pressed="false"]:hover:not(:disabled):not(.btn-done) {
+    border-color: var(--text-muted);
+  }
 }
 
 .btn:disabled {
