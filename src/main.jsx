@@ -13,6 +13,10 @@ import { MOTION, prefersReducedMotion } from './motion.js'
 document.addEventListener('scroll', (e) => {
   const el = e.target
   if (!(el instanceof Element) || (!el.scrollTop && !el.scrollLeft)) return
+  // (text fields scroll themselves to keep the caret in view: Chrome counts
+  // an input as clipped, and held at the start a long value typed on out
+  // of sight)
+  if (el.matches('input, textarea, select, [contenteditable]')) return
   const cs = getComputedStyle(el)
   if (el.scrollLeft && (cs.overflowX === 'hidden' || cs.overflowX === 'clip')) el.scrollLeft = 0
   if (el.scrollTop && (cs.overflowY === 'hidden' || cs.overflowY === 'clip')) el.scrollTop = 0
