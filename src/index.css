@@ -854,7 +854,8 @@ kbd {
   pointer-events: none;
   transform: translate(-50%, 14px) scale(0.95);
   transition: opacity var(--motion-duration) var(--motion-easing),
-              transform var(--motion-duration) var(--motion-easing);
+              transform var(--motion-duration) var(--motion-easing),
+              background-color var(--motion-duration) var(--motion-easing);
 }
 
 .feature-toast.show {
@@ -868,10 +869,16 @@ kbd {
 }
 
 .feature-toast-text {
+  display: flex;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   min-width: 0;
+}
+.feature-toast-text .slide-swap-word {
+  /* (its own width, not the easing space's: the toast's room less its padding) */
+  max-width: calc(100vw - 64px);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ── Spinner (exempt from the shared timing, like the source repo's) ── */
