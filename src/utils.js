@@ -159,6 +159,21 @@ export function keepFocusAfterRemove(btn) {
   });
 }
 
+// A card's ‹ / › pressed from the keyboard that turns itself off (the card
+// now first / last): the keys go to its other arrow, not dropped to the
+// top of the page
+export function keepFocusAfterMove(btn) {
+  if (!btn) return;
+  requestAnimationFrame(() => {
+    if (!btn.isConnected || !btn.disabled) return;
+    const now = document.activeElement;
+    if (now !== btn && now !== document.body && now !== null) return;
+    const other = btn.parentElement?.querySelector(`button[title="${btn.title === 'Move later' ? 'Move earlier' : 'Move later'}"]:not(:disabled)`)
+      || btn.parentElement?.querySelector('button:not(:disabled)');
+    other?.focus({ preventScroll: true });
+  });
+}
+
 export function formatBytes(n) {
   if (!Number.isFinite(n)) return '';
   if (n < 1024) return `${n} B`;

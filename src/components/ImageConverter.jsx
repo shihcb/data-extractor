@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, ImageUp, X } from 'lucide-react';
 import { IMAGE_FORMATS, encodeImage, estimateImage, jpegsToPdf, loadImage, makeThumb, targetSize } from '../imageConvert';
-import { baseName, copyImageBlob, isImageFile, isPdfFile, keepFocusAfterRemove, saveFiles, shortName, uniqueNamer, useDoneFlags, usePastedFiles } from '../utils';
+import { baseName, copyImageBlob, isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, saveFiles, shortName, uniqueNamer, useDoneFlags, usePastedFiles } from '../utils';
 import { carryOver, readMeta, writeMeta } from '../exif';
 import { MOTION_MS, fadeInOnLoad } from '../motion';
 import { useToast } from '../toastContext';
@@ -368,8 +368,8 @@ function ConvertImages({ active }) {
                     <span>{item.w} × {item.h}</span>
                   </div>
                   <div className="page-buttons">
-                    <button className="btn btn-sm btn-icon" onClick={(e) => { if (e.detail) e.currentTarget.blur(); move(item.id, -1); }} disabled={n <= 0} title="Move earlier" aria-label="Move earlier"><ChevronLeft size={12} /></button>
-                    <button className="btn btn-sm btn-icon" onClick={(e) => { if (e.detail) e.currentTarget.blur(); move(item.id, 1); }} disabled={n < 0 || n >= items.length - 1} title="Move later" aria-label="Move later"><ChevronRight size={12} /></button>
+                    <button className="btn btn-sm btn-icon" onClick={(e) => { if (e.detail) e.currentTarget.blur(); else keepFocusAfterMove(e.currentTarget); move(item.id, -1); }} disabled={n <= 0} title="Move earlier" aria-label="Move earlier"><ChevronLeft size={12} /></button>
+                    <button className="btn btn-sm btn-icon" onClick={(e) => { if (e.detail) e.currentTarget.blur(); else keepFocusAfterMove(e.currentTarget); move(item.id, 1); }} disabled={n < 0 || n >= items.length - 1} title="Move later" aria-label="Move later"><ChevronRight size={12} /></button>
                     <button className="btn btn-sm btn-icon" onClick={(e) => { if (e.detail) e.currentTarget.blur(); else keepFocusAfterRemove(e.currentTarget); removeItems(new Set([item.id])); }} title="Remove image" aria-label={`Remove ${name}`}><X size={12} /></button>
                   </div>
                 </div>
