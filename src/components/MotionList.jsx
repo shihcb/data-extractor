@@ -134,6 +134,7 @@ export default function MotionList({ items, getKey, renderItem, variant = 'rows'
     // other leaving items' writes, it laid the page out again for each)
     const h = exiting.current.get(key)?.pos?.height ?? el.offsetHeight;
     const done = () => {
+      if (!el._exitStarted) return; // (back before it had gone: it stays)
       // Hidden first: dropping its slide styles makes it fully visible again,
       // and the page can draw a frame before React removes it (on iPhone the
       // deleted row flashed back into view)
@@ -213,9 +214,10 @@ export default function MotionList({ items, getKey, renderItem, variant = 'rows'
                 playExit(leaving.key, el);
               } else if (el) {
                 if (el._exitStarted) {
-                  // Back before it finished leaving: it comes in afresh
+                  // Back before it finished leaving: it comes in again from
+                  // where it's drawn (its pop rides on the leaving one —
+                  // stopped first, it dropped to nothing and popped in afresh)
                   el._exitStarted = false;
-                  stop(el);
                   el.style.visibility = '';
                 }
                 nodes.current.set(key, el);
