@@ -1047,6 +1047,17 @@ export default function PdfEditor({ active }) {
   };
   useEffect(() => () => clearTimeout(holdTimer.current), []);
   const docRef = useRef(doc);
+  const leavingScroll = useRef(null); // { x, y }: the old pages' scroll, as a new PDF replaces them
+  // The old pages leaving as a new PDF opens: held where they were drawn
+  // while the box goes back to the top (see openFile)
+  useLayoutEffect(() => {
+    const at = leavingScroll.current;
+    leavingScroll.current = null;
+    if (!at || !(at.x || at.y)) return;
+    scrollRef.current?.querySelectorAll('.motion-item-leaving').forEach((el) => {
+      el.style.translate = `${-at.x}px ${-at.y}px`;
+    });
+  }, [doc?.id]);
   docRef.current = doc;
   // The document whose pages are popping out (another opened, or closed):
   // they keep showing its changes, in its fonts, until they're gone
@@ -1360,6 +1371,11 @@ export default function PdfEditor({ active }) {
       pages.forEach(p => { p.key = `${id}-${p.num}`; });
       clearTimeout(holdTimer.current);
       setHold(0);
+      // Where the old pages are scrolled to: they pop out where they're
+      // drawn as the new PDF opens at the top (put back to the top with the
+      // zoom, they leapt up and left by the scroll, then popped)
+      const scWas = scrollRef.current;
+      leavingScroll.current = docRef.current && scWas ? { x: scWas.scrollLeft, y: scWas.scrollTop } : null;
       resetZoom();
       // Kept open to draw the pages sharper when zoomed in
       dropView();
