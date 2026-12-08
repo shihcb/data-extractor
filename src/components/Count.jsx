@@ -33,9 +33,11 @@ export default function Count({ value, format = (n) => n.toLocaleString() }) {
       setShown(value);
       return undefined;
     }
-    const now = performance.now();
     if (m.target !== value) {
-      m.pieces.push({ offset: m.target - value, start: now });
+      // Its clock starts on the first frame it's drawn in, as the engine's
+      // (and its width's) do: timed from the ask, a slow frame (a PDF's
+      // pages coming in) had it counted a quarter of the way unseen
+      m.pieces.push({ offset: m.target - value, start: null });
       m.target = value;
     }
 
@@ -56,6 +58,7 @@ export default function Count({ value, format = (n) => n.toLocaleString() }) {
 
     cancelAnimationFrame(raf.current);
     const step = (t) => {
+      m.pieces.forEach((p) => { if (p.start === null) p.start = t; });
       m.pieces = m.pieces.filter(p => t - p.start < MOTION_MS);
       let v = m.target;
       for (const p of m.pieces) v += p.offset * (1 - motionEase(Math.max(0, (t - p.start) / MOTION_MS)));
