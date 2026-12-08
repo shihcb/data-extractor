@@ -1934,6 +1934,15 @@ html.page-fits body {
 
 .size-field .text-input.num {
   width: 4.5em;
+  /* (no browser arrows: − / + are beside it, and on a computer the arrows
+     took the room and cut "auto" to "autc") */
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.size-field .text-input.num::-webkit-inner-spin-button,
+.size-field .text-input.num::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 /* Its hint: 10px under the buttons, as every text line under controls
