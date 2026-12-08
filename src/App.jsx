@@ -165,7 +165,7 @@ export default function App() {
       if (glide || window.scrollY <= target() + 1) return;
       // The room to give back, which shrinks to nothing on the curve
       const extra = window.scrollY - target();
-      const t0 = performance.now();
+      let t0 = null; // (from the first frame it's drawn in)
       if (prefersReducedMotion()) {
         window.scrollTo(0, target());
         onScroll();
@@ -174,6 +174,7 @@ export default function App() {
       // Each frame heads for where things end up now (another change can
       // land mid-glide)
       const step = (now) => {
+        if (t0 === null) t0 = now;
         const t = Math.min(1, (now - t0) / MOTION_MS);
         const to = target();
         window.scrollTo(0, Math.min(window.scrollY, to + extra * (1 - motionEase(t))));

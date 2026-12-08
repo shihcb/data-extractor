@@ -80,8 +80,9 @@ export default function TabSwitcher({ tabs, active, onChange, className = '' }) 
         bar.scrollLeft = target;
       } else {
         const from = bar.scrollLeft;
-        const t0 = performance.now();
+        let t0 = null; // (from the first frame it's drawn in)
         const step = (now) => {
+          if (t0 === null) t0 = now;
           const t = Math.min(1, (now - t0) / MOTION_MS);
           bar.scrollLeft = from + (target - from) * motionEase(t);
           updateFades();

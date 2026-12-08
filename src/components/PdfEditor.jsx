@@ -1144,7 +1144,8 @@ export default function PdfEditor({ active }) {
     // A press while it's still zooming adds on top of that zoom (the
     // engine's pieces): started over from where it was, at zero speed, it
     // stalled mid-zoom for a frame or two
-    const now0 = performance.now();
+    // (each piece's clock starts on the first frame it's drawn in)
+    const now0 = null;
     const run = zoomRun.current;
     if (run) {
       run.pieces.push({ offset: run.target - target, start: now0 });
@@ -1157,6 +1158,7 @@ export default function PdfEditor({ active }) {
     zoomRun.current = r;
     const step = (now) => {
       if (zoomRun.current !== r) return;
+      r.pieces.forEach((p) => { if (p.start === null) p.start = now; });
       r.pieces = r.pieces.filter(p => now - p.start < MOTION_MS);
       let z = r.target;
       for (const p of r.pieces) z += p.offset * (1 - motionEase(Math.max(0, (now - p.start) / MOTION_MS)));
