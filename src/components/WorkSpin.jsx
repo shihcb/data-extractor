@@ -24,7 +24,15 @@ export default function WorkSpin({ on }) {
     if (prev.current === on) return;
     prev.current = on;
     const spin = el.firstElementChild; // (the swoop's own wrapper: the spinner's turning is a transform too)
-    spin.getAnimations().forEach(a => a.cancel());
+    // Turned round mid-swoop (a save done in a blink): from where it's drawn
+    // now, not from the far end (it flashed to full size, or vanished)
+    const anims = spin.getAnimations();
+    let drawn = null;
+    if (anims.some(a => a.playState === 'running')) {
+      const cs = getComputedStyle(spin);
+      drawn = { opacity: +cs.opacity, transform: cs.transform === 'none' ? 'scale(1)' : cs.transform, filter: cs.filter === 'none' ? 'blur(0)' : cs.filter };
+    }
+    anims.forEach(a => a.cancel());
     if (!canAnimate(el)) {
       stop(el);
       el.style.width = on ? '' : '0px';
@@ -33,10 +41,10 @@ export default function WorkSpin({ on }) {
     const from = el.getBoundingClientRect().width;
     if (on) {
       animateTo(el, 'width', ROOM, { from });
-      spin.animate(SWOOP_IN, { ...MOTION });
+      spin.animate(drawn ? [drawn, SWOOP_IN[1]] : SWOOP_IN, { ...MOTION });
     } else {
       // (it goes a little quicker than it came, its room shutting just after)
-      spin.animate([...SWOOP_IN].reverse(), { duration: MOTION_MS * 0.6, easing: 'cubic-bezier(0.5, 0, 0.9, 0.4)', fill: 'forwards' });
+      spin.animate(drawn ? [drawn, SWOOP_IN[0]] : [...SWOOP_IN].reverse(), { duration: MOTION_MS * 0.6, easing: 'cubic-bezier(0.5, 0, 0.9, 0.4)', fill: 'forwards' });
       setTimeout(() => { if (!prev.current) animateTo(el, 'width', 0, { from: el.getBoundingClientRect().width, keep: true }); }, MOTION_MS * 0.35);
     }
   }, [on]);
