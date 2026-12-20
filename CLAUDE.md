@@ -282,6 +282,17 @@ Editing in the PDF editor:
   isn't re-worded by a later re-read. Letters and numbers mixed up inside a
   word are put right by the rest of it (`tidy`: "1O5" → "105", "C0MPANY"
   → "COMPANY").
+  Light print on a dark ground (a dark page, a table's dark heading row)
+  is read too: `inkWorker.js` tells the ground tile by tile (most of a
+  tile in the darker half of its own range: dark ground), eased between
+  tiles and only where the pixel's own neighbourhood is dark, and there
+  the lighter pixels are the ink. A capital I read as l, | or [ at a
+  word's start is put back (`capitalI`: "lllegal", "ltem", "[tem"; no word
+  starts l + consonant). Measured on 13 made-up scans (fonts, sizes, grey,
+  tilt, blur, dark, a dark band; scratch `ocr/eval.mjs`, read through
+  "copy text"): 96.5% of words right before these two, 98.2% after (the
+  dark page 56 → 63 of 64, the banded one 55 → 64); all but 4 of what's
+  left is one made-up code of look-alikes ("O0I1l-5S8B-ZQ2G").
   Fixed-width print (Courier) is told from one letter to the next
   (`monoByPitch`: in a fixed-width font the step between letters' middles
   never changes; in a proportional one it follows the letters' Helvetica

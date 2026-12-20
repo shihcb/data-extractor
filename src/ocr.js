@@ -64,8 +64,19 @@ const wordsOf = (line) => line.words.map(w => ({ text: tidy(w.text.trim()), sure
 // them (same length, so its letters' places hold): in a number, O → 0 and
 // l / I / | → 1 ("1O5", "$4l.20"); in a word, 0 → O ("C0MPANY", "g0ld").
 // Only where the rest of the word leaves no doubt: mostly one or the other.
+// A capital I read as a small l, a bar or a bracket at a word's start
+// ("lllegal", "ltem", "[tem", "|nvoice"): no word starts with l and another
+// consonant (or with ll and one), so there it's an I. Short ones are left
+// (lb, ltd, lvl). On test scans "Illegal" came back "lllegal" on 7 of 13
+// and "Item" as "ltem" / "[tem" on 3.
+const capitalI = (text) => text
+  .replace(/(^|[^\p{L}\p{N}])l(?=(?:[bcdfghjkmnpqrstvwxz]|l[bcdfghjklmnpqrstvwxz])[a-z]{2,})/gu, '$1I')
+  .replace(/(^|\s)\|(?=[a-z]{3,}(?![\p{L}\p{N}]))/gu, '$1I')
+  // (a bracket only before what an I is followed by — Item, Invoice, Issue,
+  // Important, Illegal — and with none closing it: "[see" opens a note)
+  .replace(/(^|\s)\[(?=[tnsml](?!h)[a-z]{2,}(?![\p{L}\p{N}]))(?![^\]]*\])/gu, '$1I');
 export function tidy(text) {
-  return text.replace(/[\p{L}\p{N}|][\p{L}\p{N}|.,:/-]*/gu, (w) => {
+  return capitalI(text).replace(/[\p{L}\p{N}|][\p{L}\p{N}|.,:/-]*/gu, (w) => {
     const digits = (w.match(/\p{N}/gu) || []).length;
     const mixed = (w.match(/[OoIl|]/g) || []).length;
     if (mixed && digits >= 2 && digits > mixed && !/[^\p{N}OoIl|.,:/-]/u.test(w)) {

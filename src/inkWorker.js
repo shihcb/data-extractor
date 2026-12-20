@@ -18,6 +18,50 @@ self.onmessage = (e) => {
   const K = 0.2;
   const g = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) g[i] = (77 * data[i * 4] + 150 * data[i * 4 + 1] + 29 * data[i * 4 + 2]) >> 8;
+  // Light print on a dark ground (a dark page, a table's dark heading
+  // row): there the ink is the lighter pixels. Told tile by tile (two
+  // windows across): the ground is what most of a tile is, so where most of
+  // it sits in the darker half of its own range (and it has a range: print
+  // on it), the ground is dark. Eased between the tiles' middles, and only
+  // where the pixel's own neighbourhood is dark too, so it follows a dark
+  // band's edge and not the tiles'. (Read as it was, a dark page lost its
+  // numbers: 56 of 64 test words, and a dark heading row most of its own.)
+  const T = R * 2;
+  const tw = Math.ceil(W / T);
+  const th = Math.ceil(H / T);
+  const dark = new Float32Array(tw * th);
+  let anyDark = false;
+  const hist = new Uint32Array(256);
+  for (let ty = 0; ty < th; ty++) {
+    for (let tx = 0; tx < tw; tx++) {
+      hist.fill(0);
+      const x1 = Math.min(W, (tx + 1) * T);
+      const y1 = Math.min(H, (ty + 1) * T);
+      for (let y = ty * T; y < y1; y++) for (let x = tx * T; x < x1; x++) hist[g[y * W + x]]++;
+      const n = (x1 - tx * T) * (y1 - ty * T);
+      let lo = 0;
+      let hi = 255;
+      for (let c = 0; lo < 255 && (c += hist[lo]) < n * 0.03;) lo++;
+      for (let c = 0; hi > 0 && (c += hist[hi]) < n * 0.03;) hi--;
+      if (hi - lo < 60) { dark[ty * tw + tx] = lo + hi < 200 ? 0.5 : 0; continue; } // (plain: as its neighbours say)
+      const mid = (lo + hi) >> 1;
+      let below = 0;
+      for (let v = 0; v <= mid; v++) below += hist[v];
+      if (below > n * 0.6) { dark[ty * tw + tx] = 1; anyDark = true; }
+    }
+  }
+  const darkAt = (x, y) => {
+    const gy = Math.min(th - 1, Math.max(0, (y + 0.5) / T - 0.5));
+    const gx = Math.min(tw - 1, Math.max(0, (x + 0.5) / T - 0.5));
+    const y0 = Math.floor(gy);
+    const x0 = Math.floor(gx);
+    const y1 = Math.min(th - 1, y0 + 1);
+    const x1 = Math.min(tw - 1, x0 + 1);
+    const fy = gy - y0;
+    const fx = gx - x0;
+    return (dark[y0 * tw + x0] * (1 - fx) + dark[y0 * tw + x1] * fx) * (1 - fy)
+      + (dark[y1 * tw + x0] * (1 - fx) + dark[y1 * tw + x1] * fx) * fy;
+  };
   // Each column's sum (and sum of squares) over rows y - R .. y + R
   const col = new Float64Array(W);
   const col2 = new Float64Array(W);
@@ -40,7 +84,10 @@ self.onmessage = (e) => {
       const mean = sum / n;
       const sd = Math.sqrt(Math.max(0, sum2 / n - mean * mean));
       const k = (y * W + x) * 4;
-      const v = g[y * W + x] <= mean * (1 + K * (sd / 128 - 1)) ? 0 : 255;
+      const f = 1 + K * (sd / 128 - 1);
+      const v = anyDark && mean < 128 && darkAt(x, y) >= 0.5
+        ? (255 - g[y * W + x] <= (255 - mean) * f ? 0 : 255)
+        : (g[y * W + x] <= mean * f ? 0 : 255);
       data[k] = data[k + 1] = data[k + 2] = v;
       data[k + 3] = 255;
       // Slide along the row
