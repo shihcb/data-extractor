@@ -94,6 +94,9 @@ function read(canvas, psm) {
       workerPromise = null;
       mode = null;
       workerLang = 'eng'; // (a fresh one starts in English)
+      // (and English is read next: a language whose file can't be had —
+      // offline — failed every reading after it)
+      lang = 'eng';
       worker.terminate().catch(() => {});
       throw err;
     }
@@ -440,10 +443,14 @@ export async function readPage(canvas, { grow = 1 } = {}) {
       // Its words a space apart — or several, where the gap is wider than
       // a space (a table's narrow columns, "2  8.00  16.00"): written again
       // with one space each, the columns closed up to the left
+      // (a space's width from the line's own usual gap — a fixed-width
+      // font's is wider than a proportional one's)
+      const gapsOf = ws.slice(1).map((w, k) => w.bbox.x0 - ws[k].bbox.x1).sort((p, q) => p - q);
+      const usualGap = gapsOf.length >= 3 ? Math.max(letter * 0.3, gapsOf[Math.floor((gapsOf.length - 1) / 2)]) : letter * 0.55;
       const spaced = ws.map((w, k) => {
         if (!k) return w.text;
         const gap = w.bbox.x0 - ws[k - 1].bbox.x1;
-        return ' '.repeat(gap > letter * 1.2 ? Math.min(12, Math.max(1, Math.round(gap / (letter * 0.55)))) : 1) + w.text;
+        return ' '.repeat(gap > Math.max(letter * 1.2, usualGap * 1.8) ? Math.min(12, Math.max(1, Math.round(gap / usualGap))) : 1) + w.text;
       }).join('');
       const text = headingI(tidyAddress(spaced));
       const x0 = ws[0].bbox.x0;

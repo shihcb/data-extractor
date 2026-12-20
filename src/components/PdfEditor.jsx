@@ -1675,8 +1675,10 @@ export default function PdfEditor({ active }) {
   // line there is the one changed once its lines are read
   const tapAt = useRef(null);
   const startEditRef = useRef(null); // (the latest startEdit, for a timer)
+  const checkTimer = useRef(null);
   const justKept = useRef(null); // (the line `finish` last saved words for)
   const startEdit = (item, e) => {
+    clearTimeout(checkTimer.current); // ("check next" on its way: this line instead)
     if (item.picture && !item.read && e?.currentTarget) {
       const r = e.currentTarget.getBoundingClientRect();
       tapAt.current = { id: item.id, y: r.height ? Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) : 0 };
@@ -2359,7 +2361,8 @@ export default function PdfEditor({ active }) {
           // line's length says its size too — and more surely than its
           // height, which tall lower-case letters (d, f, l) overstate: a
           // smaller size the length gives is taken (within reason)
-          const letters = [...l.text].length;
+          // (its gaps as one space each: counted in full they made it longer than it is)
+          const letters = [...l.text.replace(/\s+/g, ' ')].length;
           if (l.mono && letters >= 4) {
             const bySpan = Math.hypot(x1 - x, y1 - y) / (0.6 * letters - 0.1);
             if (bySpan < size) size = Math.max(size * 0.85, bySpan);
@@ -2438,7 +2441,9 @@ export default function PdfEditor({ active }) {
             // (as a picture's lines are: close-ups at three sizes and in
             // black on white, voted on letter by letter — on a blurred,
             // tilted photo the best whole reading kept "Cappuccing")
-            const readings = [{ text: lines[k].text, sure: lines[k].sure }];
+            // (its words a space apart, as the close-ups': with its gaps
+            // left in, a table row was nothing like them and they got no vote)
+            const readings = [{ text: lines[k].text.replace(/\s+/g, ' ').trim(), sure: lines[k].sure }];
             for (const [from, size] of [[raw, 48], [ink, 48], [raw, 32], [raw, 72]]) {
               if (stop || viewRef.current !== open) break;
               readings.push(await rereadLine(from, lines[k], size).catch(() => null));
@@ -2922,7 +2927,6 @@ export default function PdfEditor({ active }) {
   // "check next": on to the next line that may be misread (in reading
   // order, round and round) — the box glides to it, then it opens to be read
   // against the scan and put right; opened, it's no longer marked
-  const checkTimer = useRef(null);
   useEffect(() => () => clearTimeout(checkTimer.current), []);
   const checkNext = () => {
     const list = doc.pages.flatMap(p => readingOrder(p.items)).filter(q => q.unsure && !edits[q.id]);
@@ -2933,6 +2937,8 @@ export default function PdfEditor({ active }) {
     glideTo(item);
     clearTimeout(checkTimer.current);
     checkTimer.current = setTimeout(() => {
+      // (not over a line opened meanwhile: its words would be thrown away)
+      if (editingRef.current) return;
       const now = docRef.current?.pages.flatMap(p => p.items).find(q => q.id === item.id);
       if (now && docRef.current?.id === doc.id) startEditRef.current(now);
     }, prefersReducedMotion() ? 0 : MOTION_MS + 30);
@@ -3427,12 +3433,14 @@ export default function PdfEditor({ active }) {
                               aria-hidden="true"
                               style={{
                                 left: `${Math.max(0, Math.min(100 - w, b.left))}%`,
-                                top: `${b.top + h}%`,
+                                // (over the line at a page's foot: under it, the page's edge cut it off)
+                                top: `${b.top + h * 2.5 > 100 ? b.top - h * 1.3 : b.top + h}%`,
+                                marginTop: b.top + h * 2.5 > 100 ? -5 : undefined,
                                 width: `${w}%`,
                                 height: `${h * 1.3}%`,
                                 backgroundImage: `url(${p.url})`,
                                 backgroundSize: `${(100 / w) * 100}% ${(100 / (h * 1.3)) * 100}%`,
-                                backgroundPosition: `${w >= 100 ? 0 : (Math.max(0, Math.min(100 - w, b.left)) / (100 - w)) * 100}% ${((b.top - h * 0.15) / (100 - h * 1.3)) * 100}%`,
+                                backgroundPosition: `${w >= 100 ? 0 : (Math.max(0, Math.min(100 - w, b.left)) / (100 - w)) * 100}% ${h * 1.3 >= 100 ? 0 : ((b.top - h * 0.15) / (100 - h * 1.3)) * 100}%`,
                               }}
                             />
                           );
