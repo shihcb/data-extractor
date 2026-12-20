@@ -1581,6 +1581,7 @@ export default function PdfEditor({ active }) {
   // Where a picture not read yet was tapped (how far down it, 0..1): the
   // line there is the one changed once its lines are read
   const tapAt = useRef(null);
+  const justKept = useRef(null); // (the line `finish` last saved words for)
   const startEdit = (item, e) => {
     if (item.picture && !item.read && e?.currentTarget) {
       const r = e.currentTarget.getBoundingClientRect();
@@ -1593,7 +1594,9 @@ export default function PdfEditor({ active }) {
     // when another line opens
     const was = editingRef.current && editingRef.current !== item.id
       ? docRef.current?.pages.flatMap(p => p.items).find(q => q.id === editingRef.current) : null;
-    if (was?.added && !editsRef.current[was.id] && !inHistoryRef.current(was.id)) dropAdded(was);
+    // (not one saved this very moment — Tab, Shift + Enter: its change isn't
+    // in yet, and the line just typed was thrown away)
+    if (was?.added && !editsRef.current[was.id] && justKept.current !== was.id && !inHistoryRef.current(was.id)) dropAdded(was);
     setDraftColors({ bg: colors.bg, ink: colors.ink });
     setDraft(edit?.text ?? item.str);
     setDraftStyle(edit?.style ?? null);
@@ -1843,6 +1846,7 @@ export default function PdfEditor({ active }) {
     // while it has a look of its own)
     if (text === item.str && (item.added || !style)) delete next[item.id];
     else next[item.id] = { text, bg: colors.bg, ink: colors.ink, ...(style ? { style } : {}) };
+    if (next[item.id]) justKept.current = item.id;
     // Only a real change is a step to undo
     if ((edits[item.id]?.text ?? null) === (next[item.id]?.text ?? null) && sameStyle(edits[item.id]?.style, next[item.id]?.style)) return;
     changeEdits(next);
@@ -2796,6 +2800,41 @@ export default function PdfEditor({ active }) {
     const colors = now[id] || colorsFor(item);
     changeEdits({ ...now, [id]: { text: '', bg: colors.bg, ink: colors.ink } });
   };
+  // A new line one line under `item` (1.3 × its size, along its own down),
+  // in its look, with no words yet
+  const lineUnder = (item, style) => {
+    const drawn = styled(item, style);
+    const drop = drawn.pdf.size * 1.3;
+    const id = `${item.page + 1}-new${nextAdded++}`;
+    if (item.added) {
+      // (one of yours: the same line and look, moved down)
+      const [r = 0, u = 0] = style?.move || [];
+      return { copy: { ...item, id }, look: { ...style, move: [r, u - drop] } };
+    }
+    // (one of the PDF's: a new line where it's drawn, as it's drawn)
+    const a = drawn.pdf.angle || 0;
+    const pdf = { ...drawn.pdf, width: 0, x: drawn.pdf.x + drop * Math.sin(a), y: drawn.pdf.y - drop * Math.cos(a) };
+    return {
+      copy: { id, page: item.page, str: '', added: true, view: item.view, pdf, box: boxFor(pdf, item.view), fontKey: drawn.fontKey, font: drawn.font },
+      look: { color: style?.color, underline: style?.underline, strike: style?.strike, mark: style?.mark },
+    };
+  };
+  // Shift + Enter while typing: this line saved, and a new one opened
+  // under it in the same look — line after line, as in a text box
+  const nextLine = (item) => {
+    const text = draft;
+    if (!text.trim() || (item.picture && !item.read)) return;
+    const colors = draftColors;
+    const { copy, look } = lineUnder(item, draftStyle);
+    copy.colors = { bg: colors.bg, ink: colors.ink };
+    setDoc(prev => (!prev ? prev : {
+      ...prev,
+      pages: prev.pages.map(p => (p.num !== item.page + 1 ? p : { ...p, items: [...p.items, copy] })),
+    }));
+    finish(item);
+    startEdit(copy);
+    setDraftStyle(cleanStyle(look));
+  };
   // A copy of the selected line, one line under it, in the same words and
   // look: a new line (one step to undo), selected in its turn unless the
   // first is still being typed in
@@ -2808,23 +2847,8 @@ export default function PdfEditor({ active }) {
     if (!text.trim()) return;
     const style = (typing ? draftStyle : edit?.style) || null;
     const colors = typing ? draftColors : edit || colorsFor(item);
-    const drawn = styled(item, style);
-    const drop = drawn.pdf.size * 1.3;
-    const id = `${item.page + 1}-new${nextAdded++}`;
-    let copy;
-    let look;
-    if (item.added) {
-      // (one of yours: the same line and look, moved down)
-      const [r = 0, u = 0] = style?.move || [];
-      copy = { ...item, id };
-      look = { ...style, move: [r, u - drop] };
-    } else {
-      // (one of the PDF's: a new line where it's drawn, as it's drawn)
-      const a = drawn.pdf.angle || 0;
-      const pdf = { ...drawn.pdf, width: 0, x: drawn.pdf.x + drop * Math.sin(a), y: drawn.pdf.y - drop * Math.cos(a) };
-      copy = { id, page: item.page, str: '', added: true, view: item.view, pdf, box: boxFor(pdf, item.view), fontKey: drawn.fontKey, font: drawn.font };
-      look = { color: style?.color, underline: style?.underline, strike: style?.strike, mark: style?.mark };
-    }
+    let { copy, look } = lineUnder(item, style);
+    const id = copy.id;
     copy.colors = { bg: colors.bg, ink: colors.ink };
     look = cleanStyle(look);
     setDoc(prev => (!prev ? prev : {
@@ -3013,6 +3037,7 @@ export default function PdfEditor({ active }) {
                             // Done from the keyboard: back on the line's own button, not
                             // thrown to the top of the page
                             const refocus = () => requestAnimationFrame(() => document.querySelector(`.pdf-text-item[data-item="${item.id}"]`)?.focus({ preventScroll: true }));
+                            if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); nextLine(raw); return; }
                             if (e.key === 'Enter') { e.currentTarget.blur(); refocus(); }
                             if (e.key === 'Tab') {
                               // On to the next line (Shift: the one before), saving this one

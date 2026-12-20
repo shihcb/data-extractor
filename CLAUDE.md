@@ -220,7 +220,11 @@ Editing in the PDF editor:
   look, one undo step, selected in its turn. A copy of one of the PDF's
   lines is a new line as that one is drawn (its font and size baked in).
 - While typing, Ctrl + B / I / U switch bold, italic and underline (with
-  the panel shut too).
+  the panel shut too). Shift + Enter saves the line and opens a new one
+  under it in the same look (`nextLine`, `lineUnder`): line after line, as
+  in a text box. A new line saved by Tab or Shift + Enter isn't taken for
+  one left empty as the next opens (`justKept`: its change isn't in the
+  state yet — it was thrown away).
 - Pictures open too (the open button and dropping / pasting take any image
   the browser can show: JPG, PNG, WEBP, HEIC…): made a one-page PDF the
   picture's shape, A4's long side, drawn upright (`pictureToPdf`), then

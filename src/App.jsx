@@ -340,6 +340,10 @@ export default function App() {
             <kbd>Ctrl + B · I · U</kbd>
           </li>
           <li>
+            <span>PDF editor: a new line under this one (while typing)</span>
+            <kbd>Shift + Enter</kbd>
+          </li>
+          <li>
             <span>PDF editor: duplicate the selected text</span>
             <kbd>Ctrl + D</kbd>
           </li>
