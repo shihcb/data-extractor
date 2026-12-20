@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, TextCursorInput, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel } from '../ocr';
 import { findIn, replaceIn } from '../findText';
@@ -496,6 +496,8 @@ function cleanStyle(style) {
   if (typeof style.italic === 'boolean') out.italic = style.italic;
   if (style.size > 0) out.size = Math.round(style.size * 2) / 2;
   if (Array.isArray(style.color)) out.color = style.color.slice(0, 3);
+  if (style.underline) out.underline = true;
+  if (style.strike) out.strike = true;
   if (style.match) {
     out.match = true;
     if (style.like) out.like = style.like;
@@ -515,6 +517,18 @@ const INKS = [
   ['Green', [22, 163, 74]],
   ['White', [255, 255, 255]],
 ];
+// Underlined / struck through: a rule 0.06em thick, its top 0.1em under
+// the baseline / its middle 0.28em over it — the same on screen (CSS) and
+// in the saved PDF (a filled bar), in the line's ink
+const RULE = 0.06;
+const UNDER = 0.1;
+const STRIKE = 0.28;
+const ruleCss = (style) => (style?.underline || style?.strike ? {
+  textDecorationLine: `${style.underline ? 'underline' : ''} ${style.strike ? 'line-through' : ''}`.trim(),
+  textDecorationThickness: `${RULE}em`,
+  textUnderlineOffset: `${UNDER}em`,
+  textDecorationSkipInk: 'none',
+} : null);
 const sameInk = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 const hexOf = (c) => `#${c.map(v => v.toString(16).padStart(2, '0')).join('')}`;
 const sameStyle = (a, b) => JSON.stringify(cleanStyle(a)) === JSON.stringify(cleanStyle(b));
@@ -2018,6 +2032,20 @@ export default function PdfEditor({ active }) {
         }
         runs.forEach((r) => page.drawText(r.text, { ...at(r.along), size, font, color: color(inkOf(edit, edit.style)), rotate: turn }));
         if (spaced) page.pushOperators(popGraphicsState());
+        // Underlined / struck through: a bar as long as the words
+        if (newWidth > 0) {
+          const bar = (up) => page.drawRectangle({
+            x: x + shift * cos - up * sin,
+            y: y + shift * sin + up * cos,
+            width: newWidth,
+            height: RULE * size,
+            rotate: turn,
+            color: color(inkOf(edit, edit.style)),
+            borderWidth: 0,
+          });
+          if (edit.style?.underline) bar(-(UNDER + RULE) * size);
+          if (edit.style?.strike) bar((STRIKE - RULE / 2) * size);
+        }
       }
       const out = await pdf.save();
       // Closed (or another PDF opened) while saving: nothing comes of it
@@ -2882,6 +2910,7 @@ export default function PdfEditor({ active }) {
                             ...pos,
                             background: item.moved ? 'transparent' : rgbCss(colors.bg),
                             color: rgbCss(inkOf(colors, draftStyle)),
+                            ...ruleCss(draftStyle),
                             width: `${cssWidthEm(look.css, draft, { cache: false }) + (look.track || 0) * [...draft].length + 0.3}em`,
                             // A picture still being read: just its outline (its box is the
                             // whole picture, so a caret there stood a few lines tall)
@@ -2966,7 +2995,7 @@ export default function PdfEditor({ active }) {
                           // The words, squeezed to the original's room, and a mark on
                           // their baseline: measured once drawn, they're nudged so it
                           // lands exactly on the PDF's (whatever the font's proportions)
-                          <span className="pdf-run" data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
+                          <span className="pdf-run" style={ruleCss(edit.style) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
                             {look.text}<span className="pdf-base" />
                           </span>
                         ) : null}
@@ -3119,6 +3148,12 @@ export default function PdfEditor({ active }) {
             </button>
             <button className={`btn btn-icon ${shown.italic ? 'btn-on' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); setLook({ italic: !shown.italic }); }} title="Italic" aria-label="Italic" aria-pressed={!!shown.italic}>
               <Italic size={14} />
+            </button>
+            <button className={`btn btn-icon ${styleOfTarget?.underline ? 'btn-on' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); setStyle({ underline: !styleOfTarget?.underline }); }} title="Underline" aria-label="Underline" aria-pressed={!!styleOfTarget?.underline}>
+              <Underline size={14} />
+            </button>
+            <button className={`btn btn-icon ${styleOfTarget?.strike ? 'btn-on' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); setStyle({ strike: !styleOfTarget?.strike }); }} title="Strike through" aria-label="Strike through" aria-pressed={!!styleOfTarget?.strike}>
+              <Strikethrough size={14} />
             </button>
             </div>
           </FlipRow>

@@ -181,7 +181,7 @@ Editing in the PDF editor:
   typed, or the last one added / tapped (outlined); with none, it sets the
   look the next new line starts with (and each new line starts in the look
   last chosen). The look is the line's `style` in its change
-  ({ font, bold, italic, size, color, move: [right, up] }), drawn through
+  ({ font, bold, italic, underline, strike, size, color, move: [right, up] }), drawn through
   `styled()` on screen and in the save alike, so they can't disagree; a
   change of look is one undo step (a drag one step, once let go), kept with
   the words while typing. Its buttons don't take the keys from the line being
@@ -204,6 +204,12 @@ Editing in the PDF editor:
   drawn as the change it'll be (`dragGhost`). Match is a new line's only;
   a picture of text takes font and colour, not size or place (it's covered
   whole where it is). Replace all keeps a line's look.
+- Underline and strike through (icons after italic; `style.underline`,
+  `style.strike`, any line): a rule 0.06em thick in the line's ink, its
+  top 0.1em under the baseline / its middle 0.28em over it — CSS on screen
+  (`ruleCss`, on the words' own span: a decoration doesn't reach into an
+  inline-block), a filled bar as long as the words in the save, turned
+  with them.
 - Pictures open too (the open button and dropping / pasting take any image
   the browser can show: JPG, PNG, WEBP, HEIC…): made a one-page PDF the
   picture's shape, A4's long side, drawn upright (`pictureToPdf`), then
@@ -325,7 +331,7 @@ Which buttons go where:
   universal: the input buttons (paste, add images / photos / PDFs, open a
   PDF, choose image), copy, undo / redo, the trash,
   split (scissors), the PDF editor's add text and find (magnifier), its
-  panel's match (pipette) · bold · italic, and the
+  panel's match (pipette) · bold · italic · underline · strike through, and the
   corner keyboard-shortcuts button; each has a title and aria-label.
   Everything else is words (the saves, reset, use camera, the cases). Every save button is "save" and what
   it saves, never "save as": file types in capitals (save PDF, save PNG,
