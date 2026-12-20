@@ -6,7 +6,7 @@ Quick tools that run entirely in the browser — nothing is uploaded.
 - **image converter** — PNG, JPG, WEBP or PDF; resize by % or width; quality; several images at once (each saved as itself, or one multi-page PDF); copy to clipboard; keeps the photo's details (camera, date, place)
   - **metadata editor** — change or remove a photo's details (EXIF: camera, lens, dates, location, author…) without touching the picture
 - **PDF tools** — merge, split, reorder, rotate, delete pages, pages to PNG
-- **PDF editor** — change a PDF's text in place (its own font when it can; right-aligned and centred lines stay so), restyle or move any line (font, bold, italic, underline, strike through, highlight, colour, size), add new text line after line, duplicate lines, paste several lines at once, find (Enter: next match) and replace; reads scans and pictures of text
+- **PDF editor** — change a PDF's text in place (its own font when it can; right-aligned and centred lines stay so), restyle or move any line (font, bold, italic, underline, strike through, highlight, colour, size), add new text line after line, duplicate lines, paste several lines at once, find (Enter: next match) and replace; reads scans, photos and pictures of text (tilted, grainy, light on dark; English, French, German, Spanish, Italian, Portuguese, Dutch) so their words can be changed too, in a matching typeface
 - **QR code** — make (PNG / SVG) and scan (image or camera)
 
 Shift+1…5 switch tabs, `?` lists the shortcuts. Light/dark follows the device. Installable and works offline (the service worker is generated at build time from `sw.template.js`).

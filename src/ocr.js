@@ -11,6 +11,35 @@ import { loadLibrary } from './utils';
 
 const BASE = `${import.meta.env.BASE_URL}ocr/`;
 
+// The language read: English, and with it the page's own once that's been
+// told (`languageOf`, from a page's first reading) — kept for the lines and
+// pictures read after it, till another page says otherwise
+let lang = 'eng';
+let workerLang = 'eng';
+// The commonest little words of each language it can read besides English
+// (as an English reading gives them: without their accents), and English's
+// own. A page is in a language when its words are found there more than in
+// any other, English included, and a fair few of them.
+const LITTLE_WORDS = {
+  eng: 'the and of to in is for that with on you this from by are was your have not be at as or it an will our all can',
+  fra: 'le la les des du de un une et est pour dans que qui sur avec vous nous votre notre pas ce cette au aux par plus sont ont il elle en ne se',
+  deu: 'der die das und ist nicht mit den dem ein eine einer fur von zu auf sie wir ihr ihre im am auch bei oder wird sind des als nach uber',
+  spa: 'el la los las de del y en que por para con un una es su sus al lo como mas se no este esta son nos le fue ha sin sobre',
+  ita: 'il lo la gli le di del della dei e in che per con un una non si da al alla sono piu come nel nella questo questa ha suo anche',
+  por: 'o a os as de do da dos das e em que para com um uma nao se por no na ao mais como seu sua foi sao este esta pelo pela ou',
+  nld: 'de het een en van in is op te dat die voor met niet zijn aan er ook als bij naar uw wij u of door over dit deze worden wordt',
+};
+const LITTLE = Object.fromEntries(Object.entries(LITTLE_WORDS).map(([k, v]) => [k, new Set(v.split(' '))]));
+export function languageOf(text) {
+  const words = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]+/g) || [];
+  if (words.length < 12) return null;
+  const hits = Object.fromEntries(Object.keys(LITTLE).map(k => [k, 0]));
+  words.forEach((w) => { for (const k in LITTLE) if (LITTLE[k].has(w)) hits[k]++; });
+  const [best, n] = Object.entries(hits).sort((p, q) => q[1] - p[1])[0];
+  const second = Math.max(...Object.entries(hits).filter(([k]) => k !== best).map(([, v]) => v));
+  return n >= 5 && n >= words.length * 0.12 && n > second * 1.25 ? best : null;
+}
+
 let workerPromise = null;
 function ocrWorker() {
   if (!workerPromise) {
@@ -38,6 +67,11 @@ function read(canvas, psm) {
   const run = queue.then(async () => {
     const worker = await ocrWorker();
     try {
+      if (workerLang !== lang) {
+        await worker.reinitialize(lang, 1);
+        workerLang = lang;
+        mode = null;
+      }
       if (mode !== psm) {
         await worker.setParameters({ tessedit_pageseg_mode: psm, preserve_interword_spaces: '1' });
         mode = psm;
@@ -49,6 +83,7 @@ function read(canvas, psm) {
       // again: the next read starts a fresh one
       workerPromise = null;
       mode = null;
+      workerLang = 'eng'; // (a fresh one starts in English)
       worker.terminate().catch(() => {});
       throw err;
     }
@@ -291,6 +326,16 @@ export async function readPage(canvas) {
     raw = rawTurned.canvas;
   }
   let data = await read(canvas, '3');
+  // In another language it can read (French, German, Spanish, Italian,
+  // Portuguese, Dutch — told from the page's little words)? Read again
+  // with that language's letters and words beside English's: read as
+  // English, its accents were lost and words with them misread.
+  const spoken = languageOf(linesOf(data).map(l => l.words.map(w => w.text).join(' ')).join(' '));
+  const wanted = spoken && spoken !== 'eng' ? `eng+${spoken}` : spoken === 'eng' ? 'eng' : lang;
+  if (wanted !== lang) {
+    lang = wanted;
+    if (lang !== 'eng') data = await read(canvas, '3');
+  }
   // A reading it isn't sure of (small or low-resolution print: made black
   // and white, a 7px letter loses what its greys said) is tried again on
   // the page as it was, and the surer of the two is kept — letter for
@@ -339,7 +384,8 @@ export async function readPage(canvas) {
       // words it isn't sure of: those go, and so do specks at a piece's ends.
       const alnum = (t) => (t.match(/[\p{L}\p{N}]/gu) || []).length;
       const digits = (t) => (t.match(/\p{N}/gu) || []).length;
-      const believable = (w) => alnum(w.text) > 0 && (w.sure >= 50 || (alnum(w.text) >= w.text.length * 0.8 && (w.text.length >= 6 || digits(w.text) >= 3)));
+      // (a currency sign standing alone counts too: "8,50 €" lost its €)
+      const believable = (w) => (/^[€$£¥]$/.test(w.text) && w.sure >= 50) || alnum(w.text) > 0 && (w.sure >= 50 || (alnum(w.text) >= w.text.length * 0.8 && (w.text.length >= 6 || digits(w.text) >= 3)));
       const ws = piece.slice();
       while (ws.length && ws[0].text.length <= 2 && !believable(ws[0])) ws.shift();
       while (ws.length && ws[ws.length - 1].text.length <= 2 && !believable(ws[ws.length - 1])) ws.pop();

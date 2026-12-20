@@ -51,6 +51,8 @@ const OCR_FILES = {
   'tesseract-core-simd-lstm.wasm.js': 'node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
   'tesseract-core-relaxedsimd-lstm.wasm.js': 'node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js',
   'eng.traineddata.gz': 'node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
+  // (the other languages it reads: each fetched only once a page in it is met)
+  ...Object.fromEntries(['fra', 'deu', 'spa', 'ita', 'por', 'nld'].map(l => [`${l}.traineddata.gz`, `node_modules/@tesseract.js-data/${l}/4.0.0_best_int/${l}.traineddata.gz`])),
 }
 
 function ocrAssets() {

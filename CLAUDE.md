@@ -357,6 +357,20 @@ Editing in the PDF editor:
   ended up with. Opened (or changed), it's no longer marked. On test scans
   it marked the look-alike code on a clean page, the two lines with
   mistakes on a page in perspective, 10 of 12 on 10px print (most wrong).
+- Scans in French, German, Spanish, Italian, Portuguese and Dutch are read
+  with their own letters and words (`@tesseract.js-data/*`, served from
+  /ocr/ like English's, each ~1–3MB, fetched only once a page in it is
+  met). No menu: the language is told from a page's first (English)
+  reading by its little words (`languageOf`: le / der / el / il / o / de…,
+  matched without accents; five or more, 12% of the words, a quarter more
+  than any other language's, English included), and the page is read again
+  as `eng+<it>` (`worker.reinitialize`); it stays for the lines and
+  pictures read after, till a page says otherwise. Made-up invoices, words
+  right before → after: French 59 → 66 of 67, German 53 → 63 of 64,
+  Spanish 57 → 68 of 70, Italian 58 → 70 of 70 (it was "Miller" for
+  Müller, "Compaiia", "Societa"). A currency sign standing alone is kept
+  ("8,50 €" lost its €). Other scripts (Arabic, Cyrillic, CJK) aren't read:
+  the standard fonts couldn't write the new words either.
 - What counts as a scan to read: the page's pictures of any size (one, or
   the strips a scanner cuts a page into; each over 3% of the page) cover
   a fifth of it or more, and no more than two of the page's own lines lie
