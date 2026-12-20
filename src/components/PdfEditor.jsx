@@ -1672,6 +1672,7 @@ export default function PdfEditor({ active }) {
   // Where a picture not read yet was tapped (how far down it, 0..1): the
   // line there is the one changed once its lines are read
   const tapAt = useRef(null);
+  const startEditRef = useRef(null); // (the latest startEdit, for a timer)
   const justKept = useRef(null); // (the line `finish` last saved words for)
   const startEdit = (item, e) => {
     if (item.picture && !item.read && e?.currentTarget) {
@@ -1696,6 +1697,7 @@ export default function PdfEditor({ active }) {
     setEditing(item.id);
     if (item.picture && !item.read) readPicture(item);
   };
+  startEditRef.current = startEdit;
 
   // A picture of text, tapped for the first time: its words are read and
   // put in the box (unless you've started typing), and the item takes their
@@ -2887,6 +2889,10 @@ export default function PdfEditor({ active }) {
     const i = list.findIndex(q => q.id === currentMatch);
     const item = list[i < 0 ? (back ? list.length - 1 : 0) : (i + (back ? -1 : 1) + list.length) % list.length];
     setFindAt({ key: findKey, id: item.id });
+    glideTo(item);
+  };
+  // The box glides till `item` is at its middle
+  const glideTo = (item) => {
     // Where it is in the box: its page as drawn, and its spot on it (its own
     // element may not be drawn yet on a long PDF's later pages)
     const sc = scrollRef.current;
@@ -2903,6 +2909,24 @@ export default function PdfEditor({ active }) {
     // (sideways only when it's out of view: zoomed in)
     const dx = x < box.left + 8 || x > box.right - 40 ? x - (box.left + box.width * 0.2) - owed.x : -owed.x;
     glideBy(dx, dy);
+  };
+  // "check next": on to the next line that may be misread (in reading
+  // order, round and round) — the box glides to it, then it opens to be read
+  // against the scan and put right; opened, it's no longer marked
+  const checkTimer = useRef(null);
+  useEffect(() => () => clearTimeout(checkTimer.current), []);
+  const checkNext = () => {
+    const list = doc.pages.flatMap(p => readingOrder(p.items)).filter(q => q.unsure && !edits[q.id]);
+    if (!list.length) return;
+    const from = list.findIndex(q => q.id === selected);
+    const item = list[(from + 1) % list.length];
+    setSelected(item.id);
+    glideTo(item);
+    clearTimeout(checkTimer.current);
+    checkTimer.current = setTimeout(() => {
+      const now = docRef.current?.pages.flatMap(p => p.items).find(q => q.id === item.id);
+      if (now && docRef.current?.id === doc.id) startEditRef.current(now);
+    }, prefersReducedMotion() ? 0 : MOTION_MS + 30);
   };
   // "replace": the words in the line Enter went to (the first, with none
   // yet — shown before it's changed), then on to the next
@@ -3686,6 +3710,14 @@ export default function PdfEditor({ active }) {
       <Collapse open={!!doc}>
         <FlipRow>
           <div className="copy-save">
+            {/* (while lines read off a scan may be misread: one at a time) */}
+            <SlideText show={!!doc && unsureCount > 0}>
+              <span className="copy-save-gap before">
+                <button className="btn" onClick={(e) => { if (e.detail) e.currentTarget.blur(); checkNext(); }} disabled={!unsureCount} tabIndex={unsureCount > 0 ? undefined : -1}>
+                  check next
+                </button>
+              </span>
+            </SlideText>
             <button className={`btn ${done.copy ? 'btn-done' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); copyAll(); }} disabled={!doc}>
               copy text
             </button>

@@ -565,6 +565,10 @@ button:disabled {
   display: inline-flex;
   padding-left: var(--button-gap);
 }
+.copy-save-gap.before {
+  padding-left: 0;
+  padding-right: var(--button-gap);
+}
 
 /* First row: [find][whole words] (case never counts: no "Aa"): find over
    the replace box and "replace", "whole words" over "replace all" */

@@ -354,7 +354,10 @@ Editing in the PDF editor:
   in amber on the page, counted in the stats ("· to check 2", the word
   slide), its title saying so. Until its close-ups have voted: a first
   reading under 75; after: fewer than half the readings gave the words it
-  ended up with. Opened (or changed), it's no longer marked. On test scans
+  ended up with. Opened (or changed), it's no longer marked. "check next"
+  (words, sliding in before "copy text" while any are marked) goes through
+  them in reading order: the box glides to the next (`glideTo`, as find's
+  Enter), then it opens to be typed in. On test scans
   it marked the look-alike code on a clean page, the two lines with
   mistakes on a page in perspective, 10 of 12 on 10px print (most wrong).
 - Scans in French, German, Spanish, Italian, Portuguese and Dutch are read
@@ -455,7 +458,7 @@ Which buttons go where:
   ("s" slides in from the second photo, the button easing wider); PDF tools
   add · split (scissors), then save PDF ("save merged PDF" with several
   files) · save PNG; PDF editor open · add text · find (switched on and
-  off, outlined while on), then copy text · save PDF (save there only while
+  off, outlined while on), then check next (while read lines may be misread) · copy text · save PDF (save there only while
   there's a change to save: it slides in with the first and out when the
   last is undone); QR make paste, and under the code
   copy / save PNG · save SVG; case converter paste; QR scan
