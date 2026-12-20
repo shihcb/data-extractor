@@ -327,6 +327,26 @@ function itemsOf(page, content, viewport, n, fonts) {
   return items;
 }
 
+// Lines set flush right (a column of amounts, a date at the right margin):
+// a line whose right end lines up with other lines' right ends more than
+// its start does with their starts — or as much, when it's a number. Its
+// new words keep that right end (shorter, they'd otherwise hang left of
+// the column). Straight lines only.
+const NUMBER_LIKE = /^[\s$€£¥+\-−(]*\d[\d\s.,:%/()\-−]*[A-Za-z$€£¥%]{0,3}$/;
+function markAligned(items) {
+  const lines = items.filter(it => it.pdf && !it.picture && !it.added && Math.abs(it.pdf.angle || 0) < 0.01 && it.pdf.width > 0);
+  lines.forEach((a) => {
+    let lefts = 0;
+    let rights = 0;
+    lines.forEach((b) => {
+      if (b === a) return;
+      if (Math.abs(b.pdf.x - a.pdf.x) < 0.75) lefts++;
+      if (Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75) rights++;
+    });
+    if (rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
+  });
+}
+
 // ── Pictures of text ──────────────────────────────────────────────────
 // Some PDFs draw lines of text as pictures (Apple Mail prints an email's
 // From / Subject / Date / To that way). Each short, wide picture on a page
@@ -1369,6 +1389,7 @@ export default function PdfEditor({ active }) {
         const pageView = { transform: viewport.transform, width: viewport.width, height: viewport.height };
         // (each line knows it too: restyled or moved, its box is worked out anew)
         items.forEach((it) => { it.view = pageView; });
+        markAligned(items);
         let scan = false;
         try {
           const { OPS } = await loadPdfjs();
@@ -1998,7 +2019,8 @@ export default function PdfEditor({ active }) {
         }
 
         // A right-to-left line keeps its right end where it was
-        const shift = rtl && !item.picture ? width - newWidth : 0;
+        // (and so does one set flush right)
+        const shift = (rtl || item.align === 'right') && !item.picture ? width - newWidth : 0;
         if (shift) runs.forEach((r) => { r.along += shift; });
         const pad = size * PAD;
         if (item.picture) {
@@ -2959,8 +2981,11 @@ export default function PdfEditor({ active }) {
                     const shift = ascent - baselineOf(look.css);
                     const padTop = Math.max(0, shift);
                     const padBottom = Math.max(0, ascent - descent - shift - 1);
+                    // (set flush right: held by its right end, growing leftwards)
+                    const flushRight = item.align === 'right' && !item.box.turn && !item.picture;
                     const pos = {
-                      left: `${item.box.left}%`,
+                      ...(flushRight ? { right: `${100 - item.box.left - item.box.width}%`, textAlign: 'right', transformOrigin: '100% 0' } : null),
+                      left: flushRight ? 'auto' : `${item.box.left}%`,
                       top: `${item.box.top}%`,
                       minWidth: `${item.box.width}%`,
                       height: `${padTop + 1 + padBottom}em`,
@@ -3113,7 +3138,7 @@ export default function PdfEditor({ active }) {
                           // The words, squeezed to the original's room, and a mark on
                           // their baseline: measured once drawn, they're nudged so it
                           // lands exactly on the PDF's (whatever the font's proportions)
-                          <span className="pdf-run" style={ruleCss(edit.style) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
+                          <span className="pdf-run" style={flushRight ? { ...ruleCss(edit.style), transformOrigin: '100% 0' } : ruleCss(edit.style) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
                             {look.text}<span className="pdf-base" />
                           </span>
                         ) : null}

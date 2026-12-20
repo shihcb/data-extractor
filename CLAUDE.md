@@ -293,6 +293,13 @@ Editing in the PDF editor:
   changed, the annotation comes off the page (`dropAnnot`; a field's only
   box takes the field with it) and the words are written in its place, its
   unchanged lines written back as they were.
+- Lines set flush right keep their right end (`markAligned`: a straight
+  line whose right end lines up with other lines' right ends more than its
+  start does with their starts — or as much, when it's a number: a column
+  of amounts). "€120.00" made "€5.00" hung left of its column otherwise.
+  On screen the line is held by its right edge (`right`, `text-align:
+  right`, its squeeze about its right end); in the save its words are
+  shifted by the room left over, as a right-to-left line's are.
 - Right-to-left lines (Hebrew) are written in drawn order (`visualOrder`),
   keeping their right end; Arabic needs shaping and isn't handled.
 
