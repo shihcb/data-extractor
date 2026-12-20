@@ -203,5 +203,30 @@ self.onmessage = (e) => {
     if (y + R + 1 < H) addRow(y + R + 1, 1);
     if (y - R >= 0) addRow(y - R, -1);
   }
+  // A table's ruled lines, a box's sides, a form's underlines: taken out
+  // (runs of ink far longer than any letter's stroke, along rows and down
+  // columns). Inside ruled cells Tesseract read nothing at all — it takes
+  // a grid for a drawing: a bordered table gave 0 of its 32 words.
+  {
+    const LONG = R * 3;
+    const ruled = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) {
+      let run = 0;
+      for (let x = 0; x <= W; x++) {
+        if (x < W && !data[(y * W + x) * 4]) { run++; continue; }
+        if (run >= LONG) for (let i = x - run; i < x; i++) ruled[y * W + i] = 1;
+        run = 0;
+      }
+    }
+    for (let x = 0; x < W; x++) {
+      let run = 0;
+      for (let y = 0; y <= H; y++) {
+        if (y < H && !data[(y * W + x) * 4]) { run++; continue; }
+        if (run >= LONG) for (let i = y - run; i < y; i++) ruled[i * W + x] = 1;
+        run = 0;
+      }
+    }
+    for (let i = 0; i < W * H; i++) if (ruled[i]) { const k = i * 4; data[k] = data[k + 1] = data[k + 2] = 255; }
+  }
   self.postMessage({ id, data, width: W, height: H }, [data.buffer]);
 };

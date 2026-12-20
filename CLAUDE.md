@@ -394,6 +394,18 @@ Editing in the PDF editor:
   near side's print is larger all along, and its good lines were re-read
   from crops that cut their first letters ("hank you for your order",
   "legal"). The page in perspective: 60 → 63 of 64 words.
+- Ruled lines are taken out before a scan is read (`inkWorker.js`: runs of
+  ink three windows long and more, along rows and down columns — a
+  table's grid, a box, a form's underlines): Tesseract takes a grid for a
+  drawing and read nothing inside it. And a column of short cells one
+  under the other (quantities: "2 / 6 / 1 / 3") came back as one upright
+  nonsense word ("Ww rr ODN"): a piece far taller than the print is kept
+  past the specks' cut, and when none of its rows reads like it but each
+  reads surely on its own (`refine` returns them), they're its lines; a
+  lone figure on a row with other pieces is kept too. A bordered test
+  table: 13 of 45 words (only what's outside it) → 45, each row's cells in
+  order in "copy text". A page of justified paragraphs over two columns:
+  113 of 113.
 - A read line keeps its wider gaps as several spaces (`readPage`: a gap
   over 1.2 letters is as many spaces as it's wide, 12 at most): a table's
   narrow columns ("2  8.00  16.00") were joined by one space each and

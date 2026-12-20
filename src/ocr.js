@@ -436,7 +436,10 @@ export async function readPage(canvas, { grow = 1 } = {}) {
       while (ws.length && ws[ws.length - 1].text.length <= 2 && !believable(ws[ws.length - 1])) ws.pop();
       const chars = ws.reduce((t, w) => t + w.text.length, 0);
       const sure = ws.filter(believable);
-      if (!ws.length || sure.reduce((t, w) => t + w.text.length, 0) < chars * 0.5 || sure.reduce((t, w) => t + alnum(w.text), 0) < 2) continue;
+      // (a lone figure it's sure of, on a row with other pieces, is a
+      // table's quantity — "2", "6": kept; alone on a line it's a speck)
+      const lone = pieces.length > 1 && ws.length === 1 && /^\d$/.test(ws[0].text) && ws[0].sure >= 80;
+      if (!ws.length || sure.reduce((t, w) => t + w.text.length, 0) < chars * 0.5 || (sure.reduce((t, w) => t + alnum(w.text), 0) < 2 && !lone)) continue;
       // (a heading's capital I read small at a line's start — "item  Qty
       // Unit price": on every one of seven photographed test pages — when
       // the word after it has its capital)
@@ -499,7 +502,10 @@ export async function readPage(canvas, { grow = 1 } = {}) {
   // receipt): far shorter than the page's own print
   const caps = out.map(l => l.cap).sort((p, q) => p - q);
   const typical = caps[Math.floor(caps.length / 2)] || 0;
-  const kept = out.filter(l => l.cap >= typical * 0.45);
+  // (a piece far taller than the print stays for now, whatever its letters'
+  // height came out as: it may be a column of cells, read row by row below)
+  const stacked = (l) => l.tallest > usual * 2;
+  const kept = out.filter(l => l.cap >= typical * 0.45 || stacked(l));
   // (taller than the lines around them, not than the page's usual print:
   // on a page photographed at an angle the near side's print is larger all
   // along, and its good lines were "worked out again" from crops that cut
@@ -509,9 +515,17 @@ export async function readPage(canvas, { grow = 1 } = {}) {
     const local = near.length >= 2 ? near[Math.floor((near.length - 1) / 2)] : usual;
     l.tall = l.tallest > Math.max(usual, local) * 1.5;
   });
-  for (const l of kept) {
+  for (let i = 0; i < kept.length; i++) {
+    const l = kept[i];
     // (worked out again as one row: its words' places no longer hold)
-    if (l.tall) { await refine(canvas, l, usual); l.words = []; }
+    if (l.tall) {
+      const rows = await refine(canvas, l, usual);
+      l.words = [];
+      // (a column of cells: each its own line, in its place)
+      if (rows) { kept.splice(i, 1, ...rows); i += rows.length - 1; continue; }
+      // (not a column after all: a speck, as it was taken for)
+      if (l.cap < typical * 0.45) { kept.splice(i, 1); i--; continue; }
+    } else if (l.cap < typical * 0.45) { kept.splice(i, 1); i--; continue; }
     delete l.tall;
     delete l.tallest;
     delete l.span;
@@ -771,6 +785,7 @@ async function refine(canvas, l, usual) {
     k--;
   }
   let best = null;
+  const rows = [];
   for (const [b0, b1] of bands) {
     if (b1 - b0 < usual * 0.35) continue;
     // That row, cut out straight (a little room around it) and read
@@ -789,7 +804,18 @@ async function refine(canvas, l, usual) {
     crop.width = crop.height = 0;
     if (!found?.text || !Number.isFinite(found.baseline)) continue;
     const score = alike(found.text, l.text);
+    rows.push({ found, cx: xA - m, cy: cy0 });
     if (!best || score > best.score) best = { score, found, cx: xA - m, cy: cy0 };
+  }
+  // None of its rows reads like it: a column of short cells one under the
+  // other (a table's quantities, "2 / 6 / 1 / 3") taken for one upright
+  // word and read as nonsense ("Ww rr ODN"). When each row reads surely on
+  // its own, they're the lines — one each, in its place.
+  if (best && best.score < 0.5 && rows.length >= 2 && rows.every(r => r.found.sure >= 80 && /[\p{L}\p{N}]/u.test(r.found.text))) {
+    return rows.map(({ found, cx, cy }) => {
+      const cap = Math.max(2, found.baseline - found.top);
+      return { text: tidyAddress(found.text), x0: cx + found.left, x1: cx + found.right, y0: cy + found.baseline, y1: cy + found.baseline, cap, mono: false, sure: found.sure, slope: 0, words: [] };
+    });
   }
   if (!best || best.score < 0.5) return;
   const { found, cx, cy } = best;
