@@ -21,7 +21,7 @@ let workerLang = 'eng';
 // own. A page is in a language when its words are found there more than in
 // any other, English included, and a fair few of them.
 const LITTLE_WORDS = {
-  eng: 'the and of to in is for that with on you this from by are was your have not be at as or it an will our all can',
+  eng: 'the and of to in is for that with on you this from by are was your have not be at as or it an will our all can no do we if',
   fra: 'le la les des du de un une et est pour dans que qui sur avec vous nous votre notre pas ce cette au aux par plus sont ont il elle en ne se',
   deu: 'der die das und ist nicht mit den dem ein eine einer fur von zu auf sie wir ihr ihre im am auch bei oder wird sind des als nach uber',
   spa: 'el la los las de del y en que por para con un una es su sus al lo como mas se no este esta son nos le fue ha sin sobre',
@@ -31,7 +31,9 @@ const LITTLE_WORDS = {
 };
 const LITTLE = Object.fromEntries(Object.entries(LITTLE_WORDS).map(([k, v]) => [k, new Set(v.split(' '))]));
 export function languageOf(text) {
-  const words = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]+/g) || [];
+  // (words of two letters and more: a list's bullets read as "o", English's
+  // own "a" and a stray "e" made a shopping list Portuguese)
+  const words = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]{2,}/g) || [];
   if (words.length < 12) return null;
   const hits = Object.fromEntries(Object.keys(LITTLE).map(k => [k, 0]));
   words.forEach((w) => { for (const k in LITTLE) if (LITTLE[k].has(w)) hits[k]++; });
@@ -115,6 +117,9 @@ const capitalI = (text) => text
   .replace(/\{([^{}()]*)\)/g, '($1)')
   .replace(/\(([^{}()]*)\}/g, '($1)')
   .replace(new RegExp(`(^|\\s)[[|](?=${I_WORDS})`, 'g'), '$1I');
+// (a line's first word: "item  Qty  Unit price" → "Item"; where the word
+// after it has its capital)
+export const headingI = (text) => text.replace(/^i(?=(?:tems?|nvoice|ssued?|ncome|nstructions?)\s+\p{Lu})/u, 'I');
 export function tidy(text) {
   return capitalI(text).replace(/[\p{L}\p{N}|][\p{L}\p{N}|.,:/-]*/gu, (w) => {
     const digits = (w.match(/\p{N}/gu) || []).length;
@@ -352,8 +357,18 @@ export async function readPage(canvas, { grow = 1 } = {}) {
   const spoken = languageOf(linesOf(data).map(l => l.words.map(w => w.text).join(' ')).join(' '));
   const wanted = spoken && spoken !== 'eng' ? `eng+${spoken}` : spoken === 'eng' ? 'eng' : lang;
   if (wanted !== lang) {
+    const before = lang;
     lang = wanted;
-    if (lang !== 'eng') data = await read(canvas, '3');
+    // (its language's file not to be had — offline, say: the English
+    // reading stands, and English stays for what's read next; left set, every
+    // later reading tried for the file again and failed)
+    if (lang !== 'eng') {
+      try {
+        data = await read(canvas, '3');
+      } catch {
+        lang = before === wanted ? 'eng' : before;
+      }
+    }
   }
   // A reading it isn't sure of (small or low-resolution print: made black
   // and white, a 7px letter loses what its greys said) is tried again on
@@ -414,7 +429,7 @@ export async function readPage(canvas, { grow = 1 } = {}) {
       // (a heading's capital I read small at a line's start — "item  Qty
       // Unit price": on every one of seven photographed test pages — when
       // the word after it has its capital)
-      const text = tidyAddress(ws.map(w => w.text).join(' ')).replace(/^i(?=(?:tems?|nvoice|ssued?|ncome|nstructions?)\s+\p{Lu})/u, 'I');
+      const text = headingI(tidyAddress(ws.map(w => w.text).join(' ')));
       const x0 = ws[0].bbox.x0;
       const x1 = ws[ws.length - 1].bbox.x1;
       // Its own baseline and height, from its words (not the whole line's:
@@ -857,7 +872,7 @@ export function votedReading(readings) {
   const best = (m) => [...m.entries()].sort((x, y) => y[1] - x[1])[0][0];
   let text = best(gaps[0]);
   for (let k = 0; k < p.length; k++) text += best(at[k]) + best(gaps[k + 1]);
-  text = tidyAddress(tidy(text.replace(/\s+/g, ' ').trim()));
+  text = headingI(tidyAddress(tidy(text.replace(/\s+/g, ' ').trim())));
   return text ? { text, sure: pivot.sure } : pivot;
 }
 

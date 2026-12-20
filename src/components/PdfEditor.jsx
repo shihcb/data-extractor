@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, Copy, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
-import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel } from '../ocr';
+import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress } from '../ocr';
 import { findIn, replaceIn } from '../findText';
 import { removeText } from '../pdfText';
 import { baseName, canvasToBlob, copyText, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
@@ -1475,8 +1475,9 @@ export default function PdfEditor({ active }) {
           const onThem = items.filter(it => !it.picture && it.pdf && big.some(r => it.pdf.x >= r.x0 && it.pdf.x <= r.x1 && it.pdf.y >= r.y0 && it.pdf.y <= r.y1)).length;
           scan = covered >= area * 0.2 && onThem <= 2;
           if (scan) {
-            const main = big.slice().sort((p, q) => (q.x1 - q.x0) * (q.y1 - q.y0) - (p.x1 - p.x0) * (p.y1 - p.y0))[0];
-            scanDots = main.dots || 0;
+            // (the sharpest of them: drawn smaller for a coarse background,
+            // a sharp picture of text on it would lose its detail)
+            scanDots = Math.max(0, ...big.map(r => r.dots || 0));
           }
           if (scan) scanBox = [Math.min(...big.map(r => r.x0)), Math.min(...big.map(r => r.y0)), Math.max(...big.map(r => r.x1)), Math.max(...big.map(r => r.y1))];
         } catch {
@@ -1922,15 +1923,16 @@ export default function PdfEditor({ active }) {
     if (item.added && !draft.trim() && performance.now() - panelPress.current < 800) return;
     setEditing(null);
     finish(item);
-    // (looked at: no longer marked as maybe misread)
+  };
+  const finish = (item) => {
+    // (looked at — left by Enter, a tap elsewhere, Tab or Shift + Enter: no
+    // longer marked as maybe misread)
     if (item.unsure) {
       setDoc(prev => (!prev ? prev : {
         ...prev,
         pages: prev.pages.map(q => (q.num !== item.page + 1 ? q : { ...q, items: q.items.map(it => (it.id === item.id ? { ...it, unsure: false } : it)) })),
       }));
     }
-  };
-  const finish = (item) => {
     const text = draft;
     if (item.added && !text.trim() && !edits[item.id]) {
       if (!inHistory(item.id)) dropAdded(item);
@@ -2444,7 +2446,10 @@ export default function PdfEditor({ active }) {
             // of them read the words it ends up with
             const final = agreed ? agreed.text : lines[k].text;
             const got = readings.filter(Boolean);
-            const unsure = got.filter(r => r.text === final).length * 2 < got.length;
+            // (each as the line itself is tidied; and with too few readings
+            // to vote — the close-ups failed — it stays as it was)
+            const same = (r) => headingI(tidyAddress(r.text)) === final;
+            const unsure = got.length < 3 ? !!items[k].unsure : got.filter(same).length * 2 < got.length;
             if (unsure !== items[k].unsure) {
               setDoc(prev => (!prev || prev.id !== doc.id ? prev : {
                 ...prev,
