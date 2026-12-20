@@ -735,8 +735,24 @@ function LineDelete({ box, show, onDelete, onCopy }) {
   if (box) kept.current = box;
   usePop(ref, !!show && !!box);
   const at = kept.current;
+  // A line at the very top of its page: the buttons go under it (over it,
+  // the page's edge cut them off). Measured when the line changes, not as
+  // it's typed in.
+  const spot = useRef(null);
+  const [under, setUnder] = useState(false);
+  useLayoutEffect(() => {
+    const h = spot.current?.parentElement?.clientHeight;
+    if (!h || !box) return;
+    setUnder((box.top / 100) * h < 40);
+  }, [box?.top, box?.left, show]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="pdf-line-delete-spot" style={at ? { left: `${at.left}%`, top: `${at.top}%` } : { display: 'none' }}>
+    <div
+      ref={spot}
+      className={`pdf-line-delete-spot ${under ? 'under' : ''}`}
+      // (never past the page's right edge: a line starting there — a column
+      // of amounts — had its copy button cut off)
+      style={at ? { left: `min(${at.left}%, calc(100% - 68px))`, top: `${under ? at.top + (at.height || 0) : at.top}%` } : { display: 'none' }}
+    >
       <div ref={ref} className="pdf-line-tools">
       <button
         type="button"

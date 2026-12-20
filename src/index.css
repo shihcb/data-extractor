@@ -1790,6 +1790,9 @@ html.page-fits body {
   transform: translateY(calc(-100% - 6px));
   pointer-events: none;
 }
+.pdf-line-delete-spot.under {
+  transform: translateY(6px);
+}
 /* (the trash and the copy button, side by side: they pop as one) */
 .pdf-line-tools {
   display: flex;

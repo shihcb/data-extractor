@@ -219,6 +219,10 @@ Editing in the PDF editor:
   line down (1.3 × its size, along its own down) in the same words and
   look, one undo step, selected in its turn. A copy of one of the PDF's
   lines is a new line as that one is drawn (its font and size baked in).
+- The selected line's buttons stay on the page: under the line when it's
+  within 40px of the page's top (over it, the edge cut them off; measured
+  when the line changes, not per keystroke), and never past the right edge
+  (`left: min(…, calc(100% - 68px))`).
 - While typing, Ctrl + B / I / U switch bold, italic and underline (with
   the panel shut too). Shift + Enter saves the line and opens a new one
   under it in the same look (`nextLine`, `lineUnder`): line after line, as
