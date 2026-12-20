@@ -406,6 +406,10 @@ Editing in the PDF editor:
   table: 13 of 45 words (only what's outside it) → 45, each row's cells in
   order in "copy text". A page of justified paragraphs over two columns:
   113 of 113.
+  The rules taken out are far longer than a letter whatever the print's
+  size (8 windows, 300px at least) and thin across (`THICK`): at 3 windows
+  a small read area lost its letters' stems and dashes. A close-up's
+  black-on-white copy keeps its rules (`inkCopy`).
 - A read line's baseline and capital height take each word's letters into
   account (`bottomOf`, `topOf` in `readPage`): a word with a tail (g, p,
   y, a comma) reaches under the line by about a fifth of its box, one
@@ -423,8 +427,8 @@ Editing in the PDF editor:
   read against; nothing to tap.
 - What counts as a scan to read: the page's pictures of any size (one, or
   the strips a scanner cuts a page into; each over 3% of the page) cover
-  a fifth of it or more, and no more than two of the page's own lines lie
-  on them (a searchable scan has its words there already). It was "half
+  a fifth of it or more, and no more than six of the page's own lines lie
+  on them (a fax's header and a stamp are printed over the scan itself) (a searchable scan has its words there already). It was "half
   the page, and two lines of text at most anywhere on it": a fax's header
   line, a scanning app's footer, a stamp or a typed note above the scan
   made its words untappable, and a scan pasted into a letter or a

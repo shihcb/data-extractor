@@ -1473,7 +1473,10 @@ export default function PdfEditor({ active }) {
           const big = pictures.filter(r => (r.x1 - r.x0) * (r.y1 - r.y0) >= area * 0.03);
           const covered = big.reduce((t, r) => t + (r.x1 - r.x0) * (r.y1 - r.y0), 0);
           const onThem = items.filter(it => !it.picture && it.pdf && big.some(r => it.pdf.x >= r.x0 && it.pdf.x <= r.x1 && it.pdf.y >= r.y0 && it.pdf.y <= r.y1)).length;
-          scan = covered >= area * 0.2 && onThem <= 2;
+          // (up to six: a fax's header lines and a stamp are printed over
+          // the scan itself; a searchable scan has every line of it there,
+          // and a line read where the page has one already isn't added)
+          scan = covered >= area * 0.2 && onThem <= 6;
           if (scan) {
             // (the sharpest of them: drawn smaller for a coarse background,
             // a sharp picture of text on it would lose its detail)

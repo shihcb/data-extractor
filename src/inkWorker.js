@@ -207,22 +207,42 @@ self.onmessage = (e) => {
   // (runs of ink far longer than any letter's stroke, along rows and down
   // columns). Inside ruled cells Tesseract read nothing at all — it takes
   // a grid for a drawing: a bordered table gave 0 of its 32 words.
-  {
-    const LONG = R * 3;
+  // (Far longer than a letter whatever the print's size — a rule runs the
+  // width of its table — and thin across: at three windows long, a small
+  // read area lost its letters' stems and dashes, a heading its uprights.)
+  if (e.data.rules !== false) {
+    const LONG = Math.max(R * 8, 300);
+    const THICK = Math.max(6, Math.round(R * 0.6));
+    const ink = (x, y) => !data[(y * W + x) * 4];
+    // Thin across at most of the places tried along it
+    const thin = (count, at) => {
+      let tried = 0;
+      let ok = 0;
+      for (let i = 0; i < count; i += 8) { tried++; if (at(i) <= THICK) ok++; }
+      return ok >= tried * 0.8;
+    };
     const ruled = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) {
       let run = 0;
       for (let x = 0; x <= W; x++) {
-        if (x < W && !data[(y * W + x) * 4]) { run++; continue; }
-        if (run >= LONG) for (let i = x - run; i < x; i++) ruled[y * W + i] = 1;
+        if (x < W && ink(x, y)) { run++; continue; }
+        if (run >= LONG) {
+          const x0 = x - run;
+          const across = (i) => { let n = 0; for (let yy = Math.max(0, y - THICK); yy <= Math.min(H - 1, y + THICK); yy++) if (ink(x0 + i, yy)) n++; return n; };
+          if (thin(run, across)) for (let i = x0; i < x; i++) ruled[y * W + i] = 1;
+        }
         run = 0;
       }
     }
     for (let x = 0; x < W; x++) {
       let run = 0;
       for (let y = 0; y <= H; y++) {
-        if (y < H && !data[(y * W + x) * 4]) { run++; continue; }
-        if (run >= LONG) for (let i = y - run; i < y; i++) ruled[i * W + x] = 1;
+        if (y < H && ink(x, y)) { run++; continue; }
+        if (run >= LONG) {
+          const y0 = y - run;
+          const across = (i) => { let n = 0; for (let xx = Math.max(0, x - THICK); xx <= Math.min(W - 1, x + THICK); xx++) if (ink(xx, y0 + i)) n++; return n; };
+          if (thin(run, across)) for (let i = y0; i < y; i++) ruled[i * W + x] = 1;
+        }
         run = 0;
       }
     }

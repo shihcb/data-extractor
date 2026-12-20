@@ -223,7 +223,7 @@ export async function readBlock(canvas) {
 // A scan made plain black on white (inkWorker.js), in place; left as it
 // was if that can't be done
 // (`grow`: enlarged sharply on the way — the canvas takes the new size)
-async function plainInk(canvas, grow = 1) {
+async function plainInk(canvas, grow = 1, rules = true) {
   try {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
@@ -231,7 +231,7 @@ async function plainInk(canvas, grow = 1) {
     const made = await new Promise((resolve, reject) => {
       worker.onmessage = (e) => resolve(e.data);
       worker.onerror = reject;
-      worker.postMessage({ id: 1, width: image.width, height: image.height, data: image.data, grow }, [image.data.buffer]);
+      worker.postMessage({ id: 1, width: image.width, height: image.height, data: image.data, grow, rules }, [image.data.buffer]);
     }).finally(() => worker.terminate());
     if (made.width !== canvas.width || made.height !== canvas.height) {
       canvas.width = made.width;
@@ -259,7 +259,8 @@ export async function inkCopy(canvas) {
   copy.width = canvas.width;
   copy.height = canvas.height;
   copy.getContext('2d', { willReadFrequently: true }).drawImage(canvas, 0, 0);
-  await plainInk(copy);
+  // (its rules left in: a close-up's letters stand tall on a short canvas)
+  await plainInk(copy, 1, false);
   return copy;
 }
 
@@ -468,8 +469,9 @@ export async function readPage(canvas, { grow = 1 } = {}) {
       // about a fifth of its box, and one with no tall letter — "one",
       // "sum" — stands only as high as a small x. A table cell is one word:
       // "Description" came out a third too large and sat low.)
-      const TAIL = /[gjpqy,;]/;
-      const HIGH = /[A-Z0-9bdfhijklt()[\]{}|!?/$%&@#'"€£]/;
+      // (accented letters stand tall too: "número", "été")
+      const TAIL = /[gjpqyç,;]/;
+      const HIGH = /[A-Z0-9bdfhijklt()[\]{}|!?/$%&@#'"€£\u00C0-\u024F]/;
       const bottomOf = (w) => {
         const h = w.bbox.y1 - w.bbox.y0;
         return TAIL.test(w.text) ? w.bbox.y1 - h * (HIGH.test(w.text) ? 0.225 : 0.29) : w.bbox.y1;
@@ -524,20 +526,25 @@ export async function readPage(canvas, { grow = 1 } = {}) {
   // their first letters — "hank you for your order")
   kept.forEach((l, i) => {
     const near = kept.slice(Math.max(0, i - 2), i + 3).filter(q => q !== l).map(q => q.tallest).sort((p, q) => p - q);
-    const local = near.length >= 2 ? near[Math.floor((near.length - 1) / 2)] : usual;
+    // (never over half as tall again as the page's print: in a run of such
+    // pieces each was only as tall as its neighbours, and none was worked out)
+    const local = near.length >= 2 ? Math.min(near[Math.floor((near.length - 1) / 2)], usual * 1.5) : usual;
     l.tall = l.tallest > Math.max(usual, local) * 1.5;
   });
   for (let i = 0; i < kept.length; i++) {
     const l = kept[i];
     // (worked out again as one row: its words' places no longer hold)
+    // (a speck by its letters' height as first read: worked out again as a
+    // row, small print's true height mustn't cost it its place)
+    const speck = l.cap < typical * 0.45;
     if (l.tall) {
       const rows = await refine(canvas, l, usual);
       l.words = [];
       // (a column of cells: each its own line, in its place)
       if (rows) { kept.splice(i, 1, ...rows); i += rows.length - 1; continue; }
       // (not a column after all: a speck, as it was taken for)
-      if (l.cap < typical * 0.45) { kept.splice(i, 1); i--; continue; }
-    } else if (l.cap < typical * 0.45) { kept.splice(i, 1); i--; continue; }
+      if (speck) { kept.splice(i, 1); i--; continue; }
+    } else if (speck) { kept.splice(i, 1); i--; continue; }
     delete l.tall;
     delete l.tallest;
     delete l.span;
