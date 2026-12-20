@@ -388,6 +388,15 @@ Editing in the PDF editor:
   screenshot read 51 of 64 test words, 62 this way. All sets after it
   (words right): clean 98.8%, hard 98.4%, photos 98.0%, the six other
   languages 99.5% (Portuguese 59 → 75 of 75, Dutch 67 → 71 of 71).
+- A read line keeps its wider gaps as several spaces (`readPage`: a gap
+  over 1.2 letters is as many spaces as it's wide, 12 at most): a table's
+  narrow columns ("2  8.00  16.00") were joined by one space each and
+  closed up to the left once the line was written again. A line the
+  close-ups voted on has single spaces (the vote folds them).
+- While a line read off a scan or a picture is typed in, the scan's own
+  words show just under the box that covers them (`.pdf-line-peek`: the
+  page's picture cut to the line, a tilted line's whole straight box), to
+  read against; nothing to tap.
 - What counts as a scan to read: the page's pictures of any size (one, or
   the strips a scanner cuts a page into; each over 3% of the page) cover
   a fifth of it or more, and no more than two of the page's own lines lie

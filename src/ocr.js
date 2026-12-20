@@ -437,7 +437,15 @@ export async function readPage(canvas, { grow = 1 } = {}) {
       // (a heading's capital I read small at a line's start — "item  Qty
       // Unit price": on every one of seven photographed test pages — when
       // the word after it has its capital)
-      const text = headingI(tidyAddress(ws.map(w => w.text).join(' ')));
+      // Its words a space apart — or several, where the gap is wider than
+      // a space (a table's narrow columns, "2  8.00  16.00"): written again
+      // with one space each, the columns closed up to the left
+      const spaced = ws.map((w, k) => {
+        if (!k) return w.text;
+        const gap = w.bbox.x0 - ws[k - 1].bbox.x1;
+        return ' '.repeat(gap > letter * 1.2 ? Math.min(12, Math.max(1, Math.round(gap / (letter * 0.55)))) : 1) + w.text;
+      }).join('');
+      const text = headingI(tidyAddress(spaced));
       const x0 = ws[0].bbox.x0;
       const x1 = ws[ws.length - 1].bbox.x1;
       // Its own baseline and height, from its words (not the whole line's:

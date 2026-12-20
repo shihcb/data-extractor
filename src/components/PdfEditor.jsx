@@ -3390,7 +3390,47 @@ export default function PdfEditor({ active }) {
                           aria-label="Change text"
                           spellCheck={false}
                         />
-                      )];
+                      ), (raw.scan || (raw.picture && raw.read)) && !item.moved ? (
+                        // Words read off a scan or a picture, being put right: the
+                        // scan's own words shown just under the box that covers
+                        // them, to read against (the page's picture, cut to the line)
+                        (() => {
+                          // (a tilted line: the straight box around it)
+                          const around = (bx) => {
+                            if (!bx.turn || !raw.view) return bx;
+                            const t = (bx.turn * Math.PI) / 180;
+                            const pw = (bx.width / 100) * raw.view.width;
+                            const ph = (bx.height / 100) * raw.view.height;
+                            const xs = [0, pw * Math.cos(t), -ph * Math.sin(t), pw * Math.cos(t) - ph * Math.sin(t)];
+                            const ys = [0, pw * Math.sin(t), ph * Math.cos(t), pw * Math.sin(t) + ph * Math.cos(t)];
+                            return {
+                              left: bx.left + (Math.min(...xs) / raw.view.width) * 100,
+                              top: bx.top + (Math.min(...ys) / raw.view.height) * 100,
+                              width: ((Math.max(...xs) - Math.min(...xs)) / raw.view.width) * 100,
+                              height: ((Math.max(...ys) - Math.min(...ys)) / raw.view.height) * 100,
+                            };
+                          };
+                          const b = raw.box.sample || around(raw.box);
+                          const w = Math.min(100, Math.max(b.width, 4));
+                          const h = Math.max(b.height, 0.5);
+                          return (
+                            <div
+                              key={`${item.id}-peek`}
+                              className="pdf-line-peek"
+                              aria-hidden="true"
+                              style={{
+                                left: `${Math.max(0, Math.min(100 - w, b.left))}%`,
+                                top: `${b.top + h}%`,
+                                width: `${w}%`,
+                                height: `${h * 1.3}%`,
+                                backgroundImage: `url(${p.url})`,
+                                backgroundSize: `${(100 / w) * 100}% ${(100 / (h * 1.3)) * 100}%`,
+                                backgroundPosition: `${w >= 100 ? 0 : (Math.max(0, Math.min(100 - w, b.left)) / (100 - w)) * 100}% ${((b.top - h * 0.15) / (100 - h * 1.3)) * 100}%`,
+                              }}
+                            />
+                          );
+                        })()
+                      ) : null];
                     }
                     const bare = !edit?.style?.mark && ((raw.added && !edit?.style?.match) || item.moved);
                     const patch = edit?.style?.mark ? MARK : edit?.bg;
