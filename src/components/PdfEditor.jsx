@@ -2761,10 +2761,11 @@ export default function PdfEditor({ active }) {
   const textOf = (item) => edits[item.id]?.text ?? item.str;
   const ocrRead = (item) => !!(item.picture || item.scan);
   const findKey = findOpen && doc ? findText : '';
+  const [wholeWords, setWholeWords] = useState(false); // only where the words stand whole
   const matches = new Set();
   if (findKey.trim()) {
     doc.pages.forEach(p => p.items.forEach((item) => {
-      if (findIn(textOf(item), findKey, { ocr: ocrRead(item) }).length) matches.add(item.id);
+      if (findIn(textOf(item), findKey, { ocr: ocrRead(item), whole: wholeWords }).length) matches.add(item.id);
     }));
   }
   // Enter in the find box goes to the next line holding the words (Shift:
@@ -2828,7 +2829,7 @@ export default function PdfEditor({ active }) {
     if (!matches.size) return;
     const item = currentMatch ? doc.pages.flatMap(p => p.items).find(q => q.id === currentMatch) : null;
     if (!item) { findNext(); return; }
-    const text = replaceIn(textOf(item), findText, replaceText, { ocr: ocrRead(item) });
+    const text = replaceIn(textOf(item), findText, replaceText, { ocr: ocrRead(item), whole: wholeWords });
     const colors = colorsFor(item);
     const next = { ...edits };
     const style = next[item.id]?.style;
@@ -2862,7 +2863,7 @@ export default function PdfEditor({ active }) {
     const next = { ...edits };
     doc.pages.forEach(p => p.items.forEach((item) => {
       if (!matches.has(item.id)) return;
-      const text = replaceIn(textOf(item), findText, replaceText, { ocr: ocrRead(item) });
+      const text = replaceIn(textOf(item), findText, replaceText, { ocr: ocrRead(item), whole: wholeWords });
       const colors = colorsFor(item);
       const style = next[item.id]?.style; // (its look stays)
       if (text === item.str && (item.added || !style)) delete next[item.id];
@@ -3446,6 +3447,10 @@ export default function PdfEditor({ active }) {
               spellCheck={false}
               aria-label="Find"
             />
+            {/* (switched on: not "in" inside "invoice") */}
+            <button className={`btn ${wholeWords ? 'btn-on' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); setWholeWords(v => !v); }} aria-pressed={wholeWords} title="Only where it stands as whole words">
+              whole words
+            </button>
             <input
               className="text-input"
               value={replaceText}

@@ -83,13 +83,20 @@ export function fold(text, { ocr = false } = {}) {
 
 // Where `query` is found in `text`: [start, end) stretches of the original
 // text, left to right, not overlapping. Empty when nothing is looked for.
-export function findIn(text, query, { ocr = false } = {}) {
+// (`whole`: only where it stands as whole words — not "in" inside
+// "invoice", nor "12" inside "2012")
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+export function findIn(text, query, { ocr = false, whole = false } = {}) {
   const q = fold(query, { ocr }).s;
   if (!q || !text) return [];
   const t = fold(text, { ocr });
   const out = [];
-  for (let k = t.s.indexOf(q); k !== -1; k = t.s.indexOf(q, k + q.length)) {
+  for (let k = t.s.indexOf(q); k !== -1;) {
+    const inside = whole && ((k > 0 && WORD_CHAR.test(t.s[k - 1]) && WORD_CHAR.test(q[0]))
+      || (k + q.length < t.s.length && WORD_CHAR.test(t.s[k + q.length]) && WORD_CHAR.test(q[q.length - 1])));
+    if (inside) { k = t.s.indexOf(q, k + 1); continue; }
     out.push([t.from[k], t.to[k + q.length - 1]]);
+    k = t.s.indexOf(q, k + q.length);
   }
   return out;
 }

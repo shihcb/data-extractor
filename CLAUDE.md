@@ -140,6 +140,9 @@ Editing in the PDF editor:
   to the box's middle (`findNext`, `glideBy`: rAF pieces added on top, each
   clock from its first frame; sideways only when it's out of view), and it
   alone is marked stronger (`.match.current`).
+- "whole words" (beside the find box, switched on and off, outlined while
+  on; `findIn`'s `whole`): only where the words stand whole — not "in"
+  inside "invoice", nor "12" inside "2012".
 - A replacement typed all in small letters takes the case of the words
   it replaces (`cased` in findText.js): "total" → "sum" makes "TOTAL" "SUM",
   "Total" "Sum", "Queen Street" "King Avenue"; typed with a capital
