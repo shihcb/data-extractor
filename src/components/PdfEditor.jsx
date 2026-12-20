@@ -509,7 +509,9 @@ function styled(item, style) {
     font = { base: base || font.base, bold, italic, ...(face ? { face } : {}) };
     fontKey = null;
   }
-  const restyled = own && fontKey !== item.fontKey;
+  // (a line with no font of the PDF's — read off a picture or a scan, an
+  // annotation's — is restyled by its stand-in changing)
+  const restyled = own && (fontKey !== item.fontKey || font !== item.font);
   if (own && !moved && !restyled) return item;
   return { ...item, pdf, font, fontKey, box: boxFor(pdf, item.view), ...(own ? { moved, restyled } : {}) };
 }
@@ -670,6 +672,7 @@ function annotItems(annots, view, n) {
         page: n - 1,
         str,
         annot: { id: a.id, ink: c ? [c[0], c[1], c[2]] : null },
+        view,
         pdf,
         box: { ...boxFor(pdf, view), sample: rectFor({ x0: x, y0: y - size * 0.2, x1: x + width, y1: y + size * 0.8 }, view) },
         fontKey: null,
@@ -1121,15 +1124,18 @@ export default function PdfEditor({ active }) {
   };
   const undo = () => {
     if (!history.past.length) return;
+    lastStep.current = { group: null, at: 0 }; // (the next change is a step of its own)
     setHistory(h => ({ past: h.past.slice(0, -1), future: [edits, ...h.future] }));
     setEdits(history.past[history.past.length - 1]);
   };
   const redo = () => {
     if (!history.future.length) return;
+    lastStep.current = { group: null, at: 0 };
     setHistory(h => ({ past: [...h.past, edits], future: h.future.slice(1) }));
     setEdits(history.future[0]);
   };
   const resetEdits = () => {
+    lastStep.current = { group: null, at: 0 };
     setEdits({});
     setHistory({ past: [], future: [] });
   };
@@ -1424,7 +1430,8 @@ export default function PdfEditor({ active }) {
         const pageView = { transform: viewport.transform, width: viewport.width, height: viewport.height };
         // (each line knows it too: restyled or moved, its box is worked out anew)
         items.forEach((it) => { it.view = pageView; });
-        markAligned(items, Math.abs(viewport.rotation % 180) ? undefined : (page.view[0] + page.view[2]) / 2);
+        // (not on a turned page: its lines are drawn turned, held by their start)
+        if (!(viewport.rotation % 360)) markAligned(items, (page.view[0] + page.view[2]) / 2);
         let scan = false;
         try {
           const { OPS } = await loadPdfjs();
@@ -1905,7 +1912,9 @@ export default function PdfEditor({ active }) {
     const next = { ...edits };
     // (one of the PDF's lines with its words as they were stays a change
     // while it has a look of its own)
-    if (text === item.str && (item.added || !style)) delete next[item.id];
+    // (nor a picture not read yet: its words aren't known, and kept as ''
+    // the change blanked the line once they were)
+    if (text === item.str && (item.added || !style || (item.picture && !item.read))) delete next[item.id];
     else next[item.id] = { text, bg: colors.bg, ink: colors.ink, ...(style ? { style } : {}) };
     if (next[item.id]) justKept.current = item.id;
     // Only a real change is a step to undo
@@ -2490,7 +2499,7 @@ export default function PdfEditor({ active }) {
     const edit = editsRef.current[item.id];
     if (!edit) {
       // One of the PDF's lines, untouched till now: a change from here on
-      if (item.added || !after) return;
+      if (item.added || !after || (item.picture && !item.read)) return;
       const colors = colorsFor(item);
       changeEdits({ ...editsRef.current, [item.id]: { text: item.str, bg: colors.bg, ink: colors.ink, style: after } }, group);
       return;
@@ -2786,7 +2795,7 @@ export default function PdfEditor({ active }) {
     if (!matches.size) return;
     const list = doc.pages.flatMap(p => readingOrder(p.items)).filter(q => matches.has(q.id));
     const i = list.findIndex(q => q.id === currentMatch);
-    const item = list[(i + (back ? -1 : 1) + list.length) % list.length] || list[0];
+    const item = list[i < 0 ? (back ? list.length - 1 : 0) : (i + (back ? -1 : 1) + list.length) % list.length];
     setFindAt({ key: findKey, id: item.id });
     // Where it is in the box: its page as drawn, and its spot on it (its own
     // element may not be drawn yet on a long PDF's later pages)

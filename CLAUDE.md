@@ -228,7 +228,7 @@ Editing in the PDF editor:
 - Several lines pasted into the line being typed (an address, a list;
   `pasteLines`): the first goes in at the caret, the rest become new lines
   under it, one under the other in its look (blank ones dropped, 40 at
-  most), one undo step.
+  most).
 - The selected line's buttons stay on the page: under the line when it's
   within 40px of the page's top (over it, the edge cut them off; measured
   when the line changes, not per keystroke), and never past the right edge
