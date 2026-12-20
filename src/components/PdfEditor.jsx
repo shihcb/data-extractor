@@ -2750,6 +2750,61 @@ export default function PdfEditor({ active }) {
       if (findIn(textOf(item), findKey, { ocr: ocrRead(item) }).length) matches.add(item.id);
     }));
   }
+  // Enter in the find box goes to the next line holding the words (Shift:
+  // the one before), in reading order, round and round: the box glides to
+  // it (the slide; a second press mid-way adds its piece on top) and it's
+  // marked stronger than the rest
+  const [findAt, setFindAt] = useState(null); // { key, id }
+  const currentMatch = findAt && findAt.key === findKey && matches.has(findAt.id) ? findAt.id : null;
+  const glide = useRef({ pieces: [], frame: 0 });
+  const glideBy = (dx, dy) => {
+    const sc = scrollRef.current;
+    if (!sc || (Math.abs(dx) < 1 && Math.abs(dy) < 1)) return;
+    if (prefersReducedMotion()) { sc.scrollLeft += dx; sc.scrollTop += dy; return; }
+    const g = glide.current;
+    g.pieces.push({ dx, dy, start: null, done: 0 });
+    if (g.frame) return;
+    const step = (now) => {
+      let mx = 0;
+      let my = 0;
+      g.pieces.forEach((pc) => {
+        if (pc.start === null) pc.start = now; // (its clock starts on the first frame it's drawn in)
+        const at = motionEase(Math.min(1, (now - pc.start) / MOTION_MS));
+        mx += pc.dx * (at - pc.done);
+        my += pc.dy * (at - pc.done);
+        pc.done = at;
+      });
+      g.pieces = g.pieces.filter(pc => pc.done < 1);
+      sc.scrollLeft += mx;
+      sc.scrollTop += my;
+      g.frame = g.pieces.length ? requestAnimationFrame(step) : 0;
+    };
+    g.frame = requestAnimationFrame(step);
+  };
+  useEffect(() => () => cancelAnimationFrame(glide.current.frame), []);
+  const findNext = (back = false) => {
+    if (!matches.size) return;
+    const list = doc.pages.flatMap(p => readingOrder(p.items)).filter(q => matches.has(q.id));
+    const i = list.findIndex(q => q.id === currentMatch);
+    const item = list[(i + (back ? -1 : 1) + list.length) % list.length] || list[0];
+    setFindAt({ key: findKey, id: item.id });
+    // Where it is in the box: its page as drawn, and its spot on it (its own
+    // element may not be drawn yet on a long PDF's later pages)
+    const sc = scrollRef.current;
+    const page = innerRef.current?.querySelectorAll('.pdf-page')[item.page];
+    if (!sc || !page) return;
+    const box = sc.getBoundingClientRect();
+    const r = page.getBoundingClientRect();
+    const at = styled(item, edits[item.id]?.style).box;
+    const x = r.left + (at.left / 100) * r.width;
+    const y = r.top + ((at.top + (at.height || 0) / 2) / 100) * r.height;
+    // (where the glide under way will have left it)
+    const owed = glide.current.pieces.reduce((o, pc) => ({ x: o.x + pc.dx * (1 - pc.done), y: o.y + pc.dy * (1 - pc.done) }), { x: 0, y: 0 });
+    const dy = y - (box.top + box.height / 2) - owed.y;
+    // (sideways only when it's out of view: zoomed in)
+    const dx = x < box.left + 8 || x > box.right - 40 ? x - (box.left + box.width * 0.2) - owed.x : -owed.x;
+    glideBy(dx, dy);
+  };
   const replaceAll = () => {
     if (!matches.size) return;
     const next = { ...edits };
@@ -3182,7 +3237,7 @@ export default function PdfEditor({ active }) {
                       <TextItem
                         key={item.id}
                         data-item={item.id}
-                        className={`pdf-text-item ${!gone && matches.has(item.id) ? 'match' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
+                        className={`pdf-text-item ${!gone && matches.has(item.id) ? 'match' : ''} ${!gone && item.id === currentMatch ? 'current' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
                         edited={!!edit}
                         // (its words as they were, in a new look or place: nothing to blank)
                         instant={!!edit && !raw.added && edit.text === raw.str}
@@ -3327,7 +3382,12 @@ export default function PdfEditor({ active }) {
               className="text-input find-input"
               value={findText}
               onChange={(e) => setFindText(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Escape') closeFind(); }}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                if (e.key === 'Enter') { e.preventDefault(); findNext(e.shiftKey); }
+                if (e.key === 'Escape') closeFind();
+              }}
+              enterKeyHint="next"
               placeholder="find"
               spellCheck={false}
               aria-label="Find"

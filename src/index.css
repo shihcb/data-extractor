@@ -1294,6 +1294,12 @@ kbd {
   box-shadow: inset 0 0 0 100vmax rgba(250, 204, 21, 0.28);
 }
 
+/* The one Enter went to */
+.pdf-text-item.match.current {
+  outline: 2px solid rgba(234, 140, 8, 1);
+  box-shadow: inset 0 0 0 100vmax rgba(250, 170, 21, 0.45);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .pdf-text-item:hover {
     outline-color: rgba(79, 70, 229, 0.7);

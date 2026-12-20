@@ -134,6 +134,12 @@ Editing in the PDF editor:
   w, dropped spaces). `src/findText.js`: each folded letter keeps where it
   came from, so replace all swaps exactly the matched stretch; its count is
   "· matches N" sliding into the stats line while it's open.
+- Enter in the find box goes to the next line holding the words (Shift +
+  Enter: the one before; a phone's return key says "next"), in reading
+  order, round and round: the box glides to it on the curve, its middle
+  to the box's middle (`findNext`, `glideBy`: rAF pieces added on top, each
+  clock from its first frame; sideways only when it's out of view), and it
+  alone is marked stronger (`.match.current`).
 - Double-click an empty spot (or tap one with "add text" on) to add a line,
   in the size and font of the nearest line; left empty, it goes again.
 - A line of yours (one added): the first tap selects it (outlined, its
