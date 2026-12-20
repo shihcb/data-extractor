@@ -350,6 +350,13 @@ Editing in the PDF editor:
   Bold print is found by stroke thickness for its height against the page's
   usual (`strokeOf`); Courier only when word widths fit fixed-width letters
   better than proportional ones (a few plain words passed by letter count).
+- A read line that may be misread is marked (`item.unsure`): underlined
+  in amber on the page, counted in the stats ("· to check 2", the word
+  slide), its title saying so. Until its close-ups have voted: a first
+  reading under 75; after: fewer than half the readings gave the words it
+  ended up with. Opened (or changed), it's no longer marked. On test scans
+  it marked the look-alike code on a clean page, the two lines with
+  mistakes on a page in perspective, 10 of 12 on 10px print (most wrong).
 - What counts as a scan to read: the page's pictures of any size (one, or
   the strips a scanner cuts a page into; each over 3% of the page) cover
   a fifth of it or more, and no more than two of the page's own lines lie

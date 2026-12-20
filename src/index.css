@@ -1315,6 +1315,12 @@ kbd {
   box-shadow: inset 0 0 0 100vmax rgba(250, 204, 21, 0.28);
 }
 
+/* A line read off a scan that may be misread: underlined in amber till
+   it's been opened (or changed) */
+.pdf-text-item.unsure {
+  box-shadow: inset 0 -0.12em 0 rgba(234, 140, 8, 0.75);
+}
+
 /* The one Enter went to */
 .pdf-text-item.match.current {
   outline: 2px solid rgba(234, 140, 8, 1);

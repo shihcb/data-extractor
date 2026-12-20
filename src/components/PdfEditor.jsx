@@ -1913,6 +1913,13 @@ export default function PdfEditor({ active }) {
     if (item.added && !draft.trim() && performance.now() - panelPress.current < 800) return;
     setEditing(null);
     finish(item);
+    // (looked at: no longer marked as maybe misread)
+    if (item.unsure) {
+      setDoc(prev => (!prev ? prev : {
+        ...prev,
+        pages: prev.pages.map(q => (q.num !== item.page + 1 ? q : { ...q, items: q.items.map(it => (it.id === item.id ? { ...it, unsure: false } : it)) })),
+      }));
+    }
   };
   const finish = (item) => {
     const text = draft;
@@ -2345,6 +2352,9 @@ export default function PdfEditor({ active }) {
             page: p.num - 1,
             str: l.text,
             scan: true,
+            // (words it may have misread: marked, to be checked — till its
+            // close-ups have voted, by how sure the first reading was)
+            unsure: (l.sure ?? 0) < 75,
             view: p.view,
             pdf,
             box: boxFor(pdf, p.view),
@@ -2413,8 +2423,20 @@ export default function PdfEditor({ active }) {
               readings.push(await rereadLine(from, lines[k], size).catch(() => null));
             }
             const agreed = votedReading(readings);
-            if (stop || viewRef.current !== open || !agreed || agreed.text === lines[k].text) continue;
+            if (stop || viewRef.current !== open) continue;
             const id = items[k].id;
+            // Still unsure when the readings don't settle: fewer than half
+            // of them read the words it ends up with
+            const final = agreed ? agreed.text : lines[k].text;
+            const got = readings.filter(Boolean);
+            const unsure = got.filter(r => r.text === final).length * 2 < got.length;
+            if (unsure !== items[k].unsure) {
+              setDoc(prev => (!prev || prev.id !== doc.id ? prev : {
+                ...prev,
+                pages: prev.pages.map(q => (q.num !== p.num ? q : { ...q, items: q.items.map(it => (it.id === id ? { ...it, unsure } : it)) })),
+              }));
+            }
+            if (!agreed || agreed.text === lines[k].text) continue;
             // (a line already changed keeps the words it was changed from:
             // its "was" and its undo steps name them)
             const free = (it) => it.id === id && editingRef.current !== id && !editsRef.current[id] && !inHistoryRef.current(id);
@@ -2966,6 +2988,7 @@ export default function PdfEditor({ active }) {
 
   editsRef.current = edits;
   const editCount = Object.keys(edits).length;
+  const unsureCount = doc ? doc.pages.reduce((n, p) => n + p.items.filter(item => item.unsure && !edits[item.id]).length, 0) : 0;
   const textCount = doc ? doc.pages.reduce((n, p) => n + p.items.filter(item => !item.added || edits[item.id]).length, 0) : 0;
   // The trash: the selected line goes (a new one, or the PDF's own words
   // covered — one step to undo); with none selected, the PDF closes
@@ -3329,7 +3352,7 @@ export default function PdfEditor({ active }) {
                       <TextItem
                         key={item.id}
                         data-item={item.id}
-                        className={`pdf-text-item ${!gone && matches.has(item.id) ? 'match' : ''} ${!gone && item.id === currentMatch ? 'current' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
+                        className={`pdf-text-item ${!gone && matches.has(item.id) ? 'match' : ''} ${!gone && item.id === currentMatch ? 'current' : ''} ${!gone && raw.unsure && !edit ? 'unsure' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
                         edited={!!edit}
                         // (its words as they were, in a new look or place: nothing to blank)
                         instant={!!edit && !raw.added && edit.text === raw.str}
@@ -3364,7 +3387,7 @@ export default function PdfEditor({ active }) {
                           setPicked(raw.id);
                           nudge(raw, by[0] * k, by[1] * k);
                         } : undefined}
-                        title={edit ? `was: ${item.str || 'a picture of text'}` : item.picture ? 'Change the words in this picture' : 'Change this text'}
+                        title={edit ? `was: ${item.str || 'a picture of text'}` : item.picture ? 'Change the words in this picture' : raw.unsure ? 'May be misread: tap to check' : 'Change this text'}
                         content={edit ? (
                           // The words, squeezed to the original's room, and a mark on
                           // their baseline: measured once drawn, they're nudged so it
@@ -3461,6 +3484,8 @@ export default function PdfEditor({ active }) {
           {/* While find is open: how many lines hold the words (the word slide) */}
           <SlideText show={!!doc && findOpen}>{'\u00a0· matches\u00a0'}<Count value={matches.size} /></SlideText>
           {/* While scanned pages are read: how many are still to come */}
+          {/* Lines read off a scan that may be misread (underlined on the page) */}
+          <SlideText show={!!doc && unsureCount > 0}>{'\u00a0· to check\u00a0'}<Count value={unsureCount} /></SlideText>
           <SlideText show={!!doc && readLeft > 0}>{'\u00a0· reading\u00a0'}<Count value={readLeft} /></SlideText>
         </div>
       </BoxRow>
