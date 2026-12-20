@@ -219,6 +219,10 @@ Editing in the PDF editor:
   line down (1.3 × its size, along its own down) in the same words and
   look, one undo step, selected in its turn. A copy of one of the PDF's
   lines is a new line as that one is drawn (its font and size baked in).
+- Several lines pasted into the line being typed (an address, a list;
+  `pasteLines`): the first goes in at the caret, the rest become new lines
+  under it, one under the other in its look (blank ones dropped, 40 at
+  most), one undo step.
 - The selected line's buttons stay on the page: under the line when it's
   within 40px of the page's top (over it, the edge cut them off; measured
   when the line changes, not per keystroke), and never past the right edge

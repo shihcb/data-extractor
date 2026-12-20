@@ -2884,6 +2884,34 @@ export default function PdfEditor({ active }) {
     startEdit(copy);
     setDraftStyle(cleanStyle(look));
   };
+  // Several lines pasted into the line being typed (an address, a list):
+  // the first goes in at the caret, the rest become new lines under it, one
+  // under the other in its look — one step to undo
+  const pasteLines = (item, e) => {
+    const lines = (e.clipboardData?.getData('text') || '').split(/\r?\n/).map(l => printable(l.replace(/\t/g, ' ')).trimEnd()).filter(l => l.trim()).slice(0, 40);
+    if (lines.length < 2 || (item.picture && !item.read)) return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const from = el.selectionStart ?? draft.length;
+    const to = el.selectionEnd ?? from;
+    setDraft(draft.slice(0, from) + lines[0] + draft.slice(to));
+    const colors = draftColors;
+    const added = [];
+    const next = { ...editsRef.current };
+    let last = { copy: item, look: draftStyle };
+    lines.slice(1).forEach((text) => {
+      last = lineUnder(last.copy, last.look);
+      last.copy.colors = { bg: colors.bg, ink: colors.ink };
+      const look = cleanStyle(last.look);
+      added.push(last.copy);
+      next[last.copy.id] = { text, bg: colors.bg, ink: colors.ink, ...(look ? { style: look } : {}) };
+    });
+    setDoc(prev => (!prev ? prev : {
+      ...prev,
+      pages: prev.pages.map(p => (p.num !== item.page + 1 ? p : { ...p, items: [...p.items, ...added] })),
+    }));
+    changeEdits(next);
+  };
   // A copy of the selected line, one line under it, in the same words and
   // look: a new line (one step to undo), selected in its turn unless the
   // first is still being typed in
@@ -3069,6 +3097,7 @@ export default function PdfEditor({ active }) {
                           autoFocus
                           onChange={(e) => setDraft(e.target.value)}
                           onBlur={() => commit(item)}
+                          onPaste={(e) => pasteLines(raw, e)}
                           onKeyDown={(e) => {
                             // (Enter choosing a word in an input method isn't the end of the line)
                             if (e.nativeEvent.isComposing || e.keyCode === 229) return;
