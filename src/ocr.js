@@ -69,17 +69,17 @@ const wordsOf = (line) => line.words.map(w => ({ text: tidy(w.text.trim()), sure
 // consonant (or with ll and one), so there it's an I. Short ones are left
 // (lb, ltd, lvl). On test scans "Illegal" came back "lllegal" on 7 of 13
 // and "Item" as "ltem" / "[tem" on 3.
+// (A bar or a bracket only before what's left of a common I-word — "[tem",
+// "|nvoice": "[note" opens a note and "|total" follows a table's rule; and
+// ll + vowel only for Illegal / Illustrate / Illuminate: "llevar", "Lloyd".)
+const I_WORDS = '(?:tems?|nvoic|nc\\b|ncome|nsur|nter|nform|nclud|nstall|nstruct|ndex|ssue|llegal|mport|mmediate|dentif)';
 const capitalI = (text) => text
   .replace(/(^|[^\p{L}\p{N}])l(?=(?:[bcdfghjkmnpqrstvwxz]|l[bcdfghjklmnpqrstvwxz])[a-z]{2,})/gu, '$1I')
-  // ("llegal": ll and a vowel is an I gone too — but for llama, llano)
-  .replace(/(^|[^\p{L}\p{N}])l(?=l[eiou][a-z]{2,})/gu, '$1I')
+  .replace(/(^|[^\p{L}\p{N}])l(?=l(?:egal|ustrat|uminat))/gu, '$1Il')
   // (a round bracket read as a curly one at one end: "{large)")
   .replace(/\{([^{}()]*)\)/g, '($1)')
   .replace(/\(([^{}()]*)\}/g, '($1)')
-  .replace(/(^|\s)\|(?=[a-z]{3,}(?![\p{L}\p{N}]))/gu, '$1I')
-  // (a bracket only before what an I is followed by — Item, Invoice, Issue,
-  // Important, Illegal — and with none closing it: "[see" opens a note)
-  .replace(/(^|\s)\[(?=[tnsml](?!h)[a-z]{2,}(?![\p{L}\p{N}]))(?![^\]]*\])/gu, '$1I');
+  .replace(new RegExp(`(^|\\s)[[|](?=${I_WORDS})`, 'g'), '$1I');
 export function tidy(text) {
   return capitalI(text).replace(/[\p{L}\p{N}|][\p{L}\p{N}|.,:/-]*/gu, (w) => {
     const digits = (w.match(/\p{N}/gu) || []).length;
@@ -231,7 +231,8 @@ function tiltOf(ink) {
   let best = 0;
   let top = flat;
   for (let d = -15; d <= 15; d += 0.5) { const v = score(d); if (v > top) { top = v; best = d; } }
-  for (let d = best - 0.4; d <= best + 0.41; d += 0.1) { const v = score(d); if (v > top) { top = v; best = d; } }
+  const rough = best;
+  for (let d = rough - 0.4; d <= rough + 0.41; d += 0.1) { const v = score(d); if (v > top) { top = v; best = d; } }
   return Math.abs(best) >= 1 && top > flat * 1.15 ? (best * Math.PI) / 180 : 0;
 }
 // `canvas` turned back by `tilt` about its middle, on white, grown to hold
@@ -279,13 +280,15 @@ export async function readPage(canvas) {
   let back = (x, y) => [x, y];
   const tilt = tiltOf(canvas);
   if (tilt) {
+    // (one at a time, each emptied once turned: four whole pages at once
+    // is more than a phone has)
     const inkTurned = straightened(canvas, tilt);
-    const rawTurned = straightened(raw, tilt);
     canvas.width = canvas.height = 0;
-    raw.width = raw.height = 0;
     canvas = inkTurned.canvas;
-    raw = rawTurned.canvas;
     back = inkTurned.back;
+    const rawTurned = straightened(raw, tilt);
+    raw.width = raw.height = 0;
+    raw = rawTurned.canvas;
   }
   let data = await read(canvas, '3');
   // A reading it isn't sure of (small or low-resolution print: made black
@@ -392,7 +395,8 @@ export async function readPage(canvas) {
   const typical = caps[Math.floor(caps.length / 2)] || 0;
   const kept = out.filter(l => l.cap >= typical * 0.45);
   for (const l of kept) {
-    if (l.tall) await refine(canvas, l, usual);
+    // (worked out again as one row: its words' places no longer hold)
+    if (l.tall) { await refine(canvas, l, usual); l.words = []; }
     delete l.tall;
     delete l.span;
   }

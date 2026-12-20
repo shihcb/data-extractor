@@ -92,10 +92,14 @@ export function findIn(text, query, { ocr = false, whole = false } = {}) {
   const t = fold(text, { ocr });
   const out = [];
   for (let k = t.s.indexOf(q); k !== -1;) {
-    const inside = whole && ((k > 0 && WORD_CHAR.test(t.s[k - 1]) && WORD_CHAR.test(q[0]))
-      || (k + q.length < t.s.length && WORD_CHAR.test(t.s[k + q.length]) && WORD_CHAR.test(q[q.length - 1])));
+    // (its neighbours in the text itself: folded for a scan, the spaces
+    // are gone and every word stood inside another)
+    const a = t.from[k];
+    const b = t.to[k + q.length - 1];
+    const inside = whole && ((a > 0 && WORD_CHAR.test(text[a - 1]) && WORD_CHAR.test(q[0]))
+      || (b < text.length && WORD_CHAR.test(text[b]) && WORD_CHAR.test(q[q.length - 1])));
     if (inside) { k = t.s.indexOf(q, k + 1); continue; }
-    out.push([t.from[k], t.to[k + q.length - 1]]);
+    out.push([a, b]);
     k = t.s.indexOf(q, k + q.length);
   }
   return out;
