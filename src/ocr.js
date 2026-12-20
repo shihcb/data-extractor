@@ -42,6 +42,14 @@ export function languageOf(text) {
   return n >= 5 && n >= words.length * 0.12 && n > second * 1.25 ? best : null;
 }
 
+// A PDF just opened says its language by its own text (when it has some):
+// the pictures of text on it — an email's header — are read in it from the
+// first, and each PDF starts afresh (English, till its words say otherwise)
+export function readingIn(text) {
+  const spoken = languageOf(text || '');
+  lang = spoken && spoken !== 'eng' ? `eng+${spoken}` : 'eng';
+}
+
 let workerPromise = null;
 function ocrWorker() {
   if (!workerPromise) {

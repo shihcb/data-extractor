@@ -371,7 +371,10 @@ Editing in the PDF editor:
   pictures read after, till a page says otherwise. Made-up invoices, words
   right before → after: French 59 → 66 of 67, German 53 → 63 of 64,
   Spanish 57 → 68 of 70, Italian 58 → 70 of 70 (it was "Miller" for
-  Müller, "Compaiia", "Societa"). A currency sign standing alone is kept
+  Müller, "Compaiia", "Societa"). A PDF with text of its own says its
+  language as it opens (`readingIn`, its first pages' words), so the
+  pictures of text on it are read in it from the first; each PDF starts
+  afresh in English. A currency sign standing alone is kept
   ("8,50 €" lost its €). Other scripts (Arabic, Cyrillic, CJK) aren't read:
   the standard fonts couldn't write the new words either.
 - A small picture is read enlarged sharply (a screenshot, a low-resolution

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, Copy, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
-import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress } from '../ocr';
+import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress, readingIn } from '../ocr';
 import { findIn, replaceIn } from '../findText';
 import { removeText } from '../pdfText';
 import { baseName, canvasToBlob, copyText, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
@@ -1538,6 +1538,8 @@ export default function PdfEditor({ active }) {
       dropView();
       viewRef.current = { id, view, faces };
       view = null;
+      // (what's read off this PDF's pictures is read in its own language)
+      readingIn(pages.slice(0, 5).flatMap(p => p.items.map(it => it.str)).join(' ').slice(0, 20000));
       setDoc(prev => {
         if (prev) {
           leavingDoc.current = { fonts: prev.fonts, edits: editsRef.current };
