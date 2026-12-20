@@ -94,6 +94,25 @@ export function findIn(text, query, { ocr = false } = {}) {
   return out;
 }
 
+// The replacement in the case of the words it takes the place of — when
+// it was typed all in small letters (no say of its own): "total" → "sum"
+// makes "TOTAL" "SUM" and "Total" "Sum" (and "Queen Street" "King Avenue"). Finding never minds case, so a
+// heading in capitals was otherwise left with small letters in it. Typed
+// with a capital anywhere ("Sum", "iPhone"), it goes in as typed.
+export function cased(replacement, was) {
+  if (!replacement || replacement !== replacement.toLowerCase() || replacement === replacement.toUpperCase()) return replacement;
+  const letters = was.match(/\p{L}/gu) || [];
+  if (!letters.length) return replacement;
+  const upper = letters.filter(ch => ch !== ch.toLowerCase()).length;
+  if (letters.length >= 2 && upper === letters.length) return replacement.toUpperCase();
+  if (letters[0] !== letters[0].toLowerCase() && upper === 1) return replacement.replace(/\p{L}/u, ch => ch.toUpperCase());
+  // (each word with its capital: "Queen Street" → "King Avenue")
+  const words = was.split(/\s+/).filter(w => /\p{L}/u.test(w));
+  const titled = (w) => { const l = w.match(/\p{L}/gu); return l[0] !== l[0].toLowerCase() && l.slice(1).every(ch => ch === ch.toLowerCase()); };
+  if (words.length >= 2 && words.every(titled)) return replacement.replace(/(^|\s)(\P{L}*)(\p{L})/gu, (m, sp, pre, ch) => sp + pre + ch.toUpperCase());
+  return replacement;
+}
+
 // `text` with every match of `query` swapped for `replacement`
 export function replaceIn(text, query, replacement, opts) {
   const hits = findIn(text, query, opts);
@@ -101,7 +120,7 @@ export function replaceIn(text, query, replacement, opts) {
   let out = '';
   let at = 0;
   for (const [a, b] of hits) {
-    out += text.slice(at, a) + replacement;
+    out += text.slice(at, a) + cased(replacement, text.slice(a, b));
     at = b;
   }
   return out + text.slice(at);

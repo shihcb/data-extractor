@@ -140,6 +140,10 @@ Editing in the PDF editor:
   to the box's middle (`findNext`, `glideBy`: rAF pieces added on top, each
   clock from its first frame; sideways only when it's out of view), and it
   alone is marked stronger (`.match.current`).
+- A replacement typed all in small letters takes the case of the words
+  it replaces (`cased` in findText.js): "total" → "sum" makes "TOTAL" "SUM",
+  "Total" "Sum", "Queen Street" "King Avenue"; typed with a capital
+  anywhere ("iPhone"), it goes in as typed.
 - "replace" (beside "replace all"; Enter in the replace box): the words in
   the line Enter went to are replaced and it goes on to the next; with
   none picked yet, the first press only goes to the first (shown before
