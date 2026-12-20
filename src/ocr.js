@@ -374,6 +374,8 @@ export async function readPage(canvas) {
         y0: base,
         y1: base + slope * (x1 - x0),
         cap: Math.max(2, base - top),
+        // (its longer words and where they are: what its typeface is told from)
+        words: ws.filter(w => /^[\p{L}\p{N}]{3,}$/u.test(w.text)).map(w => ({ text: w.text, x0: w.bbox.x0, x1: w.bbox.x1 })),
         mono: byPitch ?? (spread < 0.12 && spread < spreadProp * 0.75),
         sure: ws.reduce((t, w) => t + w.sure, 0) / ws.length,
         // Words far taller than the print: rows packed close together, run
@@ -402,6 +404,19 @@ export async function readPage(canvas) {
   kept.forEach((l) => {
     l.bold = usualStroke > 0 && l.stroke > Math.max(0.13, usualStroke * 1.3);
     delete l.stroke;
+  });
+  // Serif print (Times and its kin) or plain (Helvetica's): so the new
+  // words are written in the scan's kind of letters
+  // (a line with little to tell by — a word or two — goes with the page's
+  // other lines: "Email:" before an address came out plain on a serif page)
+  const told = kept.map(l => (l.mono ? null : serifOf(canvas, l)));
+  const lean = told.reduce((t, k) => t + (k ? (k.serif ? k.letters : -k.letters) : 0), 0);
+  kept.forEach((l, i) => {
+    if (told[i]) {
+      l.serif = told[i].letters >= 10 || !lean ? told[i].serif : lean > 0;
+      l.italic = told[i].letters >= 6 && told[i].italic;
+    }
+    delete l.words;
   });
   return { lines: kept, raw, ink: canvas, back };
 }
@@ -462,6 +477,75 @@ export function monoByPitch(words) {
   const cov = seen.reduce((t, x, k) => t + (x - ms) * (want[k] - mw), 0) / seen.length;
   const follows = cov / ((sd(seen, ms) || 1e-9) * (sd(want, mw) || 1e-9));
   return seenSpread < 0.1 && follows < 0.4;
+}
+
+// Is a line's print serif? Its longer words are drawn in both kinds of
+// letters — capitals as tall as the scan's, each word stretched to the room
+// it takes on the scan — and laid over the scan's ink: the kind that covers
+// it better (ink shared over ink in either), less for how far its words had
+// to be stretched or squeezed (Times runs narrower than Helvetica), is the
+// one. Small copies (capitals 24px), a few words a line.
+const KINDS = [
+  { serif: false, family: 'Helvetica, Arial, sans-serif', cap: 0.718 },
+  { serif: true, family: '"Times New Roman", Times, serif', cap: 0.662 },
+  // (and each slanted: italic print)
+  { serif: false, italic: true, family: 'Helvetica, Arial, sans-serif', cap: 0.718 },
+  { serif: true, italic: true, family: '"Times New Roman", Times, serif', cap: 0.662 },
+];
+let kindCanvas = null;
+function serifOf(ink, l) {
+  const words = (l.words || []).slice().sort((p, q) => q.text.length - p.text.length).slice(0, 5);
+  if (!(l.cap > 4)) return { serif: false, letters: 0 };
+  const CAP = 24;
+  const k = CAP / l.cap;
+  const H = Math.round(CAP * 1.5);
+  const base = Math.round(CAP * 1.1); // (the baseline, from the top of the copy)
+  kindCanvas = kindCanvas || document.createElement('canvas');
+  const c = kindCanvas;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  const score = [0, 0, 0, 0];
+  for (const w of words) {
+    const wide = Math.round((w.x1 - w.x0) * k);
+    if (wide < 8 || wide > 1200) continue;
+    c.width = wide;
+    c.height = H;
+    const lineBase = l.y0 + (l.slope || 0) * ((w.x0 + w.x1) / 2 - l.x0);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, wide, H);
+    ctx.drawImage(ink, w.x0, lineBase - base / k, w.x1 - w.x0, H / k, 0, 0, wide, H);
+    const scan = ctx.getImageData(0, 0, wide, H).data;
+    KINDS.forEach((kind, i) => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, wide, H);
+      ctx.font = `${kind.italic ? 'italic ' : ''}${l.bold ? 'bold ' : ''}${CAP / kind.cap}px ${kind.family}`;
+      ctx.textBaseline = 'alphabetic';
+      const m = ctx.measureText(w.text);
+      const left = m.actualBoundingBoxLeft || 0;
+      const inked = (m.actualBoundingBoxRight || m.width) + left;
+      if (!(inked > 0)) return;
+      const stretch = wide / inked;
+      ctx.setTransform(stretch, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#000';
+      ctx.fillText(w.text, left, base);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const drawn = ctx.getImageData(0, 0, wide, H).data;
+      let both = 0;
+      let either = 0;
+      for (let p = 0; p < scan.length; p += 4) {
+        const a = scan[p] < 128;
+        const b = drawn[p] < 128;
+        if (a && b) both++;
+        if (a || b) either++;
+      }
+      if (either) score[i] += (both / either) * (1 - Math.min(0.5, Math.abs(Math.log(stretch)))) * w.text.length;
+    });
+  }
+  const serif = Math.max(score[1], score[3]) > Math.max(score[0], score[2]) * 1.03;
+  // (italic only when it fits clearly better than upright: wrongly slanted
+  // new words show more than wrongly upright ones)
+  const italic = Math.max(score[2], score[3]) > Math.max(score[0], score[1]) * 1.12;
+  return { serif, italic, letters: score[0] + score[1] > 0 ? words.reduce((t, w) => t + w.text.length, 0) : 0 };
 }
 
 // How thick a line's strokes are for its height: the usual length of the

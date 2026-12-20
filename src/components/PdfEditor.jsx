@@ -2285,7 +2285,7 @@ export default function PdfEditor({ active }) {
         const items = lines.map((l, k) => {
           const [x, y] = toPdf(l.x0, l.y0);
           const [x1, y1] = toPdf(l.x1, l.y1);
-          const font = { base: l.mono ? 'Courier' : 'Helvetica', bold: !!l.bold, italic: false };
+          const font = { base: l.mono ? 'Courier' : l.serif ? 'Times' : 'Helvetica', bold: !!l.bold, italic: !!l.italic };
           // (sized so its capitals stand as tall as the scan's, in the font it's written in)
           let size = Math.max(2, l.cap / viewport.scale / capHeightOf(font));
           // Fixed-width print: every letter takes 0.6 of the size, so the

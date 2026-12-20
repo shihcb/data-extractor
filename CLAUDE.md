@@ -309,6 +309,17 @@ Editing in the PDF editor:
   page as it was, not black on white, and the surer reading is kept (more
   letters, surer of them, by over 2%): the hard set 94.7% → 95.6%. Reading
   every page both ways would double the wait; clean pages score 88–93.
+  A read line's typeface is told from the scan (`serifOf`): its longer
+  words drawn in Helvetica and Times, upright and italic — capitals as
+  tall as the scan's (24px copies), each word stretched to the room it
+  takes there — and laid over the scan's ink; the kind that covers it best
+  (shared ink over either's, less for how far it was stretched) is taken:
+  serif by 3%, italic only by 12% (a wrong slant shows more). A line with
+  under 10 letters to tell by goes with the page's other lines. So words
+  replaced on a Times scan are written in Times (they were always
+  Helvetica), italic print in italic. On the 23 test scans: every line's
+  kind right on 22, 10 of 12 lines italic on the italic one, no italic
+  anywhere else.
   Fixed-width print (Courier) is told from one letter to the next
   (`monoByPitch`: in a fixed-width font the step between letters' middles
   never changes; in a proportional one it follows the letters' Helvetica
