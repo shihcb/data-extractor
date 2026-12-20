@@ -406,6 +406,12 @@ Editing in the PDF editor:
   table: 13 of 45 words (only what's outside it) → 45, each row's cells in
   order in "copy text". A page of justified paragraphs over two columns:
   113 of 113.
+- A read line's baseline and capital height take each word's letters into
+  account (`bottomOf`, `topOf` in `readPage`): a word with a tail (g, p,
+  y, a comma) reaches under the line by about a fifth of its box, one
+  with no tall letter ("one", "sum") stands only as high as a small x. A
+  table cell is often one word: "Description" came out a third too large,
+  sat low and lost its bold.
 - A read line keeps its wider gaps as several spaces (`readPage`: a gap
   over 1.2 letters is as many spaces as it's wide, 12 at most): a table's
   narrow columns ("2  8.00  16.00") were joined by one space each and

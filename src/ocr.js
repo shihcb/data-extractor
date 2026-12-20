@@ -463,8 +463,20 @@ export async function readPage(canvas, { grow = 1 } = {}) {
       // bottoms and tops, slid along the slope to its start. Bottoms: a low
       // one (words with a tail below the line sit lower); tops: the middle.
       const at = (w, y) => y - slope * ((w.bbox.x0 + w.bbox.x1) / 2 - x0);
-      const bottoms = ws.map(w => at(w, w.bbox.y1)).sort((p, q) => p - q);
-      const tops = ws.map(w => at(w, w.bbox.y0)).sort((p, q) => p - q);
+      // (each word's own baseline and capital height, by its letters: a
+      // word with a tail — g, p, y, a comma — reaches under the line by
+      // about a fifth of its box, and one with no tall letter — "one",
+      // "sum" — stands only as high as a small x. A table cell is one word:
+      // "Description" came out a third too large and sat low.)
+      const TAIL = /[gjpqy,;]/;
+      const HIGH = /[A-Z0-9bdfhijklt()[\]{}|!?/$%&@#'"€£]/;
+      const bottomOf = (w) => {
+        const h = w.bbox.y1 - w.bbox.y0;
+        return TAIL.test(w.text) ? w.bbox.y1 - h * (HIGH.test(w.text) ? 0.225 : 0.29) : w.bbox.y1;
+      };
+      const topOf = (w) => (HIGH.test(w.text) || !/\p{L}/u.test(w.text) ? w.bbox.y0 : bottomOf(w) - (bottomOf(w) - w.bbox.y0) * (0.718 / 0.523));
+      const bottoms = ws.map(w => at(w, bottomOf(w))).sort((p, q) => p - q);
+      const tops = ws.map(w => at(w, topOf(w))).sort((p, q) => p - q);
       const base = bottoms[Math.floor((bottoms.length - 1) * 0.3)];
       const top = tops[Math.ceil((tops.length - 1) / 2)]; // (of two, the lower: a smudge above one word can't stretch it)
       // Each letter's room: the same in every word, for a fixed-width font
