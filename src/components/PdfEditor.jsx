@@ -481,6 +481,7 @@ function cleanStyle(style) {
   if (typeof style.bold === 'boolean') out.bold = style.bold;
   if (typeof style.italic === 'boolean') out.italic = style.italic;
   if (style.size > 0) out.size = Math.round(style.size * 2) / 2;
+  if (Array.isArray(style.color)) out.color = style.color.slice(0, 3);
   if (style.match) {
     out.match = true;
     if (style.like) out.like = style.like;
@@ -488,6 +489,20 @@ function cleanStyle(style) {
   if (style.move && (style.move[0] || style.move[1])) out.move = [Math.round(style.move[0] * 100) / 100, Math.round(style.move[1] * 100) / 100];
   return Object.keys(out).length ? out : null;
 }
+// A line's ink: the colour picked for it, else the one it was given (the
+// nearby line's)
+const inkOf = (colors, style) => style?.color || colors.ink;
+// The add text panel's colours (and any other, from the picker)
+const INKS = [
+  ['Black', [0, 0, 0]],
+  ['Grey', [107, 114, 128]],
+  ['Red', [220, 38, 38]],
+  ['Blue', [37, 99, 235]],
+  ['Green', [22, 163, 74]],
+  ['White', [255, 255, 255]],
+];
+const sameInk = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+const hexOf = (c) => `#${c.map(v => v.toString(16).padStart(2, '0')).join('')}`;
 const sameStyle = (a, b) => JSON.stringify(cleanStyle(a)) === JSON.stringify(cleanStyle(b));
 
 // A page's items in reading order: top to bottom, and along a row left to
@@ -991,8 +1006,14 @@ export default function PdfEditor({ active }) {
   // Undo / redo, one change at a time: the edits as they were before each
   // change (past) and the ones undone (future)
   const [history, setHistory] = useState({ past: [], future: [] });
-  const changeEdits = (next) => {
-    setHistory(h => ({ past: [...h.past, edits], future: [] }));
+  // (`group`: steps of one kind on one line within a second are one step
+  // to undo — a colour dragged about its picker)
+  const lastStep = useRef({ group: null, at: 0 });
+  const changeEdits = (next, group = null) => {
+    const t = performance.now();
+    const merge = group !== null && lastStep.current.group === group && t - lastStep.current.at < 1000;
+    lastStep.current = { group, at: t };
+    if (!merge) setHistory(h => ({ past: [...h.past, edits], future: [] }));
     setEdits(next);
   };
   const undo = () => {
@@ -1959,7 +1980,7 @@ export default function PdfEditor({ active }) {
           if (squeeze !== 1) page.pushOperators(setCharacterSqueeze(squeeze * 100));
           if (track) page.pushOperators(setCharacterSpacing(track));
         }
-        runs.forEach((r) => page.drawText(r.text, { ...at(r.along), size, font, color: color(edit.ink), rotate: turn }));
+        runs.forEach((r) => page.drawText(r.text, { ...at(r.along), size, font, color: color(inkOf(edit, edit.style)), rotate: turn }));
         if (spaced) page.pushOperators(popGraphicsState());
       }
       const out = await pdf.save();
@@ -2302,7 +2323,7 @@ export default function PdfEditor({ active }) {
     const edit = editsRef.current[item.id];
     if (!edit || sameStyle(edit.style, after)) return;
     const { style: _drop, ...rest } = edit;
-    changeEdits({ ...editsRef.current, [item.id]: after ? { ...rest, style: after } : rest });
+    changeEdits({ ...editsRef.current, [item.id]: after ? { ...rest, style: after } : rest }, 'color' in patch ? `color-${item.id}` : null);
   };
   const setStyle = (patch) => setStyleFor(target, patch);
   // A font from the menu (or bold / italic on one): its file loaded first,
@@ -2335,7 +2356,7 @@ export default function PdfEditor({ active }) {
     const at = styled(item, before).pdf;
     const near = nearestLine(page.items, at.x, at.y);
     const like = near ? { fontKey: near.fontKey, font: near.font, size: near.pdf.size, ascent: near.pdf.ascent, descent: near.pdf.descent } : null;
-    const after = cleanStyle({ ...before, font: undefined, bold: undefined, italic: undefined, size: undefined, match: true, like });
+    const after = cleanStyle({ ...before, font: undefined, bold: undefined, italic: undefined, size: undefined, color: undefined, match: true, like });
     // The colour under it as it'll be drawn (as long as its words, or two
     // letters), and the nearby line's ink
     const drawn = styled(item, after);
@@ -2360,6 +2381,10 @@ export default function PdfEditor({ active }) {
     changeEdits({ ...editsRef.current, [item.id]: { ...edit, bg, ink, style: after } });
   };
   const matched = !!styleOfTarget?.match;
+  // The colour picked (none: the nearby line's); pressed again, it's off
+  const inkPicked = styleOfTarget?.color || null;
+  const customInk = inkPicked && !INKS.some(([, c]) => sameInk(c, inkPicked)) ? inkPicked : null;
+  const pickInk = (c) => setStyle({ color: sameInk(c, inkPicked) ? undefined : c });
   // What the panel shows: the line's font and size as drawn (with no line,
   // the next one's: its size "auto", the nearby text's)
   const shownItem = target ? styled(target, styleOfTarget) : null;
@@ -2774,7 +2799,7 @@ export default function PdfEditor({ active }) {
                           style={{
                             ...pos,
                             background: rgbCss(colors.bg),
-                            color: rgbCss(colors.ink),
+                            color: rgbCss(inkOf(colors, draftStyle)),
                             width: `${cssWidthEm(look.css, draft, { cache: false }) + (look.track || 0) * [...draft].length + 0.3}em`,
                             // A picture still being read: just its outline (its box is the
                             // whole picture, so a caret there stood a few lines tall)
@@ -2827,7 +2852,7 @@ export default function PdfEditor({ active }) {
                           // (a new line covers nothing, on screen as in the saved
                           // PDF: moved onto another colour, a patch showed as a box)
                           background: raw.added && !edit.style?.match ? 'transparent' : rgbCss(edit.bg),
-                          color: rgbCss(edit.ink),
+                          color: rgbCss(inkOf(edit, edit.style)),
                           boxShadow: `${!gone && matches.has(item.id) ? 'inset 0 0 0 100vmax rgba(250, 204, 21, 0.28), ' : ''}0 0 0 0.06em ${raw.added && !edit.style?.match ? 'transparent' : rgbCss(edit.bg)}`,
                         } : null}
                         plainStyle={pos}
@@ -3011,6 +3036,26 @@ export default function PdfEditor({ active }) {
               <Italic size={14} />
             </button>
             </div>
+          </FlipRow>
+          <FlipRow className="field-grid ink-row">
+            {INKS.map(([name, c]) => (
+              <button key={name} className={`btn btn-icon ink-btn ${sameInk(c, inkPicked) ? 'btn-on' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); pickInk(c); }} title={name} aria-label={`${name} text`} aria-pressed={sameInk(c, inkPicked)}>
+                <span className="ink-dot" style={{ background: rgbCss(c) }} />
+              </button>
+            ))}
+            {/* (any other colour: the device's own picker) */}
+            <label className={`btn btn-icon ink-btn ink-any ${customInk ? 'btn-on' : ''}`} title="Another colour">
+              <span className="ink-dot" style={customInk ? { background: rgbCss(customInk) } : undefined} />
+              <input
+                type="color"
+                value={hexOf(inkPicked || [0, 0, 0])}
+                onChange={(e) => {
+                  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(e.target.value);
+                  if (m) setStyle({ color: [1, 2, 3].map(i => parseInt(m[i], 16)) });
+                }}
+                aria-label="Another text colour"
+              />
+            </label>
           </FlipRow>
           <FlipRow className="field-grid">
             <button className="btn btn-icon" onClick={(e) => { if (e.detail) e.currentTarget.blur(); stepSize(-1); }} disabled={!!shown.size && shown.size <= SIZE_MIN} title="Smaller" aria-label="Smaller">

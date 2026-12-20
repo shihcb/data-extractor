@@ -1921,6 +1921,37 @@ html.page-fits body {
   width: auto;
 }
 
+/* The text colours: a dot of each in its button, seven to a phone's row;
+   the last opens the device's picker (its input laid over the button,
+   see-through, so the tap is the picker's own) */
+.ink-row {
+  flex-wrap: nowrap;
+}
+.ink-btn {
+  position: relative;
+  padding: 8px 10px;
+}
+.ink-dot {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.55);
+}
+.ink-any .ink-dot {
+  background: conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444);
+}
+.ink-any input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 /* The words being typed, deleted: a copy fades out where they were */
 .pdf-text-ghost {
   pointer-events: none;
