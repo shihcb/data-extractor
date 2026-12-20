@@ -168,7 +168,10 @@ Editing in the PDF editor:
   the look of the page's own line nearest where it is — font, size, bold /
   italic, ink — and covers what's under it in the colour around it, so it
   sits in like the PDF's words; `style.match` with the nearby line's look
-  in `style.like`), size (− box +,
+  in `style.like`), a row of colours (a dot each: black, grey, red, blue,
+  green, white, and the device's own picker for any other; `style.color`,
+  over the nearby line's ink — pressed again it's off, match turns it
+  off; a colour dragged about the picker is one undo step), size (− box +,
   taken on Enter / leaving it) and move (← ↑ ↓ →, Shift 10pt; held, an
   arrow keeps moving the line — after 0.4s, faster the longer it's held —
   shown as a drag is and one undo step once let go — the finger captured
@@ -178,7 +181,7 @@ Editing in the PDF editor:
   typed, or the last one added / tapped (outlined); with none, it sets the
   look the next new line starts with (and each new line starts in the look
   last chosen). The look is the line's `style` in its change
-  ({ font, bold, italic, size, move: [right, up] }), drawn through
+  ({ font, bold, italic, size, color, move: [right, up] }), drawn through
   `styled()` on screen and in the save alike, so they can't disagree; a
   change of look is one undo step (a drag one step, once let go), kept with
   the words while typing. Its buttons don't take the keys from the line being
