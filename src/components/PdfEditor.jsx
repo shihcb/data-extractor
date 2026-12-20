@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, Copy, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, Copy, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel } from '../ocr';
 import { findIn, replaceIn } from '../findText';
@@ -729,7 +729,7 @@ function nearestLine(items, x, y, skip = null) {
 // trash just above its start, popping in and out (the pop); it keeps its
 // spot while it pops out. Pressing it keeps the keys in the line's box
 // (desktop), so the line goes in one step, not saved first.
-function LineDelete({ box, show, onDelete, onCopy }) {
+function LineDelete({ box, show, onDelete, onCopy, onNext }) {
   const ref = useRef(null);
   const kept = useRef(box);
   if (box) kept.current = box;
@@ -751,7 +751,7 @@ function LineDelete({ box, show, onDelete, onCopy }) {
       className={`pdf-line-delete-spot ${under ? 'under' : ''}`}
       // (never past the page's right edge: a line starting there — a column
       // of amounts — had its copy button cut off)
-      style={at ? { left: `min(${at.left}%, calc(100% - 68px))`, top: `${under ? at.top + (at.height || 0) : at.top}%` } : { display: 'none' }}
+      style={at ? { left: `min(${at.left}%, calc(100% - 104px))`, top: `${under ? at.top + (at.height || 0) : at.top}%` } : { display: 'none' }}
     >
       <div ref={ref} className="pdf-line-tools">
       <button
@@ -778,6 +778,19 @@ function LineDelete({ box, show, onDelete, onCopy }) {
         tabIndex={show ? 0 : -1}
       >
         <Copy size={13} />
+      </button>
+      {/* (a new line under it, to type in: Shift + Enter, for a phone) */}
+      <button
+        type="button"
+        className="btn btn-icon pdf-line-delete pdf-line-copy"
+        onPointerDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => { e.stopPropagation(); if (e.detail) e.currentTarget.blur(); onNext(); }}
+        title="New line under this one (Shift + Enter)"
+        aria-label="New line under this one"
+        tabIndex={show ? 0 : -1}
+      >
+        <CornerDownLeft size={13} />
       </button>
       </div>
     </div>
@@ -2912,6 +2925,23 @@ export default function PdfEditor({ active }) {
     }));
     changeEdits(next);
   };
+  // The selected line's "new line" button: Shift + Enter while it's typed
+  // in; else a new line opened under it, in its look
+  const lineBelowSelected = () => {
+    const item = docRef.current?.pages.flatMap(p => p.items).find(q => q.id === selected);
+    if (!item || (item.picture && !item.read)) return;
+    if (editingRef.current === item.id) { nextLine(item); return; }
+    const edit = editsRef.current[item.id];
+    const colors = edit || colorsFor(item);
+    const { copy, look } = lineUnder(item, edit?.style || null);
+    copy.colors = { bg: colors.bg, ink: colors.ink };
+    setDoc(prev => (!prev ? prev : {
+      ...prev,
+      pages: prev.pages.map(p => (p.num !== item.page + 1 ? p : { ...p, items: [...p.items, copy] })),
+    }));
+    startEdit(copy);
+    setDraftStyle(cleanStyle(look));
+  };
   // A copy of the selected line, one line under it, in the same words and
   // look: a new line (one step to undo), selected in its turn unless the
   // first is still being typed in
@@ -3203,7 +3233,7 @@ export default function PdfEditor({ active }) {
                     // The delete button over the selected line, on its page
                     const raw = !leaving && selectedItem && selectedItem.page === p.num - 1 && !dragMove ? selectedItem : null;
                     const box = raw ? styled(raw, styleOf(raw, edits[raw.id], editing === raw.id)).box : null;
-                    return <LineDelete box={box} show={!!raw} onDelete={deleteSelected} onCopy={duplicateSelected} />;
+                    return <LineDelete box={box} show={!!raw} onDelete={deleteSelected} onCopy={duplicateSelected} onNext={lineBelowSelected} />;
                   })()}
                 </div>
               </div>

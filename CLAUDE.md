@@ -226,7 +226,9 @@ Editing in the PDF editor:
 - The selected line's buttons stay on the page: under the line when it's
   within 40px of the page's top (over it, the edge cut them off; measured
   when the line changes, not per keystroke), and never past the right edge
-  (`left: min(…, calc(100% - 68px))`).
+  (`left: min(…, calc(100% - 104px))`). Three of them: trash · copy · new
+  line under it (Shift + Enter's button, for a phone; on a saved line it
+  opens a new one under it in its look).
 - While typing, Ctrl + B / I / U switch bold, italic and underline (with
   the panel shut too). Shift + Enter saves the line and opens a new one
   under it in the same look (`nextLine`, `lineUnder`): line after line, as
@@ -366,7 +368,7 @@ Which buttons go where:
   PDF, choose image), copy, undo / redo, the trash,
   split (scissors), the PDF editor's add text and find (magnifier), its
   panel's match (pipette) · bold · italic · underline · strike through ·
-  highlight, the selected line's copy button, and the
+  highlight, the selected line's copy and new-line buttons, and the
   corner keyboard-shortcuts button; each has a title and aria-label.
   Everything else is words (the saves, reset, use camera, the cases). Every save button is "save" and what
   it saves, never "save as": file types in capitals (save PDF, save PNG,
