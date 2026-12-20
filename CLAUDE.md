@@ -189,6 +189,21 @@ Editing in the PDF editor:
   dropped. New lines cover nothing unless matched, on screen as in the PDF
   (moved, a patch showed as a box). A font other than the nearby one's, or bold / italic it
   hasn't, is a standard font (Times-Bold and so on).
+- The PDF's own lines take a look too: the add text panel works on the
+  line being typed, else the last one tapped — a new line or one of the
+  PDF's (font, bold, italic, colour, size, the arrows; that one line can be
+  dragged while add text is on — every line draggable, a page of text
+  couldn't be scrolled by touch). Its words unchanged, the look alone is a
+  change (`edit.text === item.str` with a `style`; put back, no change at
+  all), coming and going at once (`TextItem`'s `instant`: nothing to
+  blank). Moved or resized (`styled()`'s `moved`), its old words are
+  covered where they were (a cover under it on screen, the patch at the old
+  spot in the save unless they came out of the page) and the new ones are
+  drawn apart, covering nothing; in another font or weight (`restyled`) it's
+  no longer squeezed to the old words' room. Untouched and dragged, it's
+  drawn as the change it'll be (`dragGhost`). Match is a new line's only;
+  a picture of text takes font and colour, not size or place (it's covered
+  whole where it is). Replace all keeps a line's look.
 - Pictures open too (the open button and dropping / pasting take any image
   the browser can show: JPG, PNG, WEBP, HEIC…): made a one-page PDF the
   picture's shape, A4's long side, drawn upright (`pictureToPdf`), then

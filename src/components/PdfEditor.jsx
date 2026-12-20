@@ -442,18 +442,30 @@ function boxFor(pdf, view) {
 const SIZE_MIN = 4;
 const SIZE_MAX = 200;
 function styled(item, style) {
-  if (!style || !item.added) return item;
+  if (!style) return item;
+  // One of the PDF's own lines takes a look too: its font, bold / italic
+  // and colour, and (not a picture of text, covered whole where it is) its
+  // size and place — `moved`: its old words are covered where they were,
+  // the new ones drawn apart; `restyled`: in another font, so no longer
+  // squeezed to the old words' room
+  const own = !item.added;
+  const place = !own || !item.picture;
   const pdf = { ...item.pdf };
-  if (style.size > 0) pdf.size = style.size;
-  const [right = 0, up = 0] = style.move || [];
+  let moved = false;
+  if (place && style.size > 0 && style.size !== pdf.size) {
+    if (own) { pdf.width *= style.size / pdf.size; moved = true; }
+    pdf.size = style.size;
+  }
+  const [right = 0, up = 0] = (place && style.move) || [];
   if (right || up) {
+    moved = moved || own;
     const cos = Math.cos(pdf.angle || 0);
     const sin = Math.sin(pdf.angle || 0);
     pdf.x += right * cos - up * sin;
     pdf.y += right * sin + up * cos;
   }
   // "match": in the look of the line nearest it (taken when pressed)
-  const like = style.match ? style.like : null;
+  const like = style.match && !own ? style.like : null;
   if (like) {
     if (!(style.size > 0)) pdf.size = like.size;
     pdf.ascent = like.ascent;
@@ -471,7 +483,9 @@ function styled(item, style) {
     font = { base: base || font.base, bold, italic, ...(face ? { face } : {}) };
     fontKey = null;
   }
-  return { ...item, pdf, font, fontKey, box: boxFor(pdf, item.view) };
+  const restyled = own && fontKey !== item.fontKey;
+  if (own && !moved && !restyled) return item;
+  return { ...item, pdf, font, fontKey, box: boxFor(pdf, item.view), ...(own ? { moved, restyled } : {}) };
 }
 // (empty parts dropped, so "nothing set" is null and compares equal)
 function cleanStyle(style) {
@@ -886,14 +900,17 @@ let nextAdded = 1;
 // jumbled over each other (an undo or a replace all, most of all). The
 // browser's own animations, not the motion engine: that one clears a
 // settled element's transform, which turns the line with its text.
-function TextItem({ edited, editStyle, plainStyle, content, className, ...rest }) {
+function TextItem({ edited, instant, editStyle, plainStyle, content, className, ...rest }) {
   const ref = useRef(null);
   const kept = useRef(null);
   const anims = useRef([]);
   const was = useRef(edited);
   const [leaving, setLeaving] = useState(false);
   const [, bump] = useState(0);
-  if (edited) kept.current = { style: editStyle, content };
+  // (`instant`: the same words in a new look or place — nothing to blank,
+  // so it comes and goes at once)
+  const quick = useRef(false);
+  if (edited) { kept.current = { style: editStyle, content }; quick.current = !!instant; }
   const stopAll = () => {
     anims.current.forEach(x => x.cancel());
     anims.current = [];
@@ -921,7 +938,7 @@ function TextItem({ edited, editStyle, plainStyle, content, className, ...rest }
       wordsOn = w && w.getAnimations().length ? +getComputedStyle(w).opacity : (edited ? 0 : 1);
     }
     stopAll();
-    if (!canAnimate(el)) {
+    if (quick.current || !canAnimate(el)) {
       setLeaving(false);
       bump(n => n + 1); // (drawn as it is now, not as it was)
       return;
@@ -973,7 +990,7 @@ function TextItem({ edited, editStyle, plainStyle, content, className, ...rest }
 // A picture of text's cover: on as soon as it's changed, and on going it
 // stays while the new words fade out, then fades itself (gone at once, the
 // picture's own words showed under the new ones still fading)
-function PicCover({ show, rect, bg }) {
+function PicCover({ show, rect, bg, extra }) {
   const ref = useRef(null);
   const kept = useRef(bg);
   const [leaving, setLeaving] = useState(false);
@@ -995,7 +1012,7 @@ function PicCover({ show, rect, bg }) {
     <div
       ref={ref}
       className="pdf-pic-cover"
-      style={{ left: `${rect.left}%`, top: `${rect.top}%`, width: `${rect.width}%`, height: `${rect.height}%`, background: rgbCss(kept.current) }}
+      style={{ left: `${rect.left}%`, top: `${rect.top}%`, width: `${rect.width}%`, height: `${rect.height}%`, background: rgbCss(kept.current), ...extra }}
     />
   );
 }
@@ -1319,6 +1336,8 @@ export default function PdfEditor({ active }) {
         // Lines of text drawn as pictures (an email's header, say)
         // How the PDF's units land on the drawn page (for pictures, new text)
         const pageView = { transform: viewport.transform, width: viewport.width, height: viewport.height };
+        // (each line knows it too: restyled or moved, its box is worked out anew)
+        items.forEach((it) => { it.view = pageView; });
         let scan = false;
         try {
           const { OPS } = await loadPdfjs();
@@ -1547,7 +1566,7 @@ export default function PdfEditor({ active }) {
     setDraftColors({ bg: colors.bg, ink: colors.ink });
     setDraft(edit?.text ?? item.str);
     setDraftStyle(edit?.style ?? null);
-    if (item.added) setPicked(item.id);
+    setPicked(item.id);
     setSelected(item.id);
     setEditing(item.id);
     if (item.picture && !item.read) readPicture(item);
@@ -1787,9 +1806,11 @@ export default function PdfEditor({ active }) {
       return;
     }
     const colors = draftColors;
-    const style = item.added ? cleanStyle(draftStyle) : null;
+    const style = cleanStyle(draftStyle);
     const next = { ...edits };
-    if (text === item.str) delete next[item.id];
+    // (one of the PDF's lines with its words as they were stays a change
+    // while it has a look of its own)
+    if (text === item.str && (item.added || !style)) delete next[item.id];
     else next[item.id] = { text, bg: colors.bg, ink: colors.ink, ...(style ? { style } : {}) };
     // Only a real change is a step to undo
     if ((edits[item.id]?.text ?? null) === (next[item.id]?.text ?? null) && sameStyle(edits[item.id]?.style, next[item.id]?.style)) return;
@@ -1929,7 +1950,7 @@ export default function PdfEditor({ active }) {
           // (the old words measured in the stand-in too: any letter it can't
           // write, a minus sign say, threw and the whole save failed)
           const was = item.str ? encodable(font, item.str).text : '';
-          const fit = was ? fitWidth(width, font.widthOfTextAtSize(was, size), [...was].length) : { squeeze: 1, track: 0 };
+          const fit = was && !item.restyled ? fitWidth(width, font.widthOfTextAtSize(was, size), [...was].length) : { squeeze: 1, track: 0 };
           squeeze = fit.squeeze;
           track = fit.track;
           if (safe.text) runs = [{ text: safe.text, along: 0 }];
@@ -1960,6 +1981,21 @@ export default function PdfEditor({ active }) {
             color: color(edit.bg),
             borderWidth: 0,
           });
+        } else if (!gone.has(item.id) && item.moved) {
+        // One of the PDF's lines moved or resized: its old words covered
+        // where they were
+        const b = raw.pdf;
+        const bp = b.size * PAD;
+        const up = b.descent * b.size - bp;
+        page.drawRectangle({
+          x: b.x - bp * cos - up * sin,
+          y: b.y - bp * sin + up * cos,
+          width: b.width + bp * 2,
+          height: (b.ascent - b.descent) * b.size + bp * 2,
+          rotate: turn,
+          color: color(edit.bg),
+          borderWidth: 0,
+        });
         } else if (!gone.has(item.id) && (!item.added || edit.style?.match)) {
         // The patch's corner: back along the baseline and down from it, turned with the text
         const along = Math.min(0, shift) - pad;
@@ -2008,7 +2044,7 @@ export default function PdfEditor({ active }) {
     if (info?.family && (typing || originalCanWrite(info, text))) {
       return { css: { fontFamily: `"${info.family}", ${stand.fontFamily}`, fontWeight: 400, fontStyle: 'normal' }, text, squeeze: 1 };
     }
-    const fit = fitWidth(item.pdf.width / item.pdf.size, cssWidthEm(stand, item.str), [...item.str].length);
+    const fit = item.restyled ? { squeeze: 1, track: 0 } : fitWidth(item.pdf.width / item.pdf.size, cssWidthEm(stand, item.str), [...item.str].length);
     // (spaced out like the original: letter-spaced print stays letter-spaced)
     return { css: fit.track ? { ...stand, letterSpacing: `${fit.track.toFixed(4)}em` } : stand, text, squeeze: fit.squeeze, track: fit.track };
   };
@@ -2296,8 +2332,12 @@ export default function PdfEditor({ active }) {
   }, [doc, linesUpTo]);
   const busyPages = new Set([editing, selected].map(id => (id ? allItems.find(q => q.id === id)?.page : undefined)).filter(n => n !== undefined));
   const linesShown = (p) => p.num - 1 < linesUpTo || busyPages.has(p.num - 1);
-  const targetId = adding ? (allItems.find(q => q.id === editing)?.added ? editing : picked) : null;
-  const target = targetId ? allItems.find(q => q.id === targetId && q.added) || null : null;
+  // (a new line, or one of the PDF's own: the one being typed, else the
+  // last one tapped)
+  const targetId = adding ? (allItems.some(q => q.id === editing) ? editing : picked) : null;
+  const target = targetId ? allItems.find(q => q.id === targetId) || null : null;
+  // (size and place: not a picture of text, covered whole where it is)
+  const canPlace = !target || target.added || !target.picture;
   const typingTarget = !!target && editing === target.id;
   const styleOfTarget = !target ? nextStyle : typingTarget ? draftStyle : edits[target.id]?.style ?? null;
   // A line's look as drawn now (a drag under way included)
@@ -2317,13 +2357,25 @@ export default function PdfEditor({ active }) {
     const typing = editingRef.current === item.id;
     const before = typing ? draftStyle : editsRef.current[item.id]?.style ?? null;
     const after = cleanStyle({ ...before, ...patch });
-    // (the next line starts like this one)
-    if (!('move' in patch)) setNextStyle(cleanStyle({ ...after, move: undefined }));
+    // (the next line starts like this one — a new one: the PDF's own
+    // lines' looks are theirs)
+    if (!('move' in patch) && item.added) setNextStyle(cleanStyle({ ...after, move: undefined }));
     if (typing) { setDraftStyle(after); return; }
+    const group = 'color' in patch ? `color-${item.id}` : null;
     const edit = editsRef.current[item.id];
-    if (!edit || sameStyle(edit.style, after)) return;
+    if (!edit) {
+      // One of the PDF's lines, untouched till now: a change from here on
+      if (item.added || !after) return;
+      const colors = colorsFor(item);
+      changeEdits({ ...editsRef.current, [item.id]: { text: item.str, bg: colors.bg, ink: colors.ink, style: after } }, group);
+      return;
+    }
+    if (sameStyle(edit.style, after)) return;
     const { style: _drop, ...rest } = edit;
-    changeEdits({ ...editsRef.current, [item.id]: after ? { ...rest, style: after } : rest }, 'color' in patch ? `color-${item.id}` : null);
+    const next = { ...editsRef.current, [item.id]: after ? { ...rest, style: after } : rest };
+    // (its look put back, its words never changed: no change at all)
+    if (!after && !item.added && rest.text === item.str) delete next[item.id];
+    changeEdits(next, group);
   };
   const setStyle = (patch) => setStyleFor(target, patch);
   // A font from the menu (or bold / italic on one): its file loaded first,
@@ -2419,8 +2471,17 @@ export default function PdfEditor({ active }) {
   // press that doesn't move is a tap (opens it to type)
   const dragRef = useRef(null);
   const dragged = useRef(false);
+  // One of the PDF's lines, untouched, as it's dragged (or an arrow held):
+  // drawn as the change it'll be once let go
+  const dragGhost = useRef(null);
+  const ghostFor = (item) => {
+    if (item.added || editsRef.current[item.id]) { dragGhost.current = null; return; }
+    const colors = colorsFor(item);
+    dragGhost.current = { id: item.id, edit: { text: item.str, bg: colors.bg, ink: colors.ink } };
+  };
   const startDrag = (item, e) => {
-    if (!adding || !item.added || e.button > 0) return;
+    if (!adding || e.button > 0) return;
+    ghostFor(item);
     const layer = e.currentTarget.closest('.pdf-text-layer');
     const r = layer?.getBoundingClientRect();
     if (!r?.width) return;
@@ -2473,6 +2534,7 @@ export default function PdfEditor({ active }) {
   const startHold = (r, u, e) => {
     if (!target || e.button > 0) return;
     const k = e.shiftKey ? 10 : 1;
+    ghostFor(target);
     const h = { item: target, r: r * k, u: u * k, right: 0, up: 0, ticks: 0, timer: null };
     const step = (times) => {
       h.right += h.r * times;
@@ -2570,8 +2632,9 @@ export default function PdfEditor({ active }) {
       if (!matches.has(item.id)) return;
       const text = replaceIn(textOf(item), findText, replaceText, { ocr: ocrRead(item) });
       const colors = colorsFor(item);
-      if (text === item.str) delete next[item.id];
-      else next[item.id] = { text, bg: colors.bg, ink: colors.ink };
+      const style = next[item.id]?.style; // (its look stays)
+      if (text === item.str && (item.added || !style)) delete next[item.id];
+      else next[item.id] = { text, bg: colors.bg, ink: colors.ink, ...(style ? { style } : {}) };
     }));
     // Only a real change is a step to undo
     const ids = new Set([...Object.keys(edits), ...Object.keys(next)]);
@@ -2749,11 +2812,13 @@ export default function PdfEditor({ active }) {
                   {readingOrder(leaving ? p.items.filter(raw => leavingDoc.current?.edits?.[raw.id]) : linesShown(p) ? p.items : []).map(raw => {
                     // (a page on its way out shows its own document's changes)
                     const gone = leaving ? leavingDoc.current : null;
-                    const edit = (gone ? gone.edits : edits)[raw.id];
+                    const edit = (gone ? gone.edits : edits)[raw.id]
+                      || (!gone && dragMove?.id === raw.id && dragGhost.current?.id === raw.id ? dragGhost.current.edit : undefined);
                     const typing = !gone && editing === raw.id && draftColors;
                     // (a new line as its panel set it: font, size, place, a drag included)
                     const item = gone ? styled(raw, edit?.style) : styled(raw, styleOf(raw, edit, !!typing));
-                    const movable = !gone && adding && raw.added;
+                    // (to move: a new line, or the PDF's line the panel is on)
+                    const movable = !gone && adding && (raw.added || (raw.id === targetId && !raw.picture));
                     // (A new line with nothing in it, undone, stays drawn — empty, so
                     // nothing shows and nothing's there to tap — so its words fade
                     // out on undo and back in on redo, like any line's)
@@ -2782,6 +2847,23 @@ export default function PdfEditor({ active }) {
                       ...look.css,
                     };
                     // A picture of text being changed: covered whole on screen too
+                    // One of the PDF's lines moved or resized: its old words
+                    // covered where they were
+                    const under = item.moved && (typing || edit) ? (
+                      <PicCover
+                        key={`${item.id}-under`}
+                        show
+                        rect={raw.box}
+                        bg={(typing ? draftColors : edit).bg}
+                        extra={{
+                          '--fs': raw.box.fontSize,
+                          fontSize: 'calc(var(--fs) * 1cqw)',
+                          transformOrigin: '0 0',
+                          transform: raw.box.turn ? `rotate(${raw.box.turn}deg)` : undefined,
+                          boxShadow: `0 0 0 0.06em ${rgbCss((typing ? draftColors : edit).bg)}`,
+                        }}
+                      />
+                    ) : null;
                     const cover = item.picture ? (
                       <PicCover
                         key={`${item.id}-cover`}
@@ -2792,13 +2874,13 @@ export default function PdfEditor({ active }) {
                     ) : null;
                     if (typing) {
                       const colors = draftColors;
-                      return [cover, (
+                      return [cover, under, (
                         <input
                           key={item.id}
                           className="pdf-text-input"
                           style={{
                             ...pos,
-                            background: rgbCss(colors.bg),
+                            background: item.moved ? 'transparent' : rgbCss(colors.bg),
                             color: rgbCss(inkOf(colors, draftStyle)),
                             width: `${cssWidthEm(look.css, draft, { cache: false }) + (look.track || 0) * [...draft].length + 0.3}em`,
                             // A picture still being read: just its outline (its box is the
@@ -2839,21 +2921,24 @@ export default function PdfEditor({ active }) {
                         />
                       )];
                     }
-                    return [cover, (
+                    const bare = (raw.added && !edit?.style?.match) || item.moved;
+                    return [cover, under, (
                       <TextItem
                         key={item.id}
                         data-item={item.id}
                         className={`pdf-text-item ${!gone && matches.has(item.id) ? 'match' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
                         edited={!!edit}
+                        // (its words as they were, in a new look or place: nothing to blank)
+                        instant={!!edit && !raw.added && edit.text === raw.str}
                         // (the patch reaches a little past its box: the old words' tails
                         // and soft edges peeked out under it; a found line keeps its tint)
                         editStyle={edit ? {
                           ...pos,
                           // (a new line covers nothing, on screen as in the saved
                           // PDF: moved onto another colour, a patch showed as a box)
-                          background: raw.added && !edit.style?.match ? 'transparent' : rgbCss(edit.bg),
+                          background: bare ? 'transparent' : rgbCss(edit.bg),
                           color: rgbCss(inkOf(edit, edit.style)),
-                          boxShadow: `${!gone && matches.has(item.id) ? 'inset 0 0 0 100vmax rgba(250, 204, 21, 0.28), ' : ''}0 0 0 0.06em ${raw.added && !edit.style?.match ? 'transparent' : rgbCss(edit.bg)}`,
+                          boxShadow: `${!gone && matches.has(item.id) ? 'inset 0 0 0 100vmax rgba(250, 204, 21, 0.28), ' : ''}0 0 0 0.06em ${bare ? 'transparent' : rgbCss(edit.bg)}`,
                         } : null}
                         plainStyle={pos}
                         onClick={(e) => {
@@ -3026,7 +3111,7 @@ export default function PdfEditor({ active }) {
             {/* (one group: on a phone it wraps under the fonts whole, italic
                 left alone on a row of its own otherwise) */}
             <div className="field-grid text-look">
-            <button className={`btn btn-icon ${matched ? 'btn-on' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); matchLook(target); }} title="Match the text and background around it" aria-label="Match the text and background around it" aria-pressed={matched}>
+            <button className={`btn btn-icon ${matched ? 'btn-on' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); matchLook(target); }} disabled={!!target && !target.added} title="Match the text and background around it" aria-label="Match the text and background around it" aria-pressed={matched}>
               <Pipette size={14} />
             </button>
             <button className={`btn btn-icon ${shown.bold ? 'btn-on' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); setLook({ bold: !shown.bold }); }} title="Bold" aria-label="Bold" aria-pressed={!!shown.bold}>
@@ -3058,7 +3143,7 @@ export default function PdfEditor({ active }) {
             </label>
           </FlipRow>
           <FlipRow className="field-grid">
-            <button className="btn btn-icon" onClick={(e) => { if (e.detail) e.currentTarget.blur(); stepSize(-1); }} disabled={!!shown.size && shown.size <= SIZE_MIN} title="Smaller" aria-label="Smaller">
+            <button className="btn btn-icon" onClick={(e) => { if (e.detail) e.currentTarget.blur(); stepSize(-1); }} disabled={!canPlace || (!!shown.size && shown.size <= SIZE_MIN)} title="Smaller" aria-label="Smaller">
               <Minus size={14} />
             </button>
             <label className="field size-field">
@@ -3071,6 +3156,7 @@ export default function PdfEditor({ active }) {
                 max={SIZE_MAX}
                 step="0.5"
                 value={sizeText}
+                disabled={!canPlace}
                 placeholder="auto"
                 onChange={(e) => setSizeText(e.target.value)}
                 onBlur={applySize}
@@ -3083,7 +3169,7 @@ export default function PdfEditor({ active }) {
               />
               pt
             </label>
-            <button className="btn btn-icon" onClick={(e) => { if (e.detail) e.currentTarget.blur(); stepSize(1); }} disabled={!!shown.size && shown.size >= SIZE_MAX} title="Bigger" aria-label="Bigger">
+            <button className="btn btn-icon" onClick={(e) => { if (e.detail) e.currentTarget.blur(); stepSize(1); }} disabled={!canPlace || (!!shown.size && shown.size >= SIZE_MAX)} title="Bigger" aria-label="Bigger">
               <Plus size={14} />
             </button>
           </FlipRow>
@@ -3104,7 +3190,7 @@ export default function PdfEditor({ active }) {
                 onPointerCancel={endHold}
                 onContextMenu={(e) => e.preventDefault()}
                 onClick={(e) => { if (e.detail) { e.currentTarget.blur(); return; } const k = e.shiftKey ? 10 : 1; nudge(target, r * k, u * k); }}
-                disabled={!target}
+                disabled={!target || !canPlace}
                 title={`Move ${name} (Shift: 10pt)`}
                 aria-label={`Move ${name}`}
               >
