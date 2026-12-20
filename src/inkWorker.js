@@ -18,6 +18,54 @@ self.onmessage = (e) => {
   const K = 0.2;
   const g = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) g[i] = (77 * data[i * 4] + 150 * data[i * 4 + 1] + 29 * data[i * 4 + 2]) >> 8;
+  // A grainy photo (dim light, a phone's small sensor): every pixel off
+  // from its neighbour, and the grain's darker dots came out as ink all
+  // over — a page plain to the eye read as nothing at all. How grainy is
+  // told from pixels a little apart (the usual step between them: print's
+  // edges are few, so the middle one is the grain's); over a few grey
+  // levels, the picture is smoothed first, each pixel the average of the
+  // square around it, wider the grainier it is. Clean scans are left
+  // exactly as they were.
+  {
+    const stride = Math.max(1, Math.floor((W * H) / 400000));
+    const usualStep = (d) => {
+      const steps = new Uint32Array(256);
+      let n = 0;
+      for (let i = 0; i + d < W * H; i += stride) { steps[Math.abs(g[i] - g[i + d])]++; n++; }
+      let m = 0;
+      for (let c = 0; m < 255 && (c += steps[m]) < n / 2;) m++;
+      return m;
+    };
+    // (six pixels apart: a small photo is drawn larger to be read, and
+    // its grain's dots with it — next-door pixels then differ by nothing)
+    const grain = usualStep(6);
+    const r = grain >= 20 ? 3 : grain >= 10 ? 2 : grain >= 5 ? 1 : 0;
+    if (r) {
+      // (rows, then columns: running sums)
+      const tmp = new Uint8Array(W * H);
+      for (let y = 0; y < H; y++) {
+        const o = y * W;
+        let sum = 0;
+        let cnt = 0;
+        for (let x = 0; x <= Math.min(r, W - 1); x++) { sum += g[o + x]; cnt++; }
+        for (let x = 0; x < W; x++) {
+          tmp[o + x] = sum / cnt;
+          if (x + r + 1 < W) { sum += g[o + x + r + 1]; cnt++; }
+          if (x - r >= 0) { sum -= g[o + x - r]; cnt--; }
+        }
+      }
+      for (let x = 0; x < W; x++) {
+        let sum = 0;
+        let cnt = 0;
+        for (let y = 0; y <= Math.min(r, H - 1); y++) { sum += tmp[y * W + x]; cnt++; }
+        for (let y = 0; y < H; y++) {
+          g[y * W + x] = sum / cnt;
+          if (y + r + 1 < H) { sum += tmp[(y + r + 1) * W + x]; cnt++; }
+          if (y - r >= 0) { sum -= tmp[(y - r) * W + x]; cnt--; }
+        }
+      }
+    }
+  }
   // Light print on a dark ground (a dark page, a table's dark heading
   // row): there the ink is the lighter pixels. Told tile by tile (two
   // windows across): the ground is what most of a tile is, so where most of

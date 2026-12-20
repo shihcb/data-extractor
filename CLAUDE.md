@@ -327,6 +327,17 @@ Editing in the PDF editor:
   Helvetica), italic print in italic. On the 23 test scans: every line's
   kind right on 22, 10 of 12 lines italic on the italic one, no italic
   anywhere else.
+  A grainy photo is smoothed before it's made black on white
+  (`inkWorker.js`: the usual step between pixels six apart says how
+  grainy — next-door pixels say nothing once a small photo's drawn
+  larger; over 5 grey levels each pixel becomes the average of the square
+  around it, 3 / 5 / 7 wide): the grain's dots came out as ink and a page
+  plain to the eye read as nothing. Made-up phone photos (scratch
+  `ocr/gen3.mjs`, `gen4.mjs`: the page on a dark or grey table, tilted 3 /
+  −7 / 12°, uneven light, grain, JPEG): 0 of 256 words before today's
+  work (tilt, the dark table and grain each sank it), 250 now; three
+  grainy pages 0 → 185 of 192. Clean scans measure no grain and are
+  thresholded exactly as before.
   Fixed-width print (Courier) is told from one letter to the next
   (`monoByPitch`: in a fixed-width font the step between letters' middles
   never changes; in a proportional one it follows the letters' Helvetica
