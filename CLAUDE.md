@@ -300,6 +300,10 @@ Editing in the PDF editor:
   On screen the line is held by its right edge (`right`, `text-align:
   right`, its squeeze about its right end); in the save its words are
   shifted by the room left over, as a right-to-left line's are.
+  Centred lines keep their middle the same way (`align: 'center'`: the
+  middle lines up with other lines' middles and neither end with theirs,
+  or, alone, with the page's middle; held on screen by `left` at its
+  middle and `translateX(-50%)`, shifted by half the room in the save).
 - Right-to-left lines (Hebrew) are written in drawn order (`visualOrder`),
   keeping their right end; Arabic needs shaping and isn't handled.
 

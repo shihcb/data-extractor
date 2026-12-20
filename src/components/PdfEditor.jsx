@@ -333,17 +333,23 @@ function itemsOf(page, content, viewport, n, fonts) {
 // new words keep that right end (shorter, they'd otherwise hang left of
 // the column). Straight lines only.
 const NUMBER_LIKE = /^[\s$€£¥+\-−(]*\d[\d\s.,:%/()\-−]*[A-Za-z$€£¥%]{0,3}$/;
-function markAligned(items) {
+function markAligned(items, pageMid) {
   const lines = items.filter(it => it.pdf && !it.picture && !it.added && Math.abs(it.pdf.angle || 0) < 0.01 && it.pdf.width > 0);
   lines.forEach((a) => {
     let lefts = 0;
     let rights = 0;
+    let mids = 0;
+    const mid = a.pdf.x + a.pdf.width / 2;
     lines.forEach((b) => {
       if (b === a) return;
       if (Math.abs(b.pdf.x - a.pdf.x) < 0.75) lefts++;
       if (Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75) rights++;
+      if (Math.abs(b.pdf.x + b.pdf.width / 2 - mid) < 0.75) mids++;
     });
     if (rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
+    // Centred: its middle lines up with other lines' middles and neither
+    // end does with theirs — or, on its own, with the page's middle
+    else if (!lefts && !rights && (mids || (pageMid !== undefined && Math.abs(mid - pageMid) < 1))) a.align = 'center';
   });
 }
 
@@ -1389,7 +1395,7 @@ export default function PdfEditor({ active }) {
         const pageView = { transform: viewport.transform, width: viewport.width, height: viewport.height };
         // (each line knows it too: restyled or moved, its box is worked out anew)
         items.forEach((it) => { it.view = pageView; });
-        markAligned(items);
+        markAligned(items, Math.abs(viewport.rotation % 180) ? undefined : (page.view[0] + page.view[2]) / 2);
         let scan = false;
         try {
           const { OPS } = await loadPdfjs();
@@ -2020,7 +2026,7 @@ export default function PdfEditor({ active }) {
 
         // A right-to-left line keeps its right end where it was
         // (and so does one set flush right)
-        const shift = (rtl || item.align === 'right') && !item.picture ? width - newWidth : 0;
+        const shift = item.picture ? 0 : rtl || item.align === 'right' ? width - newWidth : item.align === 'center' ? (width - newWidth) / 2 : 0;
         if (shift) runs.forEach((r) => { r.along += shift; });
         const pad = size * PAD;
         if (item.picture) {
@@ -2983,9 +2989,12 @@ export default function PdfEditor({ active }) {
                     const padBottom = Math.max(0, ascent - descent - shift - 1);
                     // (set flush right: held by its right end, growing leftwards)
                     const flushRight = item.align === 'right' && !item.box.turn && !item.picture;
+                    // (centred: held by its middle)
+                    const centred = item.align === 'center' && !item.box.turn && !item.picture;
                     const pos = {
                       ...(flushRight ? { right: `${100 - item.box.left - item.box.width}%`, textAlign: 'right', transformOrigin: '100% 0' } : null),
-                      left: flushRight ? 'auto' : `${item.box.left}%`,
+                      ...(centred ? { textAlign: 'center', transformOrigin: '50% 0' } : null),
+                      left: flushRight ? 'auto' : centred ? `${item.box.left + item.box.width / 2}%` : `${item.box.left}%`,
                       top: `${item.box.top}%`,
                       minWidth: `${item.box.width}%`,
                       height: `${padTop + 1 + padBottom}em`,
@@ -2995,7 +3004,7 @@ export default function PdfEditor({ active }) {
                       // Turned with the text (about its top-left corner)
                       // (the shift up goes along the text's own up, so after the turn)
                       // (and squeezed to the original's room, when it's a stand-in)
-                      transform: `${item.box.turn ? `rotate(${item.box.turn}deg) ` : ''}translateY(${Math.min(0, shift)}em)${typing && look.squeeze !== 1 ? ` scaleX(${look.squeeze})` : ''}`,
+                      transform: `${centred ? 'translateX(-50%) ' : ''}${item.box.turn ? `rotate(${item.box.turn}deg) ` : ''}translateY(${Math.min(0, shift)}em)${typing && look.squeeze !== 1 ? ` scaleX(${look.squeeze})` : ''}`,
                       ...look.css,
                     };
                     // A picture of text being changed: covered whole on screen too
@@ -3138,7 +3147,7 @@ export default function PdfEditor({ active }) {
                           // The words, squeezed to the original's room, and a mark on
                           // their baseline: measured once drawn, they're nudged so it
                           // lands exactly on the PDF's (whatever the font's proportions)
-                          <span className="pdf-run" style={flushRight ? { ...ruleCss(edit.style), transformOrigin: '100% 0' } : ruleCss(edit.style) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
+                          <span className="pdf-run" style={flushRight || centred ? { ...ruleCss(edit.style), transformOrigin: flushRight ? '100% 0' : '50% 0' } : ruleCss(edit.style) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
                             {look.text}<span className="pdf-base" />
                           </span>
                         ) : null}
