@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, Copy, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel } from '../ocr';
 import { findIn, replaceIn } from '../findText';
@@ -700,7 +700,7 @@ function nearestLine(items, x, y, skip = null) {
 // trash just above its start, popping in and out (the pop); it keeps its
 // spot while it pops out. Pressing it keeps the keys in the line's box
 // (desktop), so the line goes in one step, not saved first.
-function LineDelete({ box, show, onDelete }) {
+function LineDelete({ box, show, onDelete, onCopy }) {
   const ref = useRef(null);
   const kept = useRef(box);
   if (box) kept.current = box;
@@ -708,8 +708,8 @@ function LineDelete({ box, show, onDelete }) {
   const at = kept.current;
   return (
     <div className="pdf-line-delete-spot" style={at ? { left: `${at.left}%`, top: `${at.top}%` } : { display: 'none' }}>
+      <div ref={ref} className="pdf-line-tools">
       <button
-        ref={ref}
         type="button"
         className="btn btn-icon pdf-line-delete"
         onPointerDown={(e) => e.preventDefault()}
@@ -721,6 +721,20 @@ function LineDelete({ box, show, onDelete }) {
       >
         <Trash2 size={13} />
       </button>
+      {/* (a copy of it, just under it) */}
+      <button
+        type="button"
+        className="btn btn-icon pdf-line-delete pdf-line-copy"
+        onPointerDown={(e) => e.preventDefault()}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={(e) => { e.stopPropagation(); if (e.detail) e.currentTarget.blur(); onCopy(); }}
+        title="Duplicate this text (Ctrl + D)"
+        aria-label="Duplicate this text"
+        tabIndex={show ? 0 : -1}
+      >
+        <Copy size={13} />
+      </button>
+      </div>
     </div>
   );
 }
@@ -2688,7 +2702,7 @@ export default function PdfEditor({ active }) {
   // Ctrl + Z / Ctrl + Shift + Z (or Y) undo and redo, Ctrl + F finds; not
   // while typing (the text box has its own undo)
   const keys = useRef({});
-  keys.current = { undo, redo, open: () => { if (!findOpen) openPanel('find'); else findRef.current?.focus({ preventScroll: true }); }, has: !!doc };
+  keys.current = { undo, redo, copy: () => duplicateSelected(), open: () => { if (!findOpen) openPanel('find'); else findRef.current?.focus({ preventScroll: true }); }, has: !!doc };
   useEffect(() => {
     if (!active) return undefined;
     const onKey = (e) => {
@@ -2698,7 +2712,8 @@ export default function PdfEditor({ active }) {
       // Typing, only find is the editor's (the browser's own find bar came up)
       const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
       if (typing && k !== 'f') return;
-      if (k === 'z' && !e.shiftKey) keys.current.undo();
+      if (k === 'd' && !e.shiftKey) keys.current.copy();
+      else if (k === 'z' && !e.shiftKey) keys.current.undo();
       else if ((k === 'z' && e.shiftKey) || k === 'y') keys.current.redo();
       else if (k === 'f') {
         keys.current.open();
@@ -2763,6 +2778,44 @@ export default function PdfEditor({ active }) {
     if (now[id]?.text === '') return;
     const colors = now[id] || colorsFor(item);
     changeEdits({ ...now, [id]: { text: '', bg: colors.bg, ink: colors.ink } });
+  };
+  // A copy of the selected line, one line under it, in the same words and
+  // look: a new line (one step to undo), selected in its turn unless the
+  // first is still being typed in
+  const duplicateSelected = () => {
+    const item = docRef.current?.pages.flatMap(p => p.items).find(q => q.id === selected);
+    if (!item || (item.picture && !item.read)) return;
+    const typing = editingRef.current === item.id;
+    const edit = editsRef.current[item.id];
+    const text = typing ? draft : edit?.text ?? item.str;
+    if (!text.trim()) return;
+    const style = (typing ? draftStyle : edit?.style) || null;
+    const colors = typing ? draftColors : edit || colorsFor(item);
+    const drawn = styled(item, style);
+    const drop = drawn.pdf.size * 1.3;
+    const id = `${item.page + 1}-new${nextAdded++}`;
+    let copy;
+    let look;
+    if (item.added) {
+      // (one of yours: the same line and look, moved down)
+      const [r = 0, u = 0] = style?.move || [];
+      copy = { ...item, id };
+      look = { ...style, move: [r, u - drop] };
+    } else {
+      // (one of the PDF's: a new line where it's drawn, as it's drawn)
+      const a = drawn.pdf.angle || 0;
+      const pdf = { ...drawn.pdf, width: 0, x: drawn.pdf.x + drop * Math.sin(a), y: drawn.pdf.y - drop * Math.cos(a) };
+      copy = { id, page: item.page, str: '', added: true, view: item.view, pdf, box: boxFor(pdf, item.view), fontKey: drawn.fontKey, font: drawn.font };
+      look = { color: style?.color, underline: style?.underline, strike: style?.strike };
+    }
+    copy.colors = { bg: colors.bg, ink: colors.ink };
+    look = cleanStyle(look);
+    setDoc(prev => (!prev ? prev : {
+      ...prev,
+      pages: prev.pages.map(p => (p.num !== item.page + 1 ? p : { ...p, items: [...p.items, copy] })),
+    }));
+    changeEdits({ ...editsRef.current, [id]: { text, bg: colors.bg, ink: colors.ink, ...(look ? { style: look } : {}) } });
+    if (!typing) { setSelected(id); setPicked(id); }
   };
   const close = () => {
     setSelected(null);
@@ -2923,6 +2976,23 @@ export default function PdfEditor({ active }) {
                           onKeyDown={(e) => {
                             // (Enter choosing a word in an input method isn't the end of the line)
                             if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                            // Ctrl + B / I / U: bold, italic, underline, as in any editor;
+                            // Ctrl + D: a copy of the line
+                            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
+                              const k = e.key.toLowerCase();
+                              if (k === 'b' || k === 'i') {
+                                e.preventDefault();
+                                const now = styled(raw, draftStyle).font;
+                                const patch = k === 'b' ? { bold: !now.bold } : { italic: !now.italic };
+                                const face = fontOf(draftStyle?.font);
+                                const set = () => setStyleFor(raw, patch);
+                                if (face?.file) loadTextFont(face.key, patch.bold ?? !!now.bold, patch.italic ?? !!now.italic).then(set, set);
+                                else set();
+                                return;
+                              }
+                              if (k === 'u') { e.preventDefault(); setStyleFor(raw, { underline: !draftStyle?.underline }); return; }
+                              if (k === 'd') { e.preventDefault(); duplicateSelected(); return; }
+                            }
                             // Done from the keyboard: back on the line's own button, not
                             // thrown to the top of the page
                             const refocus = () => requestAnimationFrame(() => document.querySelector(`.pdf-text-item[data-item="${item.id}"]`)?.focus({ preventScroll: true }));
@@ -3006,7 +3076,7 @@ export default function PdfEditor({ active }) {
                     // The delete button over the selected line, on its page
                     const raw = !leaving && selectedItem && selectedItem.page === p.num - 1 && !dragMove ? selectedItem : null;
                     const box = raw ? styled(raw, styleOf(raw, edits[raw.id], editing === raw.id)).box : null;
-                    return <LineDelete box={box} show={!!raw} onDelete={deleteSelected} />;
+                    return <LineDelete box={box} show={!!raw} onDelete={deleteSelected} onCopy={duplicateSelected} />;
                   })()}
                 </div>
               </div>

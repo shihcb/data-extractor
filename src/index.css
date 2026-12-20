@@ -1790,6 +1790,14 @@ html.page-fits body {
   transform: translateY(calc(-100% - 6px));
   pointer-events: none;
 }
+/* (the trash and the copy button, side by side: they pop as one) */
+.pdf-line-tools {
+  display: flex;
+  gap: var(--button-gap);
+}
+.pdf-line-delete-spot .btn.pdf-line-delete.pdf-line-copy {
+  color: var(--text-main);
+}
 .pdf-line-delete-spot .btn.pdf-line-delete {
   pointer-events: auto;
   /* (its pop is the motion's alone: the button's own eased opacity chased

@@ -336,6 +336,14 @@ export default function App() {
             <kbd>Ctrl + Shift + Z</kbd>
           </li>
           <li>
+            <span>PDF editor: bold · italic · underline (while typing)</span>
+            <kbd>Ctrl + B · I · U</kbd>
+          </li>
+          <li>
+            <span>PDF editor: duplicate the selected text</span>
+            <kbd>Ctrl + D</kbd>
+          </li>
+          <li>
             <span>PDF editor: find and replace</span>
             <kbd>Ctrl + F</kbd>
           </li>
