@@ -304,6 +304,11 @@ Editing in the PDF editor:
   read in two at its "@" is joined ("olivia.carter@ gmail.com"). A second,
   harder set (scratch `ocr/gen2.mjs`: low resolution, JPEG, a shadow,
   cream paper, perspective, 5° tilt, fixed-width, red): 89.7% → 94.7%.
+  A whole-page reading Tesseract isn't sure of (letters' mean confidence
+  under 87: small or low-resolution print, a JPEG) is tried again on the
+  page as it was, not black on white, and the surer reading is kept (more
+  letters, surer of them, by over 2%): the hard set 94.7% → 95.6%. Reading
+  every page both ways would double the wait; clean pages score 88–93.
   Fixed-width print (Courier) is told from one letter to the next
   (`monoByPitch`: in a fixed-width font the step between letters' middles
   never changes; in a proportional one it follows the letters' Helvetica
