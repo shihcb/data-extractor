@@ -1461,6 +1461,11 @@ export default function PdfEditor({ active }) {
       });
       resetEdits();
       setEditing(null);
+      // (nothing selected in the new one: the last PDF's selected line's
+      // name is a line's here too, and its trash showed over it)
+      setSelected(null);
+      setPicked(null);
+      setDraftStyle(null);
       // (a scanned page is read next, and says so itself if nothing reads)
       if (!pages.some(p => p.items.length || p.scan)) toast('no text to change in this PDF', { warn: true });
     } catch (err) {
