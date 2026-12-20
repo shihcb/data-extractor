@@ -181,7 +181,7 @@ Editing in the PDF editor:
   typed, or the last one added / tapped (outlined); with none, it sets the
   look the next new line starts with (and each new line starts in the look
   last chosen). The look is the line's `style` in its change
-  ({ font, bold, italic, underline, strike, size, color, move: [right, up] }), drawn through
+  ({ font, bold, italic, underline, strike, mark, size, color, move: [right, up] }), drawn through
   `styled()` on screen and in the save alike, so they can't disagree; a
   change of look is one undo step (a drag one step, once let go), kept with
   the words while typing. Its buttons don't take the keys from the line being
@@ -210,6 +210,17 @@ Editing in the PDF editor:
   (`ruleCss`, on the words' own span: a decoration doesn't reach into an
   inline-block), a filled bar as long as the words in the save, turned
   with them.
+- Highlight (the marker icon after strike through; `style.mark`, not a
+  picture of text): the line's box filled in marker yellow (`MARK`) behind
+  its words — on screen the patch's colour, in the save a bar drawn before
+  the words, as long as they are.
+- Duplicate: a copy button beside the selected line's trash (they pop as
+  one, `.pdf-line-tools`), or Ctrl + D (while typing too): a new line one
+  line down (1.3 × its size, along its own down) in the same words and
+  look, one undo step, selected in its turn. A copy of one of the PDF's
+  lines is a new line as that one is drawn (its font and size baked in).
+- While typing, Ctrl + B / I / U switch bold, italic and underline (with
+  the panel shut too).
 - Pictures open too (the open button and dropping / pasting take any image
   the browser can show: JPG, PNG, WEBP, HEIC…): made a one-page PDF the
   picture's shape, A4's long side, drawn upright (`pictureToPdf`), then
@@ -331,7 +342,8 @@ Which buttons go where:
   universal: the input buttons (paste, add images / photos / PDFs, open a
   PDF, choose image), copy, undo / redo, the trash,
   split (scissors), the PDF editor's add text and find (magnifier), its
-  panel's match (pipette) · bold · italic · underline · strike through, and the
+  panel's match (pipette) · bold · italic · underline · strike through ·
+  highlight, the selected line's copy button, and the
   corner keyboard-shortcuts button; each has a title and aria-label.
   Everything else is words (the saves, reset, use camera, the cases). Every save button is "save" and what
   it saves, never "save as": file types in capitals (save PDF, save PNG,

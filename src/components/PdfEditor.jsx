@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, Copy, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, Copy, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel } from '../ocr';
 import { findIn, replaceIn } from '../findText';
@@ -498,6 +498,7 @@ function cleanStyle(style) {
   if (Array.isArray(style.color)) out.color = style.color.slice(0, 3);
   if (style.underline) out.underline = true;
   if (style.strike) out.strike = true;
+  if (style.mark) out.mark = true;
   if (style.match) {
     out.match = true;
     if (style.like) out.like = style.like;
@@ -529,6 +530,8 @@ const ruleCss = (style) => (style?.underline || style?.strike ? {
   textUnderlineOffset: `${UNDER}em`,
   textDecorationSkipInk: 'none',
 } : null);
+// Highlighted: the line's box filled in marker yellow, behind its words
+const MARK = [255, 233, 92];
 const sameInk = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 const hexOf = (c) => `#${c.map(v => v.toString(16).padStart(2, '0')).join('')}`;
 const sameStyle = (a, b) => JSON.stringify(cleanStyle(a)) === JSON.stringify(cleanStyle(b));
@@ -2038,6 +2041,20 @@ export default function PdfEditor({ active }) {
           borderWidth: 0,
         });
         }
+        // Highlighted: its box filled, as long as its words
+        if (edit.style?.mark && !item.picture) {
+          const along = Math.min(0, shift) - pad;
+          const up = descent * size - pad;
+          page.drawRectangle({
+            x: x + along * cos - up * sin,
+            y: y + along * sin + up * cos,
+            width: Math.max(width, newWidth) + pad * 2,
+            height: (ascent - descent) * size + pad * 2,
+            rotate: turn,
+            color: color(MARK),
+            borderWidth: 0,
+          });
+        }
         const spaced = squeeze !== 1 || track;
         if (spaced) {
           page.pushOperators(pushGraphicsState());
@@ -2806,7 +2823,7 @@ export default function PdfEditor({ active }) {
       const a = drawn.pdf.angle || 0;
       const pdf = { ...drawn.pdf, width: 0, x: drawn.pdf.x + drop * Math.sin(a), y: drawn.pdf.y - drop * Math.cos(a) };
       copy = { id, page: item.page, str: '', added: true, view: item.view, pdf, box: boxFor(pdf, item.view), fontKey: drawn.fontKey, font: drawn.font };
-      look = { color: style?.color, underline: style?.underline, strike: style?.strike };
+      look = { color: style?.color, underline: style?.underline, strike: style?.strike, mark: style?.mark };
     }
     copy.colors = { bg: colors.bg, ink: colors.ink };
     look = cleanStyle(look);
@@ -2961,7 +2978,7 @@ export default function PdfEditor({ active }) {
                           className="pdf-text-input"
                           style={{
                             ...pos,
-                            background: item.moved ? 'transparent' : rgbCss(colors.bg),
+                            background: draftStyle?.mark ? rgbCss(MARK) : item.moved ? 'transparent' : rgbCss(colors.bg),
                             color: rgbCss(inkOf(colors, draftStyle)),
                             ...ruleCss(draftStyle),
                             width: `${cssWidthEm(look.css, draft, { cache: false }) + (look.track || 0) * [...draft].length + 0.3}em`,
@@ -3020,7 +3037,8 @@ export default function PdfEditor({ active }) {
                         />
                       )];
                     }
-                    const bare = (raw.added && !edit?.style?.match) || item.moved;
+                    const bare = !edit?.style?.mark && ((raw.added && !edit?.style?.match) || item.moved);
+                    const patch = edit?.style?.mark ? MARK : edit?.bg;
                     return [cover, under, (
                       <TextItem
                         key={item.id}
@@ -3035,9 +3053,9 @@ export default function PdfEditor({ active }) {
                           ...pos,
                           // (a new line covers nothing, on screen as in the saved
                           // PDF: moved onto another colour, a patch showed as a box)
-                          background: bare ? 'transparent' : rgbCss(edit.bg),
+                          background: bare ? 'transparent' : rgbCss(patch),
                           color: rgbCss(inkOf(edit, edit.style)),
-                          boxShadow: `${!gone && matches.has(item.id) ? 'inset 0 0 0 100vmax rgba(250, 204, 21, 0.28), ' : ''}0 0 0 0.06em ${bare ? 'transparent' : rgbCss(edit.bg)}`,
+                          boxShadow: `${!gone && matches.has(item.id) ? 'inset 0 0 0 100vmax rgba(250, 204, 21, 0.28), ' : ''}0 0 0 0.06em ${bare ? 'transparent' : rgbCss(patch)}`,
                         } : null}
                         plainStyle={pos}
                         onClick={(e) => {
@@ -3224,6 +3242,9 @@ export default function PdfEditor({ active }) {
             </button>
             <button className={`btn btn-icon ${styleOfTarget?.strike ? 'btn-on' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); setStyle({ strike: !styleOfTarget?.strike }); }} title="Strike through" aria-label="Strike through" aria-pressed={!!styleOfTarget?.strike}>
               <Strikethrough size={14} />
+            </button>
+            <button className={`btn btn-icon ${styleOfTarget?.mark ? 'btn-on' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); setStyle({ mark: !styleOfTarget?.mark }); }} disabled={!!target?.picture} title="Highlight" aria-label="Highlight" aria-pressed={!!styleOfTarget?.mark}>
+              <Highlighter size={14} />
             </button>
             </div>
           </FlipRow>
