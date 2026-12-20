@@ -391,8 +391,8 @@ Editing in the PDF editor:
 - A read line keeps its wider gaps as several spaces (`readPage`: a gap
   over 1.2 letters is as many spaces as it's wide, 12 at most): a table's
   narrow columns ("2  8.00  16.00") were joined by one space each and
-  closed up to the left once the line was written again. A line the
-  close-ups voted on has single spaces (the vote folds them).
+  closed up to the left once the line was written again. The
+  close-ups' vote gives its words the first reading's gaps back.
 - While a line read off a scan or a picture is typed in, the scan's own
   words show just under the box that covers them (`.pdf-line-peek`: the
   page's picture cut to the line, a tilted line's whole straight box), to

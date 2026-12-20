@@ -2448,11 +2448,18 @@ export default function PdfEditor({ active }) {
             const id = items[k].id;
             // Still unsure when the readings don't settle: fewer than half
             // of them read the words it ends up with
-            const final = agreed ? agreed.text : lines[k].text;
+            // (the vote's words a single space apart: given the first
+            // reading's gaps back when they're the same words in number —
+            // a table row keeps its columns; compared with gaps folded)
+            const one = (t) => t.replace(/\s+/g, ' ').trim();
+            const gaps = lines[k].text.match(/\s+/g) || [];
+            const voted = agreed ? agreed.text.split(' ') : null;
+            const votedText = voted && voted.length === gaps.length + 1 ? voted.map((w, i) => (i ? gaps[i - 1] : '') + w).join('') : agreed?.text;
+            const final = one(agreed ? agreed.text : lines[k].text);
             const got = readings.filter(Boolean);
             // (each as the line itself is tidied; and with too few readings
             // to vote — the close-ups failed — it stays as it was)
-            const same = (r) => headingI(tidyAddress(r.text)) === final;
+            const same = (r) => one(headingI(tidyAddress(r.text))) === final;
             const unsure = got.length < 3 ? !!items[k].unsure : got.filter(same).length * 2 < got.length;
             if (unsure !== items[k].unsure) {
               setDoc(prev => (!prev || prev.id !== doc.id ? prev : {
@@ -2460,13 +2467,13 @@ export default function PdfEditor({ active }) {
                 pages: prev.pages.map(q => (q.num !== p.num ? q : { ...q, items: q.items.map(it => (it.id === id ? { ...it, unsure } : it)) })),
               }));
             }
-            if (!agreed || agreed.text === lines[k].text) continue;
+            if (!agreed || final === one(lines[k].text)) continue;
             // (a line already changed keeps the words it was changed from:
             // its "was" and its undo steps name them)
             const free = (it) => it.id === id && editingRef.current !== id && !editsRef.current[id] && !inHistoryRef.current(id);
             setDoc(prev => (!prev || prev.id !== doc.id ? prev : {
               ...prev,
-              pages: prev.pages.map(q => (q.num !== p.num ? q : { ...q, items: q.items.map(it => (free(it) ? { ...it, str: agreed.text } : it)) })),
+              pages: prev.pages.map(q => (q.num !== p.num ? q : { ...q, items: q.items.map(it => (free(it) ? { ...it, str: votedText } : it)) })),
             }));
           }
         } finally {
