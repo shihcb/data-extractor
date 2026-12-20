@@ -388,6 +388,12 @@ Editing in the PDF editor:
   screenshot read 51 of 64 test words, 62 this way. All sets after it
   (words right): clean 98.8%, hard 98.4%, photos 98.0%, the six other
   languages 99.5% (Portuguese 59 → 75 of 75, Dutch 67 → 71 of 71).
+- "Rows run into one" (worked out again from the ink, `refine`) are told
+  by words half as tall again as the lines around them (two each side),
+  not as the page's usual print: on a page photographed at an angle the
+  near side's print is larger all along, and its good lines were re-read
+  from crops that cut their first letters ("hank you for your order",
+  "legal"). The page in perspective: 60 → 63 of 64 words.
 - A read line keeps its wider gaps as several spaces (`readPage`: a gap
   over 1.2 letters is as many spaces as it's wide, 12 at most): a table's
   narrow columns ("2  8.00  16.00") were joined by one space each and

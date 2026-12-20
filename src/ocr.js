@@ -489,7 +489,7 @@ export async function readPage(canvas, { grow = 1 } = {}) {
         sure: ws.reduce((t, w) => t + w.sure, 0) / ws.length,
         // Words far taller than the print: rows packed close together, run
         // into one by Tesseract (worked out again below)
-        tall: Math.max(...ws.map(w => w.bbox.y1 - w.bbox.y0)) > usual * 1.5,
+        tallest: Math.max(...ws.map(w => w.bbox.y1 - w.bbox.y0)),
         span: [Math.min(...ws.map(w => w.bbox.y0)), Math.max(...ws.map(w => w.bbox.y1))],
         slope,
       });
@@ -500,10 +500,20 @@ export async function readPage(canvas, { grow = 1 } = {}) {
   const caps = out.map(l => l.cap).sort((p, q) => p - q);
   const typical = caps[Math.floor(caps.length / 2)] || 0;
   const kept = out.filter(l => l.cap >= typical * 0.45);
+  // (taller than the lines around them, not than the page's usual print:
+  // on a page photographed at an angle the near side's print is larger all
+  // along, and its good lines were "worked out again" from crops that cut
+  // their first letters — "hank you for your order")
+  kept.forEach((l, i) => {
+    const near = kept.slice(Math.max(0, i - 2), i + 3).filter(q => q !== l).map(q => q.tallest).sort((p, q) => p - q);
+    const local = near.length >= 2 ? near[Math.floor((near.length - 1) / 2)] : usual;
+    l.tall = l.tallest > Math.max(usual, local) * 1.5;
+  });
   for (const l of kept) {
     // (worked out again as one row: its words' places no longer hold)
     if (l.tall) { await refine(canvas, l, usual); l.words = []; }
     delete l.tall;
+    delete l.tallest;
     delete l.span;
   }
   // Bold print: its strokes are thicker for its height than the page's
