@@ -71,6 +71,11 @@ const wordsOf = (line) => line.words.map(w => ({ text: tidy(w.text.trim()), sure
 // and "Item" as "ltem" / "[tem" on 3.
 const capitalI = (text) => text
   .replace(/(^|[^\p{L}\p{N}])l(?=(?:[bcdfghjkmnpqrstvwxz]|l[bcdfghjklmnpqrstvwxz])[a-z]{2,})/gu, '$1I')
+  // ("llegal": ll and a vowel is an I gone too — but for llama, llano)
+  .replace(/(^|[^\p{L}\p{N}])l(?=l[eiou][a-z]{2,})/gu, '$1I')
+  // (a round bracket read as a curly one at one end: "{large)")
+  .replace(/\{([^{}()]*)\)/g, '($1)')
+  .replace(/\(([^{}()]*)\}/g, '($1)')
   .replace(/(^|\s)\|(?=[a-z]{3,}(?![\p{L}\p{N}]))/gu, '$1I')
   // (a bracket only before what an I is followed by — Item, Invoice, Issue,
   // Important, Illegal — and with none closing it: "[see" opens a note)
@@ -192,6 +197,67 @@ export async function inkCopy(canvas) {
   return copy;
 }
 
+// How far a page of print is tilted (radians, clockwise on screen), from
+// its ink: slid along a slope, the rows of print pile up into the sharpest
+// peaks and gaps when the slope is the print's own. Tried every half
+// degree to 15 either way on a small copy, then every tenth around the
+// best. 0 when nothing says so clearly.
+function tiltOf(ink) {
+  const k = Math.min(1, 900 / Math.max(ink.width, ink.height));
+  const w = Math.max(1, Math.round(ink.width * k));
+  const h = Math.max(1, Math.round(ink.height * k));
+  const small = document.createElement('canvas');
+  small.width = w;
+  small.height = h;
+  const ctx = small.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(ink, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+  small.width = small.height = 0;
+  const xs = [];
+  const ys = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (data[(y * w + x) * 4] < 160) { xs.push(x - w / 2); ys.push(y); }
+  if (xs.length < 200 || xs.length > w * h * 0.5) return 0;
+  const step = Math.max(1, Math.floor(xs.length / 150000));
+  const bins = new Int32Array(h + w + 2);
+  const score = (deg) => {
+    const t = Math.tan((deg * Math.PI) / 180);
+    bins.fill(0);
+    for (let i = 0; i < xs.length; i += step) bins[Math.round(ys[i] - xs[i] * t + w / 2)]++;
+    let sum = 0;
+    for (let i = 0; i < bins.length; i++) sum += bins[i] * bins[i];
+    return sum;
+  };
+  const flat = score(0);
+  let best = 0;
+  let top = flat;
+  for (let d = -15; d <= 15; d += 0.5) { const v = score(d); if (v > top) { top = v; best = d; } }
+  for (let d = best - 0.4; d <= best + 0.41; d += 0.1) { const v = score(d); if (v > top) { top = v; best = d; } }
+  return Math.abs(best) >= 1 && top > flat * 1.15 ? (best * Math.PI) / 180 : 0;
+}
+// `canvas` turned back by `tilt` about its middle, on white, grown to hold
+// its corners; and where a point of the turned one was on the first
+function straightened(canvas, tilt) {
+  const cos = Math.cos(tilt);
+  const sin = Math.sin(tilt);
+  const out = document.createElement('canvas');
+  out.width = Math.ceil(canvas.width * Math.abs(cos) + canvas.height * Math.abs(sin));
+  out.height = Math.ceil(canvas.width * Math.abs(sin) + canvas.height * Math.abs(cos));
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.translate(out.width / 2, out.height / 2);
+  ctx.rotate(-tilt);
+  ctx.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  // (sizes kept: the first canvas is emptied once it's been turned)
+  const [w, h, ow, oh] = [canvas.width, canvas.height, out.width, out.height];
+  const back = (x, y) => {
+    const dx = x - ow / 2;
+    const dy = y - oh / 2;
+    return [dx * cos - dy * sin + w / 2, dx * sin + dy * cos + h / 2];
+  };
+  return { canvas: out, back };
+}
+
 // Reads a whole page (a scan, a photo): its lines, in the canvas's pixels.
 // A line with a wide gap in it (a table's columns, a label and its value
 // far apart) comes back as separate pieces, so each can change on its own.
@@ -201,11 +267,26 @@ export async function inkCopy(canvas) {
 // receipt printer) }.
 export async function readPage(canvas) {
   // The page as it was, kept for reading single lines again (see rereadLine)
-  const raw = document.createElement('canvas');
+  let raw = document.createElement('canvas');
   raw.width = canvas.width;
   raw.height = canvas.height;
   raw.getContext('2d').drawImage(canvas, 0, 0);
   await plainInk(canvas);
+  // A page photographed askew (over a degree) is straightened first: read
+  // as it lay, one tilted 5° gave half its words (32 of 64 on a test
+  // page). Its lines come back in the straightened picture's pixels, as
+  // `raw` and `ink` are; `back` says where a point of it is on the page.
+  let back = (x, y) => [x, y];
+  const tilt = tiltOf(canvas);
+  if (tilt) {
+    const inkTurned = straightened(canvas, tilt);
+    const rawTurned = straightened(raw, tilt);
+    canvas.width = canvas.height = 0;
+    raw.width = raw.height = 0;
+    canvas = inkTurned.canvas;
+    raw = rawTurned.canvas;
+    back = inkTurned.back;
+  }
   const data = await read(canvas, '3');
   // The print's usual height (from the words it's sure of)
   const heights = linesOf(data).flatMap(l => wordsOf(l).filter(w => w.sure >= 60).map(w => w.bbox.y1 - w.bbox.y0)).sort((p, q) => p - q);
@@ -304,7 +385,7 @@ export async function readPage(canvas) {
     l.bold = usualStroke > 0 && l.stroke > Math.max(0.13, usualStroke * 1.3);
     delete l.stroke;
   });
-  return { lines: kept, raw, ink: canvas };
+  return { lines: kept, raw, ink: canvas, back };
 }
 
 // Helvetica's widths (in 1/1000 em) for the printable ASCII letters, from
@@ -657,6 +738,9 @@ const closest = (word, list) => {
 };
 const AT_READ = /(?:[gqfy]i|id|[@©®])$/;
 export function tidyAddress(text) {
+  // (an address read in two pieces at its "@" — "olivia.carter@ gmail.com"
+  // on small print — is one again)
+  text = text.replace(/([A-Za-z0-9._+-]+@)\s+((?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,})(?![A-Za-z0-9@])/g, '$1$2');
   return text.replace(/(\S*?)( ?)([A-Za-z0-9]{2,})[ .,]{0,2}(c[ao0]m|c[o0]rn|c[o0]n|cem)\b/gi, (all, before, gap, word) => {
     // The host at the end of the word, as long a stretch of it as reads as
     // one (anything glued in front is the end of the name and the "@")

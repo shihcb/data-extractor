@@ -2248,9 +2248,9 @@ export default function PdfEditor({ active }) {
             canvas = drawn.canvas;
             page.cleanup();
             if (stop) return null;
-            const { lines, raw, ink } = await readPage(canvas);
+            const { lines, raw, ink, back } = await readPage(canvas);
             canvas = null; // (kept, as ink, for reading lines again)
-            return { lines, raw, ink, viewport: drawn.viewport };
+            return { lines, raw, ink, back, viewport: drawn.viewport };
           } finally {
             if (canvas) canvas.width = canvas.height = 0;
           }
@@ -2277,7 +2277,11 @@ export default function PdfEditor({ active }) {
         // Canvas pixels → the PDF's units
         const [a, b, c, d, e0, f0] = viewport.transform;
         const det = a * d - b * c;
-        const toPdf = (px, py) => [(d * (px - e0) - c * (py - f0)) / det, (-b * (px - e0) + a * (py - f0)) / det];
+        // (a page read straightened: its lines' places taken back onto it first)
+        const toPdf = (qx, qy) => {
+          const [px, py] = got.back(qx, qy);
+          return [(d * (px - e0) - c * (py - f0)) / det, (-b * (px - e0) + a * (py - f0)) / det];
+        };
         const items = lines.map((l, k) => {
           const [x, y] = toPdf(l.x0, l.y0);
           const [x1, y1] = toPdf(l.x1, l.y1);

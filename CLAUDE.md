@@ -293,6 +293,17 @@ Editing in the PDF editor:
   "copy text"): 96.5% of words right before these two, 98.2% after (the
   dark page 56 → 63 of 64, the banded one 55 → 64); all but 4 of what's
   left is one made-up code of look-alikes ("O0I1l-5S8B-ZQ2G").
+  A page photographed askew is straightened before it's read (`tiltOf`:
+  the slope at which the ink's rows pile into the sharpest peaks, tried
+  every half degree to 15° either way on a small copy, then every tenth;
+  only over 1° and clearly better than flat; `straightened`: turned back
+  on white, grown to hold its corners). Lines come back in the straightened
+  picture's pixels, as `raw` and `ink` are (re-reads, colours), and
+  `back()` puts them on the page — the editor's `toPdf` goes through it.
+  Tilted 5°, a test page read 32 of 64 words; straightened, 63. An address
+  read in two at its "@" is joined ("olivia.carter@ gmail.com"). A second,
+  harder set (scratch `ocr/gen2.mjs`: low resolution, JPEG, a shadow,
+  cream paper, perspective, 5° tilt, fixed-width, red): 89.7% → 94.7%.
   Fixed-width print (Courier) is told from one letter to the next
   (`monoByPitch`: in a fixed-width font the step between letters' middles
   never changes; in a proportional one it follows the letters' Helvetica
