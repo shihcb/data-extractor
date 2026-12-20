@@ -140,6 +140,17 @@ Editing in the PDF editor:
   to the box's middle (`findNext`, `glideBy`: rAF pieces added on top, each
   clock from its first frame; sideways only when it's out of view), and it
   alone is marked stronger (`.match.current`).
+- "replace" (beside "replace all"; Enter in the replace box): the words in
+  the line Enter went to are replaced and it goes on to the next; with
+  none picked yet, the first press only goes to the first (shown before
+  it's changed). One undo step each.
+- "copy text" (words, under the stats; always there with a PDF open, save
+  PDF sliding in beside it with the first change, bringing its own gap —
+  `.copy-save`): every word on the pages as it reads now (changes in,
+  deleted lines out; a scan's once read), page by page in reading order, a
+  blank line between pages, lines on one row a tab apart (`allText`).
+- While scanned pages are read, the stats say how many are still to come
+  ("· reading 2", the word slide, `readLeft`).
 - Double-click an empty spot (or tap one with "add text" on) to add a line,
   in the size and font of the nearest line; left empty, it goes again.
 - A line of yours (one added): the first tap selects it (outlined, its
@@ -346,8 +357,9 @@ Which buttons go where:
   ("s" slides in from the second photo, the button easing wider); PDF tools
   add · split (scissors), then save PDF ("save merged PDF" with several
   files) · save PNG; PDF editor open · add text · find (switched on and
-  off, outlined while on), then save PDF (there only while there's a change
-  to save: it opens with the first and closes when the last is undone); QR make paste, and under the code
+  off, outlined while on), then copy text · save PDF (save there only while
+  there's a change to save: it slides in with the first and out when the
+  last is undone); QR make paste, and under the code
   copy / save PNG · save SVG; case converter paste; QR scan
   (no box row) choose image · use camera. The case converter's buttons are fixed rows,
   the same on every screen (`.button-rows`): lowercase · UPPERCASE /

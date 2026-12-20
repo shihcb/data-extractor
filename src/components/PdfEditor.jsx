@@ -4,7 +4,7 @@ import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, 
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel } from '../ocr';
 import { findIn, replaceIn } from '../findText';
 import { removeText } from '../pdfText';
-import { baseName, canvasToBlob, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
+import { baseName, canvasToBlob, copyText, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
 import { MOTION, MOTION_MS, canAnimate, motionEase, prefersReducedMotion } from '../motion';
 import { whenStill } from '../engine';
 import { useToast } from '../toastContext';
@@ -2232,6 +2232,8 @@ export default function PdfEditor({ active }) {
     (async () => {
       for (const p of doc.pages) {
         if (stop || !p.scan) continue;
+        // (said in the stats while it lasts: scanned pages still to read)
+        setReadLeft(doc.pages.filter(q => q.scan && q.num >= p.num).length);
         // Drawn about 5000px on its long side (small print reads; larger
         // read no better); if that's more than the device can take (a
         // phone's memory), again at a smaller size
@@ -2387,8 +2389,9 @@ export default function PdfEditor({ active }) {
       if (!stop && viewRef.current === open && !found && !doc.pages.some(p => p.items.length)) {
         toast(problem || "couldn't find words to change on this scan", { warn: true });
       }
+      if (!stop) setReadLeft(0);
     })();
-    return () => { stop = true; };
+    return () => { stop = true; setReadLeft(0); };
     // Once per document
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc?.id]);
@@ -2397,6 +2400,7 @@ export default function PdfEditor({ active }) {
   // Double-click an empty spot on a page (or tap one with "add text" on):
   // a new line starts there, in the size and font of the nearest text,
   // upright on screen. Left empty, it goes again.
+  const [readLeft, setReadLeft] = useState(0); // scanned pages still being read
   const [adding, setAdding] = useState(false);
   const addAt = (page, e) => {
     const view = page.view;
@@ -2813,6 +2817,41 @@ export default function PdfEditor({ active }) {
     // (sideways only when it's out of view: zoomed in)
     const dx = x < box.left + 8 || x > box.right - 40 ? x - (box.left + box.width * 0.2) - owed.x : -owed.x;
     glideBy(dx, dy);
+  };
+  // "replace": the words in the line Enter went to (the first, with none
+  // yet — shown before it's changed), then on to the next
+  const replaceOne = () => {
+    if (!matches.size) return;
+    const item = currentMatch ? doc.pages.flatMap(p => p.items).find(q => q.id === currentMatch) : null;
+    if (!item) { findNext(); return; }
+    const text = replaceIn(textOf(item), findText, replaceText, { ocr: ocrRead(item) });
+    const colors = colorsFor(item);
+    const next = { ...edits };
+    const style = next[item.id]?.style;
+    if (text === item.str && (item.added || !style)) delete next[item.id];
+    else next[item.id] = { text, bg: colors.bg, ink: colors.ink, ...(style ? { style } : {}) };
+    if ((edits[item.id]?.text ?? item.str) !== text) changeEdits(next);
+    findNext();
+  };
+  // All the words as they read now (changes in, deleted lines out), page by
+  // page in reading order; lines on one row (a table's) a tab apart
+  const allText = () => doc.pages.map((p) => {
+    const rows = [];
+    let last = null;
+    readingOrder(p.items).forEach((item) => {
+      const text = textOf(item).trim();
+      if (!text) return;
+      const b = styled(item, edits[item.id]?.style).box;
+      if (last && Math.abs(b.top - last.top) <= Math.min(b.height || 1, last.height || 1) * 0.5) rows[rows.length - 1] += `\t${text}`;
+      else rows.push(text);
+      last = b;
+    });
+    return rows.join('\n');
+  }).filter(Boolean).join('\n\n');
+  const copyAll = async () => {
+    const text = doc ? allText() : '';
+    if (!text) { toast(readLeft > 0 ? 'still reading this scan' : 'no text to copy', { warn: true }); return; }
+    if (await copyText(text)) flagDone('copy');
   };
   const replaceAll = () => {
     if (!matches.size) return;
@@ -3377,6 +3416,8 @@ export default function PdfEditor({ active }) {
           pages <Count value={doc ? doc.pages.length : 0} /> · texts <Count value={textCount} /> · changes <Count value={editCount} />
           {/* While find is open: how many lines hold the words (the word slide) */}
           <SlideText show={!!doc && findOpen}>{'\u00a0· matches\u00a0'}<Count value={matches.size} /></SlideText>
+          {/* While scanned pages are read: how many are still to come */}
+          <SlideText show={!!doc && readLeft > 0}>{'\u00a0· reading\u00a0'}<Count value={readLeft} /></SlideText>
         </div>
       </BoxRow>
 
@@ -3407,13 +3448,16 @@ export default function PdfEditor({ active }) {
               onChange={(e) => setReplaceText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                if (e.key === 'Enter') replaceAll();
+                if (e.key === 'Enter') replaceOne();
                 if (e.key === 'Escape') closeFind();
               }}
               placeholder="replace with"
               spellCheck={false}
               aria-label="Replace with"
             />
+            <button className="btn" onClick={(e) => { if (e.detail) e.currentTarget.blur(); replaceOne(); }} disabled={!matches.size}>
+              replace
+            </button>
             <button className="btn" onClick={(e) => { if (e.detail) e.currentTarget.blur(); replaceAll(); }} disabled={!matches.size}>
               replace all
             </button>
@@ -3544,12 +3588,23 @@ export default function PdfEditor({ active }) {
           off, outlined while on), then save on its own row */}
       {/* The save: there once there's a change to save, gone again when
           there's none (the panel open) */}
-      <Collapse open={!!doc && (editCount > 0 || busy)}>
+      {/* copy text: every word on the pages as it reads now (a scan's too,
+          once read); save PDF slides in beside it with the first change */}
+      <Collapse open={!!doc}>
         <FlipRow>
-          <button className={`btn ${done.save ? 'btn-done' : ''} ${busy ? 'at-work' : ''}`} onClick={save} disabled={!doc || !editCount || busy}>
-            save PDF
-            <WorkSpin on={busy} />
-          </button>
+          <div className="copy-save">
+            <button className={`btn ${done.copy ? 'btn-done' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); copyAll(); }} disabled={!doc}>
+              copy text
+            </button>
+            <SlideText show={!!doc && (editCount > 0 || busy)}>
+              <span className="copy-save-gap">
+                <button className={`btn ${done.save ? 'btn-done' : ''} ${busy ? 'at-work' : ''}`} onClick={save} disabled={!doc || !editCount || busy} tabIndex={editCount > 0 ? undefined : -1}>
+                  save PDF
+                  <WorkSpin on={busy} />
+                </button>
+              </span>
+            </SlideText>
+          </div>
         </FlipRow>
       </Collapse>
     </div>

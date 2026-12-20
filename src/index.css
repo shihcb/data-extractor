@@ -551,6 +551,21 @@ button:disabled {
   justify-content: center;
 }
 
+/* Find and replace's second row: [replace with][replace][replace all] */
+.find-grid {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+/* copy text, and save PDF sliding in beside it (bringing its own gap) */
+.copy-save {
+  display: inline-flex;
+  align-items: center;
+}
+.copy-save-gap {
+  display: inline-flex;
+  padding-left: var(--button-gap);
+}
+
 /* Find takes the whole first row (case never counts: no "Aa") */
 .find-grid .find-input {
   grid-column: 1 / -1;
