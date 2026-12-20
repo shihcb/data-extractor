@@ -350,6 +350,16 @@ Editing in the PDF editor:
   Bold print is found by stroke thickness for its height against the page's
   usual (`strokeOf`); Courier only when word widths fit fixed-width letters
   better than proportional ones (a few plain words passed by letter count).
+- What counts as a scan to read: the page's pictures of any size (one, or
+  the strips a scanner cuts a page into; each over 3% of the page) cover
+  a fifth of it or more, and no more than two of the page's own lines lie
+  on them (a searchable scan has its words there already). It was "half
+  the page, and two lines of text at most anywhere on it": a fax's header
+  line, a scanning app's footer, a stamp or a typed note above the scan
+  made its words untappable, and a scan pasted into a letter or a
+  screenshot in a report was never read. Only the part the pictures take
+  is drawn out and read (`scanBox`; `readAt` cuts it from the drawn page
+  and puts lines back by its corner after `back()`).
 - Searchable scans' invisible words (`3 Tr`) are cut on save but the line
   keeps its patch: the picture's words are still there.
 - Letter-spaced words that pdf.js reads as "T r a c k e d" are joined; a

@@ -1433,6 +1433,7 @@ export default function PdfEditor({ active }) {
         // (not on a turned page: its lines are drawn turned, held by their start)
         if (!(viewport.rotation % 360)) markAligned(items, (page.view[0] + page.view[2]) / 2);
         let scan = false;
+        let scanBox = null; // (where its pictures are: only that part is read)
         try {
           const { OPS } = await loadPdfjs();
           const pictures = await picturesOf(page, OPS);
@@ -1456,7 +1457,19 @@ export default function PdfEditor({ active }) {
           // text of its own (a searchable scan has its words as text already)
           const [vx0, vy0, vx1, vy1] = page.view;
           const area = Math.abs((vx1 - vx0) * (vy1 - vy0));
-          scan = items.length <= 2 && pictures.some(r => (r.x1 - r.x0) * (r.y1 - r.y0) >= area * 0.5);
+          // Its pictures (one, or the strips some scanners cut a page into)
+          // cover a fifth of the page or more, and hardly any of the page's
+          // text lies on them: a scan pasted into a letter, a photographed
+          // receipt on a page, a screenshot in a report are read too (it was
+          // half the page). Text beside them doesn't count: a scanning app's
+          // footer, a fax's header line, a stamp or a typed cover note above
+          // the scan made the page "not a scan" and its words couldn't be
+          // tapped (it was: no more than two lines of text on the whole page).
+          const big = pictures.filter(r => (r.x1 - r.x0) * (r.y1 - r.y0) >= area * 0.03);
+          const covered = big.reduce((t, r) => t + (r.x1 - r.x0) * (r.y1 - r.y0), 0);
+          const onThem = items.filter(it => !it.picture && it.pdf && big.some(r => it.pdf.x >= r.x0 && it.pdf.x <= r.x1 && it.pdf.y >= r.y0 && it.pdf.y <= r.y1)).length;
+          scan = covered >= area * 0.2 && onThem <= 2;
+          if (scan) scanBox = [Math.min(...big.map(r => r.x0)), Math.min(...big.map(r => r.y0)), Math.max(...big.map(r => r.x1)), Math.max(...big.map(r => r.y1))];
         } catch {
           // No pictures read: just the text
         }
@@ -1466,7 +1479,7 @@ export default function PdfEditor({ active }) {
           // No annotations read: the page's own text
         }
         page.cleanup();
-        pages.push({ num: n, url, px, items, scan, view: pageView, width: viewport.width, height: viewport.height });
+        pages.push({ num: n, url, px, items, scan, scanBox, view: pageView, width: viewport.width, height: viewport.height });
       }
       // A new document's pages pop in as the old one's pop out
       const id = nextDocId++;
@@ -2248,9 +2261,35 @@ export default function PdfEditor({ active }) {
             canvas = drawn.canvas;
             page.cleanup();
             if (stop) return null;
+            // Only the part its pictures take (the page's own text around
+            // them needs no reading, and a smaller picture reads sooner)
+            let left = 0;
+            let top = 0;
+            if (p.scanBox) {
+              const [ax, ay] = applyM(drawn.viewport.transform, p.scanBox[0], p.scanBox[1]);
+              const [bx, by] = applyM(drawn.viewport.transform, p.scanBox[2], p.scanBox[3]);
+              const pad = 8;
+              const x0 = Math.max(0, Math.floor(Math.min(ax, bx)) - pad);
+              const y0 = Math.max(0, Math.floor(Math.min(ay, by)) - pad);
+              const x1 = Math.min(canvas.width, Math.ceil(Math.max(ax, bx)) + pad);
+              const y1 = Math.min(canvas.height, Math.ceil(Math.max(ay, by)) + pad);
+              if (x1 - x0 > 16 && y1 - y0 > 16 && (x1 - x0) * (y1 - y0) < canvas.width * canvas.height * 0.9) {
+                const part = document.createElement('canvas');
+                part.width = x1 - x0;
+                part.height = y1 - y0;
+                part.getContext('2d', { willReadFrequently: true }).drawImage(canvas, -x0, -y0);
+                canvas.width = canvas.height = 0;
+                canvas = part;
+                left = x0;
+                top = y0;
+              }
+            }
             const { lines, raw, ink, back } = await readPage(canvas);
             canvas = null; // (kept, as ink, for reading lines again)
-            return { lines, raw, ink, back, viewport: drawn.viewport };
+            // (a line's place on the whole page: back from the straightened
+            // picture, then from the part that was read)
+            const onPage = (x, y) => { const [qx, qy] = back(x, y); return [qx + left, qy + top]; };
+            return { lines, raw, ink, back: onPage, viewport: drawn.viewport };
           } finally {
             if (canvas) canvas.width = canvas.height = 0;
           }
