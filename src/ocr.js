@@ -206,19 +206,34 @@ export async function readBlock(canvas) {
 
 // A scan made plain black on white (inkWorker.js), in place; left as it
 // was if that can't be done
-async function plainInk(canvas) {
+// (`grow`: enlarged sharply on the way — the canvas takes the new size)
+async function plainInk(canvas, grow = 1) {
   try {
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const worker = new Worker(new URL('./inkWorker.js', import.meta.url), { type: 'module' });
-    const data = await new Promise((resolve, reject) => {
-      worker.onmessage = (e) => resolve(e.data.data);
+    const made = await new Promise((resolve, reject) => {
+      worker.onmessage = (e) => resolve(e.data);
       worker.onerror = reject;
-      worker.postMessage({ id: 1, width: image.width, height: image.height, data: image.data }, [image.data.buffer]);
+      worker.postMessage({ id: 1, width: image.width, height: image.height, data: image.data, grow }, [image.data.buffer]);
     }).finally(() => worker.terminate());
-    ctx.putImageData(new ImageData(new Uint8ClampedArray(data.buffer), canvas.width, canvas.height), 0, 0);
+    if (made.width !== canvas.width || made.height !== canvas.height) {
+      canvas.width = made.width;
+      canvas.height = made.height;
+    }
+    canvas.getContext('2d', { willReadFrequently: true }).putImageData(new ImageData(new Uint8ClampedArray(made.data.buffer), made.width, made.height), 0, 0);
   } catch {
-    // Read as it is
+    // Read as it is (enlarged plainly, if it was to be)
+    if (grow > 1 && canvas.width) {
+      const copy = document.createElement('canvas');
+      copy.width = canvas.width;
+      copy.height = canvas.height;
+      copy.getContext('2d').drawImage(canvas, 0, 0);
+      canvas.width = Math.round(copy.width * grow);
+      canvas.height = Math.round(copy.height * grow);
+      canvas.getContext('2d').drawImage(copy, 0, 0, canvas.width, canvas.height);
+      copy.width = copy.height = 0;
+    }
   }
 }
 
@@ -301,13 +316,17 @@ function straightened(canvas, tilt) {
 // height there, so its slope too), cap (how tall its letters stand above
 // the baseline), mono (the letters all take the same room: a typewriter or
 // receipt printer) }.
-export async function readPage(canvas) {
+// `grow`: the canvas is a small picture at its own size, to be read `grow`
+// times larger (everything that comes back is in the larger one's pixels).
+export async function readPage(canvas, { grow = 1 } = {}) {
   // The page as it was, kept for reading single lines again (see rereadLine)
   let raw = document.createElement('canvas');
-  raw.width = canvas.width;
-  raw.height = canvas.height;
-  raw.getContext('2d').drawImage(canvas, 0, 0);
-  await plainInk(canvas);
+  raw.width = Math.round(canvas.width * grow);
+  raw.height = Math.round(canvas.height * grow);
+  const rawCtx = raw.getContext('2d');
+  rawCtx.imageSmoothingQuality = 'high';
+  rawCtx.drawImage(canvas, 0, 0, raw.width, raw.height);
+  await plainInk(canvas, grow);
   // A page photographed askew (over a degree) is straightened first: read
   // as it lay, one tilted 5° gave half its words (32 of 64 on a test
   // page). Its lines come back in the straightened picture's pixels, as
@@ -392,7 +411,10 @@ export async function readPage(canvas) {
       const chars = ws.reduce((t, w) => t + w.text.length, 0);
       const sure = ws.filter(believable);
       if (!ws.length || sure.reduce((t, w) => t + w.text.length, 0) < chars * 0.5 || sure.reduce((t, w) => t + alnum(w.text), 0) < 2) continue;
-      const text = tidyAddress(ws.map(w => w.text).join(' '));
+      // (a heading's capital I read small at a line's start — "item  Qty
+      // Unit price": on every one of seven photographed test pages — when
+      // the word after it has its capital)
+      const text = tidyAddress(ws.map(w => w.text).join(' ')).replace(/^i(?=(?:tems?|nvoice|ssued?|ncome|nstructions?)\s+\p{Lu})/u, 'I');
       const x0 = ws[0].bbox.x0;
       const x1 = ws[ws.length - 1].bbox.x1;
       // Its own baseline and height, from its words (not the whole line's:

@@ -371,6 +371,17 @@ Editing in the PDF editor:
   Müller, "Compaiia", "Societa"). A currency sign standing alone is kept
   ("8,50 €" lost its €). Other scripts (Arabic, Cyrillic, CJK) aren't read:
   the standard fonts couldn't write the new words either.
+- A small picture is read enlarged sharply (a screenshot, a low-resolution
+  scan: its own pixels — `dots`, from the PDF's image and how wide it's
+  drawn — under two thirds of what it'd be read at): the page is drawn at
+  the picture's own size and enlarged in `inkWorker.js` (`enlarged`:
+  Lanczos, three lobes, rows then columns) on its way to black on white;
+  `readPage(canvas, { grow })` returns everything in the enlarged picture's
+  pixels and the editor takes the viewport that size. The browser's own
+  enlarging blurred small strokes together: 10px print on a 700px
+  screenshot read 51 of 64 test words, 62 this way. All sets after it
+  (words right): clean 98.8%, hard 98.4%, photos 98.0%, the six other
+  languages 99.5% (Portuguese 59 → 75 of 75, Dutch 67 → 71 of 71).
 - What counts as a scan to read: the page's pictures of any size (one, or
   the strips a scanner cuts a page into; each over 3% of the page) cover
   a fifth of it or more, and no more than two of the page's own lines lie

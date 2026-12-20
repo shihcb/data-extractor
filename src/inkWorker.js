@@ -12,12 +12,69 @@
 // The window grows with the picture (the page is drawn bigger or smaller),
 // and the sums come from running totals (a column's, then along the row),
 // so it needs little more memory than the picture itself.
+// A small picture drawn `grow` times larger, sharply (Lanczos, three lobes:
+// each new pixel weighs the six old ones around it, along rows then down
+// columns): the browser's own enlarging blurs small print's strokes into
+// each other — 10px print on a screenshot read 51 of 64 test words drawn
+// larger by the browser, 62 enlarged this way.
+function enlarged(src, W0, H0, W, H) {
+  const lanczos = (x) => {
+    if (!x) return 1;
+    if (x <= -3 || x >= 3) return 0;
+    const p = Math.PI * x;
+    return (3 * Math.sin(p) * Math.sin(p / 3)) / (p * p);
+  };
+  // For each new place along a side `to` long (from `from`): the first of
+  // its six old pixels and their six weights (summing to 1)
+  const taps = (from, to) => {
+    const first = new Int32Array(to);
+    const weights = new Float32Array(to * 6);
+    for (let i = 0; i < to; i++) {
+      const at = ((i + 0.5) * from) / to - 0.5;
+      const f = Math.floor(at) - 2;
+      first[i] = f;
+      let sum = 0;
+      for (let k = 0; k < 6; k++) { const w = lanczos(at - (f + k)); weights[i * 6 + k] = w; sum += w; }
+      for (let k = 0; k < 6; k++) weights[i * 6 + k] /= sum;
+    }
+    return { first, weights };
+  };
+  const across = taps(W0, W);
+  const down = taps(H0, H);
+  const rows = new Float32Array(W * H0);
+  for (let y = 0; y < H0; y++) {
+    const o = y * W0;
+    for (let x = 0; x < W; x++) {
+      let v = 0;
+      const f = across.first[x];
+      for (let k = 0; k < 6; k++) v += src[o + Math.min(W0 - 1, Math.max(0, f + k))] * across.weights[x * 6 + k];
+      rows[y * W + x] = v;
+    }
+  }
+  const out = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const f = down.first[y];
+    for (let x = 0; x < W; x++) {
+      let v = 0;
+      for (let k = 0; k < 6; k++) v += rows[Math.min(H0 - 1, Math.max(0, f + k)) * W + x] * down.weights[y * 6 + k];
+      out[y * W + x] = v < 0 ? 0 : v > 255 ? 255 : v;
+    }
+  }
+  return out;
+}
+
 self.onmessage = (e) => {
-  const { id, width: W, height: H, data } = e.data;
+  const { id, width: W0, height: H0, grow = 1 } = e.data;
+  let { data } = e.data;
+  const g0 = new Uint8Array(W0 * H0);
+  for (let i = 0; i < W0 * H0; i++) g0[i] = (77 * data[i * 4] + 150 * data[i * 4 + 1] + 29 * data[i * 4 + 2]) >> 8;
+  // (asked for larger: the grey picture enlarged, and a new one to fill)
+  const W = grow > 1 ? Math.round(W0 * grow) : W0;
+  const H = grow > 1 ? Math.round(H0 * grow) : H0;
+  const g = grow > 1 ? enlarged(g0, W0, H0, W, H) : g0;
+  if (grow > 1) data = new Uint8ClampedArray(W * H * 4);
   const R = Math.max(15, Math.min(40, Math.round(Math.min(W, H) / 100)));
   const K = 0.2;
-  const g = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) g[i] = (77 * data[i * 4] + 150 * data[i * 4 + 1] + 29 * data[i * 4 + 2]) >> 8;
   // A grainy photo (dim light, a phone's small sensor): every pixel off
   // from its neighbour, and the grain's darker dots came out as ink all
   // over — a page plain to the eye read as nothing at all. How grainy is
@@ -146,5 +203,5 @@ self.onmessage = (e) => {
     if (y + R + 1 < H) addRow(y + R + 1, 1);
     if (y - R >= 0) addRow(y - R, -1);
   }
-  self.postMessage({ id, data }, [data.buffer]);
+  self.postMessage({ id, data, width: W, height: H }, [data.buffer]);
 };

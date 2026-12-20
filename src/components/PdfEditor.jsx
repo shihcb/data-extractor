@@ -434,7 +434,11 @@ async function picturesOf(page, OPS) {
       // (a sideways picture on a page turned to show it upright reads fine)
       const square = (Math.abs(ctm[1]) < 1e-3 && Math.abs(ctm[2]) < 1e-3) || (Math.abs(ctm[0]) < 1e-3 && Math.abs(ctm[3]) < 1e-3);
       if (!square) return;
-      out.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
+      // (and its own pixels per PDF unit, along its width as drawn: a small
+      // one is read enlarged)
+      const px = typeof args?.[1] === 'number' ? args[1] : args?.[0]?.width;
+      const wide = Math.hypot(ctm[0], ctm[1]);
+      out.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), dots: px > 0 && wide > 0 ? px / wide : 0 });
     }
   });
   return out;
@@ -1434,6 +1438,7 @@ export default function PdfEditor({ active }) {
         if (!(viewport.rotation % 360)) markAligned(items, (page.view[0] + page.view[2]) / 2);
         let scan = false;
         let scanBox = null; // (where its pictures are: only that part is read)
+        let scanDots = 0; // (its largest picture's own pixels per PDF unit)
         try {
           const { OPS } = await loadPdfjs();
           const pictures = await picturesOf(page, OPS);
@@ -1469,6 +1474,10 @@ export default function PdfEditor({ active }) {
           const covered = big.reduce((t, r) => t + (r.x1 - r.x0) * (r.y1 - r.y0), 0);
           const onThem = items.filter(it => !it.picture && it.pdf && big.some(r => it.pdf.x >= r.x0 && it.pdf.x <= r.x1 && it.pdf.y >= r.y0 && it.pdf.y <= r.y1)).length;
           scan = covered >= area * 0.2 && onThem <= 2;
+          if (scan) {
+            const main = big.slice().sort((p, q) => (q.x1 - q.x0) * (q.y1 - q.y0) - (p.x1 - p.x0) * (p.y1 - p.y0))[0];
+            scanDots = main.dots || 0;
+          }
           if (scan) scanBox = [Math.min(...big.map(r => r.x0)), Math.min(...big.map(r => r.y0)), Math.max(...big.map(r => r.x1)), Math.max(...big.map(r => r.y1))];
         } catch {
           // No pictures read: just the text
@@ -1479,7 +1488,7 @@ export default function PdfEditor({ active }) {
           // No annotations read: the page's own text
         }
         page.cleanup();
-        pages.push({ num: n, url, px, items, scan, scanBox, view: pageView, width: viewport.width, height: viewport.height });
+        pages.push({ num: n, url, px, items, scan, scanBox, scanDots, view: pageView, width: viewport.width, height: viewport.height });
       }
       // A new document's pages pop in as the old one's pop out
       const id = nextDocId++;
@@ -2264,7 +2273,11 @@ export default function PdfEditor({ active }) {
             const page = await open.view.getPage(p.num);
             const base = page.getViewport({ scale: 1 });
             const scale = Math.min(4, 5000 / Math.max(base.width, base.height));
-            const drawn = await renderPage(page, { scale, maxPixels });
+            // A small picture (a screenshot, a low-resolution scan: under
+            // two thirds of the pixels it'd be read at) is drawn at its own
+            // size and enlarged sharply for the reading (ocr.js, inkWorker.js)
+            const grow = p.scanDots > 0 && scale / p.scanDots >= 1.5 ? Math.min(6, scale / p.scanDots) : 1;
+            const drawn = await renderPage(page, { scale: scale / grow, maxPixels: maxPixels / (grow * grow) });
             canvas = drawn.canvas;
             page.cleanup();
             if (stop) return null;
@@ -2287,16 +2300,18 @@ export default function PdfEditor({ active }) {
                 part.getContext('2d', { willReadFrequently: true }).drawImage(canvas, -x0, -y0);
                 canvas.width = canvas.height = 0;
                 canvas = part;
-                left = x0;
-                top = y0;
+                left = x0 * grow;
+                top = y0 * grow;
               }
             }
-            const { lines, raw, ink, back } = await readPage(canvas);
+            const { lines, raw, ink, back } = await readPage(canvas, { grow });
             canvas = null; // (kept, as ink, for reading lines again)
             // (a line's place on the whole page: back from the straightened
             // picture, then from the part that was read)
             const onPage = (x, y) => { const [qx, qy] = back(x, y); return [qx + left, qy + top]; };
-            return { lines, raw, ink, back: onPage, viewport: drawn.viewport };
+            // (its lines are in the enlarged picture's pixels: the page as if drawn that large)
+            const viewport = grow > 1 ? page.getViewport({ scale: drawn.viewport.scale * grow, rotation: drawn.viewport.rotation }) : drawn.viewport;
+            return { lines, raw, ink, back: onPage, viewport };
           } finally {
             if (canvas) canvas.width = canvas.height = 0;
           }
