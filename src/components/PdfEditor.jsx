@@ -3245,7 +3245,13 @@ export default function PdfEditor({ active }) {
         pc.done = at;
       });
       g.pieces = g.pieces.filter(pc => pc.done < 1);
-      if (by) window.scrollBy(0, by);
+      // (what the page couldn't scroll yet — the panel still opening, the
+      // page not that tall so far — is owed to the next frames: dropped, it
+      // stopped 13px short of its 24)
+      const want = by + (g.short || 0);
+      const before = window.scrollY;
+      if (want) window.scrollBy(0, want);
+      g.short = g.pieces.length ? want - (window.scrollY - before) : 0;
       g.frame = g.pieces.length ? requestAnimationFrame(step) : 0;
     };
     g.frame = requestAnimationFrame(step);
@@ -3539,9 +3545,40 @@ export default function PdfEditor({ active }) {
     if (!el || !inner) return;
     // (to where its foot will be once open, 24px clear of the screen's)
     const owed = pageGlide.current.pieces.reduce((t, pc) => t + pc.dy * (1 - pc.done), 0);
-    const dy = el.getBoundingClientRect().top + inner.offsetHeight + 24 - window.innerHeight - owed;
+    let dy = el.getBoundingClientRect().top + inner.offsetHeight + 24 - window.innerHeight - owed;
+    // (not so far that the line it's opened on — the one picked, or being
+    // typed in — leaves the screen's top with its buttons: a line of yours
+    // tapped near the box's top was carried under the tabs as its panel
+    // came up. The panel's foot is then a scroll away instead.)
+    const line = dropBox.current?.querySelector('.pdf-text-input, .pdf-text-item.selected, .pdf-text-item.picked');
+    const tabs = document.querySelector('.tab-switcher')?.getBoundingClientRect().bottom || 0;
+    if (line) dy = Math.min(dy, line.getBoundingClientRect().top - owed - tabs - 54);
     if (dy > 1) glidePage(dy);
   }, [panelShown]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The box shortened for the save's row (the first change): the line just
+  // changed, if it was at the box's foot, is brought back up into view —
+  // it was left under the edge. And the box's height eases only for that
+  // (`save-easing`, 500ms): eased always, it trailed a window being resized
+  // and the phone's own bars.
+  const hasSave = !!doc && (editCount > 0 || busy);
+  const [saveEasing, setSaveEasing] = useState(false);
+  const hadSave = useRef(hasSave);
+  useLayoutEffect(() => {
+    if (hadSave.current === hasSave) return undefined;
+    hadSave.current = hasSave;
+    setSaveEasing(true);
+    const t = setTimeout(() => setSaveEasing(false), MOTION_MS + 60);
+    if (hasSave) {
+      const sc = scrollRef.current;
+      const line = dropBox.current?.querySelector('.pdf-text-input, .pdf-text-item.selected, .pdf-text-item.picked') || dropBox.current?.querySelector('.pdf-text-item.edited');
+      if (sc && line) {
+        // (the box's foot once it has eased: 59px up from where it is)
+        const over = line.getBoundingClientRect().bottom + 16 - (sc.getBoundingClientRect().bottom - 59);
+        if (over > 0) glideBy(0, over);
+      }
+    }
+    return () => clearTimeout(t);
+  }, [hasSave]); // eslint-disable-line react-hooks/exhaustive-deps
   const textCount = doc ? doc.pages.reduce((n, p) => n + p.items.filter(item => !item.added || edits[item.id]).length, 0) : 0;
   // The trash: the selected line goes (a new one, or the PDF's own words
   // covered — one step to undo); with none selected, the PDF closes
@@ -3715,7 +3752,7 @@ export default function PdfEditor({ active }) {
           page stays still); the pages pop in and out like PDF tools' cards */}
       <div
         ref={dropBox}
-        className={`tool-box pdf-drop editor-drop ${doc ? 'has-pages' : ''} ${dragging ? 'dragging' : ''} ${adding && doc ? 'adding' : ''} ${doc && (editCount > 0 || busy) ? 'has-save' : ''}`}
+        className={`tool-box pdf-drop editor-drop ${doc ? 'has-pages' : ''} ${dragging ? 'dragging' : ''} ${adding && doc ? 'adding' : ''} ${hasSave ? 'has-save' : ''} ${saveEasing ? 'save-easing' : ''}`}
         // Empty: anywhere opens the picker; with a PDF, only the space around it
         onClick={(e) => { if (!doc || e.target === e.currentTarget || e.target === scrollRef.current || e.target.classList.contains('pdf-drop-inner')) inputRef.current?.click(); }}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}

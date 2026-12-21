@@ -188,6 +188,19 @@ Editing in the PDF editor:
   the row opening), so save PDF comes in on screen and the page never
   scrolls under a finger that's editing. At 320px wide the empty editor
   scrolls 28px (its row of buttons wraps).
+  After its review: the page glides no further than keeps the line the
+  panel is opened on (picked, or being typed in) under the tabs with its
+  buttons (a line of yours near the box's top was carried off the screen
+  as its panel came up: 31px instead of 209, the panel's foot then a
+  scroll away); what a frame couldn't scroll yet, the page not that tall
+  so far, is owed to the next (it stopped 13px short of its 24); the line
+  just changed at the box's foot is glided back into view as the box
+  shortens for the save (it was left 50px under the edge); and the box's
+  height eases only as the save comes and goes (`save-easing`: eased
+  always it trailed a window being resized, and a transition of height
+  alone had switched off the box's own border and background easing).
+  Left: find ↔ add swapped, the page goes up as one shuts and down again
+  as the other opens.
 - Two columns of print (a newsletter, a paper) are read one after the
   other, not row by row across both (`readingOrder`, `columnOrder`): copy
   text gave "left line ⇥ right line", and Tab, find's Enter and check next

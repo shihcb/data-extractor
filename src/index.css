@@ -1158,7 +1158,14 @@ kbd {
      buttons and the stats under it — the panels (add text, find) and the
      save are a scroll down */
   --box-room: 210px;
-  transition: height var(--motion-duration) var(--motion-easing);
+}
+/* (its height eases only as the save's row comes and goes: eased always it
+   trailed a window being resized; and with the box's own border and
+   background, which a transition of height alone had switched off) */
+.pdf-drop.editor-drop.save-easing {
+  transition: height var(--motion-duration) var(--motion-easing),
+              border-color var(--motion-duration) var(--motion-easing),
+              background-color var(--motion-duration) var(--motion-easing);
 }
 /* With a change to save: shorter by the save's row, which opens under the
    stats as it eases (the row a screen down, the first change's save
