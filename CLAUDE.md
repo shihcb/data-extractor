@@ -443,6 +443,9 @@ Editing in the PDF editor:
   ruled table, French, a photo on a table, 10px print): all read in 24s,
   about 3s a page, every page its lines (the French one in French, the
   English ones after it in English again).
+  With the page's thread slowed four times (Chrome's CPU throttle; the
+  reading itself runs in workers it doesn't slow, so a real phone is
+  slower still): lines after 6.5–8.1s, settled by 8–10.3s.
 - A read line's baseline and capital height take each word's letters into
   account (`bottomOf`, `topOf` in `readPage`): a word with a tail (g, p,
   y, a comma) reaches under the line by about a fifth of its box, one
