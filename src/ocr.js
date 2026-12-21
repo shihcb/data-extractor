@@ -39,7 +39,24 @@ export function languageOf(text) {
   words.forEach((w) => { for (const k in LITTLE) if (LITTLE[k].has(w)) hits[k]++; });
   const [best, n] = Object.entries(hits).sort((p, q) => q[1] - p[1])[0];
   const second = Math.max(...Object.entries(hits).filter(([k]) => k !== best).map(([, v]) => v));
-  return n >= 5 && n >= words.length * 0.12 && n > second * 1.25 ? best : null;
+  if (n >= 5 && n >= words.length * 0.12 && n > second * 1.25) return best;
+  // No one language: a page in several (a notice in three tongues, a
+  // multilingual form). Those that show little words no other has, three
+  // or more of them each, are read together ("deu+fra+ita") — read as
+  // English alone, every one of them lost its accents.
+  const own = Object.fromEntries(Object.keys(LITTLE).map(k => [k, 0]));
+  words.forEach((w) => {
+    const inThese = Object.keys(LITTLE).filter(k => LITTLE[k].has(w));
+    if (inThese.length === 1) own[inThese[0]]++;
+  });
+  const several = Object.entries(own).filter(([k, v]) => k !== 'eng' && v >= 3).sort((p, q) => q[1] - p[1]).slice(0, 4).map(([k]) => k);
+  if (several.length >= 2) return several.join('+');
+  // (or a few lines in each of many — a sample sheet, a label in six
+  // tongues: too little of any to tell by its own words, but their little
+  // words together outnumber English's by half again: the four most seen)
+  const others = Object.entries(hits).filter(([k, v]) => k !== 'eng' && v >= 2).sort((p, q) => q[1] - p[1]);
+  const total = others.reduce((t, [, v]) => t + v, 0);
+  return others.length >= 2 && total >= Math.max(6, hits.eng * 1.5) ? others.slice(0, 4).map(([k]) => k).join('+') : null;
 }
 
 // A PDF just opened says its language by its own text (when it has some):
@@ -568,8 +585,9 @@ export async function readPage(canvas, { grow = 1 } = {}) {
       // words it isn't sure of: those go, and so do specks at a piece's ends.
       const alnum = (t) => (t.match(/[\p{L}\p{N}]/gu) || []).length;
       const digits = (t) => (t.match(/\p{N}/gu) || []).length;
-      // (a currency sign standing alone counts too: "8,50 €" lost its €)
-      const believable = (w) => (/^[€$£¥]$/.test(w.text) && w.sure >= 50) || alnum(w.text) > 0 && (w.sure >= 50 || (alnum(w.text) >= w.text.length * 0.8 && (w.text.length >= 6 || digits(w.text) >= 3)));
+      // (a currency sign or an & standing alone counts too: "8,50 €" lost
+      // its €, "& duck/goose" its &)
+      const believable = (w) => (/^[€$£¥&]$/.test(w.text) && w.sure >= 50) || alnum(w.text) > 0 && (w.sure >= 50 || (alnum(w.text) >= w.text.length * 0.8 && (w.text.length >= 6 || digits(w.text) >= 3)));
       const ws = piece.slice();
       while (ws.length && ws[0].text.length <= 2 && !believable(ws[0])) ws.shift();
       while (ws.length && ws[ws.length - 1].text.length <= 2 && !believable(ws[ws.length - 1])) ws.pop();

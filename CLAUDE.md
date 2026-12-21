@@ -389,7 +389,15 @@ Editing in the PDF editor:
   Müller, "Compaiia", "Societa"). A PDF with text of its own says its
   language as it opens (`readingIn`, its first pages' words), so the
   pictures of text on it are read in it from the first; each PDF starts
-  afresh in English. A currency sign standing alone is kept
+  afresh in English. A page in several languages is read with them
+  together (`languageOf` gives "deu+fra+ita": those showing three little
+  words no other language has; or, a line or two in each of many, the four
+  most seen once their little words outnumber English's by half again).
+  Tesseract's own sample sheet (eurotext.png: six languages, the first
+  real picture tried) kept "über", "„schnelle”", "rápida", "preguiçoso"
+  this way ("iber", "répida", "preguigoso" as English alone); "marron",
+  "cdo" are still wrong. Its English sample (phototest) read whole but for
+  "is" → "Is". A currency sign or an & standing alone is kept
   ("8,50 €" lost its €). Other scripts (Arabic, Cyrillic, CJK) aren't read:
   the standard fonts couldn't write the new words either.
 - A small picture is read enlarged sharply (a screenshot, a low-resolution
