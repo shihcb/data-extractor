@@ -195,12 +195,19 @@ Editing in the PDF editor:
   After a second review: each side may hold columns of its own
   (`inColumns`, three across read A, B, C — the second and third were
   left interleaved); a column's short end counts with three lines beside
-  a full four, and columns going on under a break in both go on as
-  columns (they fell back to rows); what stands on a heading's row (a
+  a full four; what stands on a heading's row (a
   page number beside the title) stays with it, not between the columns;
   rows are made first and then read along (`byRows`: a line within half
   a height of the row's last — pair by pair, three cells of a slightly
-  tilted table had no one order, and came out by arrival). Not done: a
+  tilted table had no one order, and came out by arrival). A third
+  review: a line lying under one of the row's isn't on it (on a table
+  tilted 1° and tightly set, each row's last cell reached the next row's
+  first, and the table read column by column); the sides' own columns
+  are looked for only in the gutter taken (for every gutter tried, four
+  columns of 1000 lines took over a second; now ~20ms); and "columns go
+  on under a break" was dropped — a three-row table of sentences or a
+  form under two columns was split, and nothing in their shape tells
+  them from a column's last lines, which read as rows again. Not done: a
   line dragged elsewhere is still ordered by where it was (`item.box`,
   not its drawn place).
 - While scanned pages are read, the stats say how many are still to come

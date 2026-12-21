@@ -585,7 +585,11 @@ function byRows(items) {
     const row = rows[rows.length - 1];
     const first = row?.[row.length - 1].box || {};
     const box = it.box || {};
-    if (row && Math.abs((box.top ?? 0) - (first.top ?? 0)) <= Math.min(box.height || 1, first.height || 1) * 0.5) row.push(it);
+    // (not one that lies under a line of the row: on a tilted, tightly set
+    // table the next row's first cell came within reach of this row's
+    // last, and so on down the page — the table read column by column)
+    const under = row && row.some((r) => r.box && it.box && it.box.left < r.box.left + r.box.width && r.box.left < it.box.left + it.box.width);
+    if (row && !under && Math.abs((box.top ?? 0) - (first.top ?? 0)) <= Math.min(box.height || 1, first.height || 1) * 0.5) row.push(it);
     else rows.push([it]);
   });
   return rows.flatMap(row => row.sort((a, b) => (a.box?.left ?? 0) - (b.box?.left ?? 0)));
@@ -648,16 +652,14 @@ function inColumns(boxed, depth) {
       else if (!onHead) head = null;
     });
     let placed = 0;
-    let was = false;
-    const out = [];
+    const plan = [];
     blocks.forEach((block) => {
       const left = block.filter(it => it.box.left + it.box.width / 2 < x);
       const right = block.filter(it => it.box.left + it.box.width / 2 >= x);
       const clear = left.length && right.length && !block.some(crossing);
       // (a column's short end — an article's last lines — with a full one
-      // beside it; or the columns going on under a break in both)
-      let columns = clear && ((prose(left, 4) && prose(right, 3)) || (prose(left, 3) && prose(right, 4))
-        || (was && wordy(left) && wordy(right)));
+      // beside it)
+      let columns = clear && ((prose(left, 4) && prose(right, 3)) || (prose(left, 3) && prose(right, 4)));
       if (columns) {
         const wl = middle(left.map(it => it.box.width));
         const wr = middle(right.map(it => it.box.width));
@@ -666,15 +668,16 @@ function inColumns(boxed, depth) {
         columns = Math.min(wl, wr) >= Math.max(wl, wr) * 0.45
           && Math.min(lb, rb) - Math.max(lt, rt) >= Math.min(lb - lt, rb - rt) * 0.5;
       }
-      // (each side may hold columns of its own: three across)
-      if (columns) { placed += block.length; out.push(...inColumns(left, depth + 1), ...inColumns(right, depth + 1)); }
-      else out.push(...byRows(block));
-      was = !!columns;
+      if (columns) placed += block.length;
+      plan.push(columns ? { left, right } : { block });
     });
     const mid = (from + to) / 2;
-    if (placed && (!best || placed > best.placed || (placed === best.placed && Math.abs(x - mid) < Math.abs(best.x - mid)))) best = { placed, x, out };
+    if (placed && (!best || placed > best.placed || (placed === best.placed && Math.abs(x - mid) < Math.abs(best.x - mid)))) best = { placed, x, plan };
   }
-  return best ? best.out : byRows(boxed);
+  if (!best) return byRows(boxed);
+  // (each side may hold columns of its own, three across — looked for only
+  // in the gutter taken: for every one tried, four columns took a second)
+  return best.plan.flatMap(b => (b.block ? byRows(b.block) : [...inColumns(b.left, depth + 1), ...inColumns(b.right, depth + 1)]));
 }
 
 // A picture's rectangle in % of the drawn page
