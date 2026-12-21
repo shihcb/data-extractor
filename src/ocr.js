@@ -41,23 +41,33 @@ export function languageOf(text) {
   const second = Math.max(...Object.entries(hits).filter(([k]) => k !== best).map(([, v]) => v));
   if (n >= 5 && n >= words.length * 0.12 && n > second * 1.25) return best;
   // No one language: a page in several (a notice in three tongues, a
-  // multilingual form). Those that show little words no other has, three
-  // or more of them each, are read together ("deu+fra+ita") — read as
-  // English alone, every one of them lost its accents.
+  // multilingual form), read with them together ("deu+fra+ita") — read as
+  // English alone, every one of them lost its accents. Told by little
+  // words English doesn't share (not "per", "over", "com", "van", "am":
+  // an English invoice's "per unit" and three .com addresses made it
+  // Portuguese and Italian), each counted once, and only when they
+  // outnumber English's by half again and are a fair part of the page.
+  const foreign = (w) => !LITTLE.eng.has(w) && !ENGLISH_TOO.has(w);
   const own = Object.fromEntries(Object.keys(LITTLE).map(k => [k, 0]));
+  let others = 0;
   words.forEach((w) => {
-    const inThese = Object.keys(LITTLE).filter(k => LITTLE[k].has(w));
+    if (!foreign(w)) return;
+    const inThese = Object.keys(LITTLE).filter(k => k !== 'eng' && LITTLE[k].has(w));
+    if (!inThese.length) return;
+    others++;
     if (inThese.length === 1) own[inThese[0]]++;
   });
-  const several = Object.entries(own).filter(([k, v]) => k !== 'eng' && v >= 3).sort((p, q) => q[1] - p[1]).slice(0, 4).map(([k]) => k);
-  if (several.length >= 2) return several.join('+');
-  // (or a few lines in each of many — a sample sheet, a label in six
-  // tongues: too little of any to tell by its own words, but their little
-  // words together outnumber English's by half again: the four most seen)
-  const others = Object.entries(hits).filter(([k, v]) => k !== 'eng' && v >= 2).sort((p, q) => q[1] - p[1]);
-  const total = others.reduce((t, [, v]) => t + v, 0);
-  return others.length >= 2 && total >= Math.max(6, hits.eng * 1.5) ? others.slice(0, 4).map(([k]) => k).join('+') : null;
+  if (others < Math.max(6, hits.eng * 1.5) || others < words.length * 0.08) return null;
+  // (those showing words no other has; failing that — a line or two in
+  // each of many — the most seen; in one order always, so pages of one
+  // document don't differ by it and get read twice)
+  const several = Object.entries(own).filter(([, v]) => v >= 3).map(([k]) => k);
+  const seen = Object.entries(hits).filter(([k, v]) => k !== 'eng' && v >= 2).sort((p, q) => q[1] - p[1]).slice(0, 4).map(([k]) => k);
+  const picked = several.length >= 2 ? several.slice(0, 4) : seen;
+  return picked.length >= 2 ? picked.sort().join('+') : null;
 }
+// Little words of the other languages that are English words too
+const ENGLISH_TOO = new Set('per come non com over door met van am den plus par est son sin die me he we so do pour ne se sur des an more as no on'.split(' '));
 
 // A PDF just opened says its language by its own text (when it has some):
 // the pictures of text on it — an email's header — are read in it from the

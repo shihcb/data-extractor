@@ -390,9 +390,13 @@ Editing in the PDF editor:
   language as it opens (`readingIn`, its first pages' words), so the
   pictures of text on it are read in it from the first; each PDF starts
   afresh in English. A page in several languages is read with them
-  together (`languageOf` gives "deu+fra+ita": those showing three little
-  words no other language has; or, a line or two in each of many, the four
-  most seen once their little words outnumber English's by half again).
+  together (`languageOf` gives "deu+fra+ita", in one order always: those
+  showing three little words no other language has; or, a line or two in
+  each of many, the four most seen) — only when the other languages'
+  little words, each counted once and leaving out those that are English
+  words too ("per", "over", "com", "van", "am": `ENGLISH_TOO`), outnumber
+  English's by half again and are 8% of the page: an English invoice's
+  "per unit" and three .com addresses made it Portuguese and Italian.
   Tesseract's own sample sheet (eurotext.png: six languages, the first
   real picture tried) kept "über", "„schnelle”", "rápida", "preguiçoso"
   this way ("iber", "répida", "preguigoso" as English alone); "marron",
