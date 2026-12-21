@@ -192,6 +192,17 @@ Editing in the PDF editor:
   table, receipts and five other test pages copy the same text as before.
   Still taken for print: a table whose two columns are both sentences of
   four words or more.
+  After a second review: each side may hold columns of its own
+  (`inColumns`, three across read A, B, C — the second and third were
+  left interleaved); a column's short end counts with three lines beside
+  a full four, and columns going on under a break in both go on as
+  columns (they fell back to rows); what stands on a heading's row (a
+  page number beside the title) stays with it, not between the columns;
+  rows are made first and then read along (`byRows`: a line within half
+  a height of the row's last — pair by pair, three cells of a slightly
+  tilted table had no one order, and came out by arrival). Not done: a
+  line dragged elsewhere is still ordered by where it was (`item.box`,
+  not its drawn place).
 - While scanned pages are read, the stats say how many are still to come
   ("· reading 2", the word slide, `readLeft`).
 - Double-click an empty spot (or tap one with "add text" on) to add a line,

@@ -576,13 +576,19 @@ const sameStyle = (a, b) => JSON.stringify(cleanStyle(a)) === JSON.stringify(cle
 const FIRST_LINE_PAGES = 3;
 
 function byRows(items) {
-  return items.slice().sort((a, b) => {
-    const ab = a.box || {};
-    const bb = b.box || {};
-    const near = Math.min(ab.height || 1, bb.height || 1) * 0.5;
-    if (Math.abs((ab.top ?? 0) - (bb.top ?? 0)) > near) return (ab.top ?? 0) - (bb.top ?? 0);
-    return (ab.left ?? 0) - (bb.left ?? 0);
+  // Into rows first (a line within half a height of the row's last is on
+  // it), then along each: compared pair by pair, three cells of a slightly
+  // tilted table each "on the row" of the next had no one order
+  const sorted = items.slice().sort((a, b) => (a.box?.top ?? 0) - (b.box?.top ?? 0));
+  const rows = [];
+  sorted.forEach((it) => {
+    const row = rows[rows.length - 1];
+    const first = row?.[row.length - 1].box || {};
+    const box = it.box || {};
+    if (row && Math.abs((box.top ?? 0) - (first.top ?? 0)) <= Math.min(box.height || 1, first.height || 1) * 0.5) row.push(it);
+    else rows.push([it]);
   });
+  return rows.flatMap(row => row.sort((a, b) => (a.box?.left ?? 0) - (b.box?.left ?? 0)));
 }
 
 // Two columns of print (a newsletter, a paper) are read one after the
@@ -606,38 +612,52 @@ function readingOrder(items) {
 function columnOrder(items) {
   const boxed = items.filter(it => it.box);
   if (boxed.length < 8 || boxed.some(it => Math.abs(it.box.turn || 0) > 5)) return byRows(items);
+  return inColumns(boxed, 0).concat(items.filter(it => !it.box));
+}
+
+function inColumns(boxed, depth) {
+  if (boxed.length < 7 || depth > 2) return byRows(boxed);
   const middle = (list) => list.slice().sort((a, b) => a - b)[Math.floor(list.length / 2)] || 0;
   const tall = middle(boxed.map(it => it.box.height));
-  const prose = (list) => {
+  const wordy = (list) => middle(list.map(it => String(it.str || '').trim().split(/\s+/).length)) >= 4;
+  const prose = (list, lines) => {
     const widths = list.map(it => it.box.width);
-    return list.length >= 4
-      && middle(list.map(it => String(it.str || '').trim().split(/\s+/).length)) >= 4
-      && middle(widths) >= Math.max(...widths) * 0.6;
+    return list.length >= lines && wordy(list) && middle(widths) >= Math.max(...widths) * 0.6;
   };
   const span = (list) => [Math.min(...list.map(it => it.box.top)), Math.max(...list.map(it => it.box.top + it.box.height))];
+  const from = Math.min(...boxed.map(it => it.box.left));
+  const to = Math.max(...boxed.map(it => it.box.left + it.box.width));
   let best = null;
-  for (let x = 25; x <= 75; x += 1) {
+  for (let x = from + (to - from) * 0.25; x <= from + (to - from) * 0.75; x += 1) {
     const crossing = (it) => it.box.left < x - 0.75 && it.box.left + it.box.width > x + 0.75;
     if (boxed.filter(crossing).length > boxed.length * 0.5) continue;
     // Blocks, top to bottom: parted by a line across the gutter (a block
-    // of its own) or a blank stretch over a line and a half tall
+    // of its own, with whatever stands on its row: a page number beside a
+    // title) or a blank stretch over a line and a half tall
     const sorted = boxed.slice().sort((a, b) => a.box.top - b.box.top);
     const blocks = [];
     let bottom = -Infinity;
-    let wasHead = false;
+    let head = null;
     sorted.forEach((it) => {
-      const head = crossing(it);
-      if (!blocks.length || head || wasHead || it.box.top > bottom + tall * 1.5) blocks.push([]);
+      const onHead = head && it.box.top <= head.box.top + head.box.height * 0.5;
+      const across = crossing(it);
+      if (!onHead && (!blocks.length || across || head || it.box.top > bottom + tall * 1.5)) blocks.push([]);
       blocks[blocks.length - 1].push(it);
       bottom = Math.max(bottom, it.box.top + it.box.height);
-      wasHead = head;
+      if (across) head = it;
+      else if (!onHead) head = null;
     });
     let placed = 0;
+    let was = false;
     const out = [];
     blocks.forEach((block) => {
       const left = block.filter(it => it.box.left + it.box.width / 2 < x);
       const right = block.filter(it => it.box.left + it.box.width / 2 >= x);
-      let columns = prose(left) && prose(right);
+      const clear = left.length && right.length && !block.some(crossing);
+      // (a column's short end — an article's last lines — with a full one
+      // beside it; or the columns going on under a break in both)
+      let columns = clear && ((prose(left, 4) && prose(right, 3)) || (prose(left, 3) && prose(right, 4))
+        || (was && wordy(left) && wordy(right)));
       if (columns) {
         const wl = middle(left.map(it => it.box.width));
         const wr = middle(right.map(it => it.box.width));
@@ -646,13 +666,15 @@ function columnOrder(items) {
         columns = Math.min(wl, wr) >= Math.max(wl, wr) * 0.45
           && Math.min(lb, rb) - Math.max(lt, rt) >= Math.min(lb - lt, rb - rt) * 0.5;
       }
-      if (columns) { placed += block.length; out.push(...byRows(left), ...byRows(right)); }
+      // (each side may hold columns of its own: three across)
+      if (columns) { placed += block.length; out.push(...inColumns(left, depth + 1), ...inColumns(right, depth + 1)); }
       else out.push(...byRows(block));
+      was = !!columns;
     });
-    if (placed && (!best || placed > best.placed || (placed === best.placed && Math.abs(x - 50) < Math.abs(best.x - 50)))) best = { placed, x, out };
+    const mid = (from + to) / 2;
+    if (placed && (!best || placed > best.placed || (placed === best.placed && Math.abs(x - mid) < Math.abs(best.x - mid)))) best = { placed, x, out };
   }
-  if (!best) return byRows(items);
-  return best.out.concat(items.filter(it => !it.box));
+  return best ? best.out : byRows(boxed);
 }
 
 // A picture's rectangle in % of the drawn page
