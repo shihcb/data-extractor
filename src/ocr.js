@@ -358,7 +358,6 @@ async function leftovers(canvas, lines, usual) {
   let tried = 0;
   for (const b of spots) {
     const w = (b.x1 - b.x0 + 1) * cell;
-    const h = (b.y1 - b.y0 + 1) * cell;
     if (++tried > 60) break;
     const m = Math.round(usual * 0.5);
     const x0 = Math.max(0, b.x0 * cell - m);

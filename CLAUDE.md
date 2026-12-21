@@ -419,6 +419,11 @@ Editing in the PDF editor:
   of its size (a photo's shapes read as a sure "f" or "A" stand on no
   line). A table's lone figures in a picture on a page: none of 4 → all 4;
   no line added on any of the other test pages.
+- How long a page's reading takes, on the build machine (headless
+  Chromium, the library's first load included): lines on screen after
+  4–4.6s, everything settled (close-ups, leftovers) by 4.6–5.7s, on a clean
+  page, a grainy photo, a ruled table, 10px print, a French page and a 5°
+  tilt alike. Not measured on a phone.
 - A read line's baseline and capital height take each word's letters into
   account (`bottomOf`, `topOf` in `readPage`): a word with a tail (g, p,
   y, a comma) reaches under the line by about a fifth of its box, one
