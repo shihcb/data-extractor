@@ -1254,11 +1254,42 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
   // only a change of place just after one glides (a drag follows the
   // finger as it is).
   const lineId = rest['data-item'];
+  const wide = useRef({ share: null, fs: 0, anim: null, sig: null });
   useLayoutEffect(() => {
     const prev = DRAWN.get(lineId);
     DRAWN.set(lineId, drawn);
     if (glide !== glideSeen.current) { glideSeen.current = glide; glideUntil.current = performance.now() + 150; }
     if (performance.now() <= glideUntil.current) glideLine(ref.current, prev, drawn);
+    // Its box's width glides too, whenever its words change (an undo, a
+    // redo, replace all, a new look): the outline of a selected line — and
+    // the patch — snapped from one width to the other while the words
+    // faded. As a share of the page, so a zoom isn't a change; a line with
+    // no change is as wide as its box says (nothing measured: a page of
+    // them is drawn on every key). Going, it glides to the width it'll
+    // have once gone, and holds it. From the width it's drawn at.
+    const el = ref.current;
+    const page = el?.offsetParent;
+    const share = (v) => (typeof v === 'string' && v.endsWith('%') ? parseFloat(v) / 100 : null);
+    const plain = share(plainStyle?.minWidth);
+    const w = wide.current;
+    if (!el || !page || plain === null) return;
+    // (only when its words or their look changed: drawn again mid-glide —
+    // as it is on every key — it's left to finish)
+    const sig = edited ? `e|${el.textContent}|${drawn.fontFamily}|${drawn.fontWeight}|${drawn.fontStyle}|${drawn['--fs']}|${drawn.letterSpacing}` : going ? 'g' : 'p';
+    if (sig === w.sig) return;
+    w.sig = sig;
+    const pw = page.clientWidth || 1;
+    const running = w.anim && w.anim.playState === 'running';
+    // (grown with its letters, the same share is another width)
+    const k = w.fs && drawn?.['--fs'] ? drawn['--fs'] / w.fs : 1;
+    const from = running ? el.offsetWidth / pw : w.share === null ? null : w.share * k;
+    w.anim?.cancel();
+    w.anim = null;
+    const to = edited ? Math.max(plain, el.offsetWidth / pw) : plain;
+    w.fs = drawn?.['--fs'] || w.fs;
+    w.share = to;
+    if (from === null || Math.abs(to - from) * pw < 1 || !canAnimate(el)) return;
+    w.anim = el.animate([{ width: `${from * 100}%`, minWidth: '0px' }, { width: `${to * 100}%`, minWidth: '0px' }], { ...MOTION, fill: going ? 'forwards' : 'none' });
   });
   const button = (
     <button

@@ -314,6 +314,18 @@ Editing in the PDF editor:
   button once it isn't, and a glide starts from where the line was,
   whichever drew it. Checked on an emulated phone with the buttons (not
   the keys): size steps while typing, then undo / redo once it's saved.
+  The box's width glides as well, whenever its words or their look
+  change (an undo, a redo, replace all, bold): a selected line's black
+  outline — and the patch — snapped from one width to the other while the
+  words faded through their blank (seen in a screen recording: an italic
+  undone and redone on a selected line). `TextItem`'s `wide`: `width`
+  animated from the share of the page it's drawn at to the new one (a
+  share, so a zoom isn't a change), only when the words / font / size
+  differ (`sig`: drawn again mid-glide, as on every key, it's left to
+  finish); a line with no change is as wide as its box says, nothing
+  measured; going, it glides at once to the width it'll have once gone
+  and holds it. Text 83 ↔ 161px wide on an emulated phone: eased over the
+  450ms both ways, with the fades.
 - The colour row ends in a magnifying glass (`picking`, the scan-search
   icon, switched on and off): with it on, a finger or the pointer on a
   page shows that spot in a round glass (`.pdf-loupe`: 11 of the page
