@@ -3589,7 +3589,10 @@ export default function PdfEditor({ active }) {
         const at = line.getBoundingClientRect();
         const box = sc.getBoundingClientRect();
         // (the box's foot once it has eased: 59px up from where it is now)
-        const over = at.bottom + 16 - (box.bottom - 59);
+        // (less what a glide already under way still owes: undone and
+        // redone inside one ease, the box scrolled twice)
+        const owed = glide.current.pieces.reduce((t, pc) => t + pc.dy * (1 - pc.done), 0);
+        const over = at.bottom + 16 - (box.bottom - 59) - owed;
         if (over > 0 && at.top < box.bottom && at.bottom > box.top) glideBy(0, over);
       }
     }
