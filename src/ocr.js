@@ -346,7 +346,7 @@ async function leftovers(canvas, lines, usual) {
   // sideways: a figure's digits stand a little apart)
   const spots = [];
   const stack = [];
-  for (let start = 0; start < sw * sh && spots.length < 60; start++) {
+  for (let start = 0; start < sw * sh && spots.length < 120; start++) {
     if (free[start] !== 1) continue;
     const box = { x0: sw, y0: sh, x1: 0, y1: 0, n: 0 };
     free[start] = 2;
@@ -374,6 +374,30 @@ async function leftovers(canvas, lines, usual) {
     // most looked at: a grainy page's specks used them all up)
     const bw = (box.x1 - box.x0 + 1) * cell;
     const bh = (box.y1 - box.y0 + 1) * cell;
+    // A column of cells whose rows run together on the small copy (a
+    // statement's cheque numbers, a row apart by less than two cells: one
+    // tall spot, passed over — the whole column missing): taken row by row
+    // along the print already read beside it, each cut close above and below
+    if (bh > usual * 1.9 && bw >= usual * 0.2 && bw <= usual * 8) {
+      const rows = [];
+      lines.forEach((l) => {
+        const base = (l.y0 + l.y1) / 2;
+        if (base < box.y0 * cell + l.cap * 0.5 || base > (box.y1 + 1) * cell + l.cap * 0.3) return;
+        if (rows.some(r => Math.abs(r.base - base) < l.cap * 0.5)) return;
+        rows.push({ base, cap: l.cap });
+      });
+      rows.sort((p, q) => p.base - q.base).forEach((r) => {
+        if (spots.length >= 120) return;
+        const y0 = Math.max(box.y0, Math.floor((r.base - r.cap * 1.15) / cell));
+        const y1 = Math.min(box.y1, Math.ceil((r.base + r.cap * 0.25) / cell) - 1);
+        // (its own ink's ends on that row, not the column's)
+        let x0 = sw;
+        let x1 = -1;
+        for (let y = y0; y <= y1; y++) for (let x = box.x0; x <= box.x1; x++) if (free[y * sw + x] === 2) { if (x < x0) x0 = x; if (x > x1) x1 = x; }
+        if (x1 >= x0) spots.push({ x0, y0, x1, y1, n: 0, tight: true });
+      });
+      continue;
+    }
     if (bh < usual * 0.45 || bh > usual * 1.9 || bw < usual * 0.2 || bw > usual * 8 || bh > bw * 8 || bw > bh * 14) continue;
     // (and only on a row with print already read, about its size — told
     // before anything is read: a page of shapes cost a reading a spot)
@@ -385,12 +409,15 @@ async function leftovers(canvas, lines, usual) {
   let tried = 0;
   for (const b of spots) {
     const w = (b.x1 - b.x0 + 1) * cell;
-    if (++tried > 60) break;
+    if (++tried > 120) break;
     const m = Math.round(usual * 0.5);
+    // (a row cut from a column: little room above and below, or the rows
+    // over and under it show)
+    const mv = b.tight ? Math.round(usual * 0.12) : m;
     const x0 = Math.max(0, b.x0 * cell - m);
-    const y0 = Math.max(0, b.y0 * cell - m);
+    const y0 = Math.max(0, b.y0 * cell - mv);
     const x1 = Math.min(canvas.width, (b.x1 + 1) * cell + m);
-    const y1 = Math.min(canvas.height, (b.y1 + 1) * cell + m);
+    const y1 = Math.min(canvas.height, (b.y1 + 1) * cell + mv);
     const crop = document.createElement('canvas');
     crop.width = x1 - x0;
     crop.height = y1 - y0;
