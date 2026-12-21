@@ -1103,6 +1103,9 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
   // its changed words stay for the glide, drawn where the line belongs)
   const home = useRef(false);
   const homeTimer = useRef(0);
+  const due = useRef(false);
+  const glideSeen = useRef(glide);
+  const glideUntil = useRef(0);
   useEffect(() => () => clearTimeout(homeTimer.current), []);
   const stopAll = () => {
     anims.current.forEach(x => x.cancel());
@@ -1138,7 +1141,9 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
       // once, the page's own showed there and nothing glided
       const k = kept.current?.style;
       const moved = k && plainStyle && ['left', 'right', 'top', '--fs'].some(key => k[key] !== plainStyle[key]);
-      if (!edited && moved && canAnimate(el)) {
+      // (only as an undo's glide: nudged back by the arrows, or its size
+      // typed back, there's no glide and they'd linger for nothing)
+      if (!edited && moved && due.current && canAnimate(el)) {
         home.current = true;
         setLeaving(true);
         homeTimer.current = setTimeout(() => { home.current = false; if (!was.current) setLeaving(false); }, MOTION.duration);
@@ -1184,7 +1189,8 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
   const showing = edited || going;
   // (gliding home: the look it had, where the line belongs, over a cover
   // in the page's colour — or the page's own words showed under them)
-  const goingHome = going && !!kept.current && quick.current && (home.current || !leaving) && !!plainStyle
+  due.current = glide !== glideSeen.current || performance.now() <= glideUntil.current;
+  const goingHome = going && !!kept.current && quick.current && (home.current || (!leaving && due.current)) && !!plainStyle
     && ['left', 'right', 'top', '--fs'].some(key => kept.current.style[key] !== plainStyle[key]);
   const drawn = edited ? editStyle : goingHome
     ? { ...kept.current.style, ...plainStyle, ...(kept.current.cover ? { background: kept.current.cover, boxShadow: `0 0 0 0.06em ${kept.current.cover}` } : null) }
@@ -1197,8 +1203,6 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
   // only a change of place just after one glides (a drag follows the
   // finger as it is).
   const lastDrawn = useRef(null);
-  const glideSeen = useRef(glide);
-  const glideUntil = useRef(0);
   useLayoutEffect(() => {
     const el = ref.current;
     const prev = lastDrawn.current;
@@ -1227,7 +1231,7 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
     if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { ...MOTION, composite: adds ? 'add' : 'replace' });
     if (Math.abs(grown - 1) >= 0.002) el.animate([{ scale: `${grown}` }, { scale: '1' }], { ...MOTION, composite: adds ? 'accumulate' : 'replace' });
   });
-  return (
+  const button = (
     <button
       ref={ref}
       className={`${className} ${showing ? 'edited' : ''}`}
@@ -1236,6 +1240,32 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
     >
       {edited ? content : going ? kept.current.content : ''}
     </button>
+  );
+  // (gliding home: the page's own words covered where the line belongs,
+  // still — the gliding words' own cover moves and grows with them, and
+  // the page's showed around a line coming back from elsewhere or smaller)
+  if (!goingHome || !kept.current.cover) return button;
+  return (
+    <>
+      <div
+        className="pdf-pic-cover"
+        aria-hidden="true"
+        style={{
+          left: plainStyle.left,
+          right: plainStyle.right,
+          top: plainStyle.top,
+          minWidth: plainStyle.minWidth,
+          height: plainStyle.height,
+          '--fs': plainStyle['--fs'],
+          fontSize: 'calc(var(--fs) * 1cqw)',
+          transform: plainStyle.transform,
+          transformOrigin: plainStyle.transformOrigin || '0 0',
+          background: kept.current.cover,
+          boxShadow: `0 0 0 0.06em ${kept.current.cover}`,
+        }}
+      />
+      {button}
+    </>
   );
 }
 
@@ -2861,6 +2891,7 @@ export default function PdfEditor({ active }) {
     const N = 11; // (dots across the glass)
     let colour = null;
     let down = false;
+    let tapped = false; // (a finger lifted on a page: its click is still to come)
     document.documentElement.classList.add('pdf-picking');
     const copyOf = (img) => {
       let c = copies.get(img);
@@ -2916,7 +2947,7 @@ export default function PdfEditor({ active }) {
       e.preventDefault();
       e.stopPropagation();
       // (a touch the phone took back picks nothing)
-      if (e.type === 'pointerup') { look(e); if (colour) setStyleRef.current({ color: colour }); }
+      if (e.type === 'pointerup') { tapped = true; look(e); if (colour) setStyleRef.current({ color: colour }); }
       setPicking(false);
     };
     // (the tap that took the colour isn't a tap on the line under it)
@@ -2938,9 +2969,10 @@ export default function PdfEditor({ active }) {
       document.removeEventListener('pointercancel', onUp, true);
       // (the click comes after the pointer's up — on a phone a moment
       // after: swallowed once, or let go of after 400ms)
+      // (put away any other way, no click is owed: the next tap is its own)
       const done = () => { clearTimeout(late); document.removeEventListener('click', onClick, true); document.removeEventListener('click', done, true); };
-      const late = setTimeout(done, 400);
-      document.addEventListener('click', done, true);
+      const late = setTimeout(done, tapped ? 400 : 0);
+      if (tapped) document.addEventListener('click', done, true);
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('touchmove', noScroll, { capture: true });
       glass?.classList.remove('on');

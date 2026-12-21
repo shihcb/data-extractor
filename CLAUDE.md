@@ -300,6 +300,12 @@ Editing in the PDF editor:
   nothing was seen to glide. A centred line is slid back by half its
   growth (its scale is about its drawn right end). The selected line's
   buttons and the old spot's cover don't glide with it.
+  While it glides home the page's own words are covered where the line
+  belongs by a still cover of its own (`TextItem` returns it beside the
+  button): the gliding words' cover moves and grows with them, and the
+  page's showed under a line coming back from elsewhere or smaller. Only
+  an undo's glide holds the words (`due`): nudged back by the arrow keys
+  there's no glide, and they'd linger 450ms for nothing.
 - The colour row ends in a magnifying glass (`picking`, the scan-search
   icon, switched on and off): with it on, a finger or the pointer on a
   page shows that spot in a round glass (`.pdf-loupe`: 11 of the page
@@ -314,6 +320,8 @@ Editing in the PDF editor:
   The tap's own click is swallowed (kept for 400ms: on a phone it comes a
   moment after the finger lifts, and opened the line under it); a touch
   the phone takes back picks nothing; shutting add text puts it away.
+  (The click is waited for only after a finger lifted on a page: put away
+  by its button or Escape, the next tap within 400ms was lost.)
 - Underline and strike through (icons after italic; `style.underline`,
   `style.strike`, any line): a rule 0.06em thick in the line's ink, its
   top 0.1em under the baseline / its middle 0.28em over it — CSS on screen
