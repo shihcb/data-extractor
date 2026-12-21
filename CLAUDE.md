@@ -293,6 +293,13 @@ Editing in the PDF editor:
   a negative one; the browser dropped it and only shrinking glided). Only
   a change within 150ms of an undo / redo glides: a drag follows the
   finger as it is.
+  One of the PDF's own lines undone all the way (its look alone put
+  back) keeps its changed words for the glide (`home`, `goingHome`): drawn
+  where the line belongs, over a cover in the page's colour (`coverBg`),
+  then gone — taken off at once, the page's own words showed there and
+  nothing was seen to glide. A centred line is slid back by half its
+  growth (its scale is about its drawn right end). The selected line's
+  buttons and the old spot's cover don't glide with it.
 - The colour row ends in a magnifying glass (`picking`, the scan-search
   icon, switched on and off): with it on, a finger or the pointer on a
   page shows that spot in a round glass (`.pdf-loupe`: 11 of the page
@@ -304,6 +311,9 @@ Editing in the PDF editor:
   pops in and out as a CSS transition. The page doesn't scroll under the
   finger meanwhile (`html.pdf-picking`: `touch-action: none`). It reads
   the page's picture, so a change drawn over it isn't what's picked.
+  The tap's own click is swallowed (kept for 400ms: on a phone it comes a
+  moment after the finger lifts, and opened the line under it); a touch
+  the phone takes back picks nothing; shutting add text puts it away.
 - Underline and strike through (icons after italic; `style.underline`,
   `style.strike`, any line): a rule 0.06em thick in the line's ink, its
   top 0.1em under the baseline / its middle 0.28em over it — CSS on screen
@@ -512,6 +522,9 @@ Editing in the PDF editor:
   apart by under two cells: one tall spot, passed over) is taken row by
   row along the print read beside it, each row cut close above and below
   (`tight`), up to 120 spots. A public bank statement (tesseract.js's
+  (A spot is split only where its ink comes in bands with far less
+  between, 40 rows a column at most: an upright stroke or a page's dark
+  edge is inked all the way down, and each "row" read as a sure I.)
   bill.png, the first real table tried): the cheque numbers and the first
   four debits were missing whole; now 5 of 7 numbers and all the debits
   are there. Still missing on it: two numbers, most of the "-" / "EX"
