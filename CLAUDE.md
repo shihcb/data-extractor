@@ -171,20 +171,27 @@ Editing in the PDF editor:
   `.copy-save`): every word on the pages as it reads now (changes in,
   deleted lines out; a scan's once read), page by page in reading order, a
   blank line between pages, lines on one row a tab apart (`allText`).
-- Two columns of print (a newsletter, a paper, a book's two pages
-  photographed as one) are read one after the other, not row by row
-  across both (`readingOrder`): copy text gave "left line ⇥ right line",
-  and Tab, find's Enter and check next hopped from column to column. A
-  gutter between 25% and 75% of the way across — the one putting the most
-  lines in columns — with three lines or more each side, those an
-  eleventh of the page wide, the two sides' widths within 45% of each
-  other and most lines of each two words or more (a table's or a
-  receipt's amounts aren't a column of print: their rows stay rows, a tab
-  apart); a line across both (a heading, a paragraph) ends the columns
-  above it and starts them again below. Not on pages with turned lines.
-  A made-up spread of two invoices and a page of paragraphs over two
-  short columns: each column whole; a ruled table, receipts and five
-  other test pages: copy text the same as before.
+- Two columns of print (a newsletter, a paper) are read one after the
+  other, not row by row across both (`readingOrder`, `columnOrder`): copy
+  text gave "left line ⇥ right line", and Tab, find's Enter and check next
+  hopped from column to column. Only where it's plainly print: a gutter
+  (25–75% across) no line of the block crosses, four lines or more each
+  side, most of them four words or more and nearly as wide as their
+  column (the middle width 60% of the widest), the two sides side by side
+  (half of the shorter one's height shared) and their widths within 45%
+  of each other. A form's labels and values, a table's cells and amounts,
+  a receipt, a letter's two address blocks are none of that: their rows
+  stay rows, a tab apart (the first try, by line count and width alone,
+  split all of them). A page is taken block by block — parted by a line
+  across the gutter (a heading) or a blank stretch over a line and a half
+  — so a table under the columns keeps its rows. Not on pages with turned
+  lines. Kept per list of items (`ORDERS`): the page is drawn again on
+  every key, and working it out takes ~30ms for 1000 lines. Checked: a
+  two-column PDF with a heading over it and a table under it, a scanned
+  page of paragraphs over two columns, a spread of two pages; a ruled
+  table, receipts and five other test pages copy the same text as before.
+  Still taken for print: a table whose two columns are both sentences of
+  four words or more.
 - While scanned pages are read, the stats say how many are still to come
   ("· reading 2", the word slide, `readLeft`).
 - Double-click an empty spot (or tap one with "add text" on) to add a line,
