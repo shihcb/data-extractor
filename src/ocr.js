@@ -1130,7 +1130,12 @@ export function agreedReading(readings) {
 // Faded or tiny print gets different letters wrong in each reading
 // ("Dade", "Dale", "Date"); a whole reading picked as it stands kept its
 // own mistakes. Readings of a different line don't vote.
-export function votedReading(readings) {
+export function votedReading(given) {
+  // (a reading far less sure than the surest has no vote: a statement's
+  // "31Jul2018", read right and 89 sure, was outvoted by four close-ups 24
+  // to 60 sure — the dashed rule over it in their crop — into "3102018")
+  const surest = Math.max(0, ...given.map(r => (r && r.text ? r.sure ?? 0 : 0)));
+  const readings = given.filter(r => r && r.text && (r.sure ?? 0) >= surest - 25);
   const pivot = agreedReading(readings);
   if (!pivot) return null;
   const all = readings.filter(r => r && r.text && (r === pivot || alike(r.text, pivot.text) >= 0.6));

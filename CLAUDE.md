@@ -614,8 +614,11 @@ Editing in the PDF editor:
   bill.png, the first real table tried): the cheque numbers and the first
   four debits were missing whole; now 5 of 7 numbers and all the debits
   are there. Still missing on it: two numbers, most of the "-" / "EX"
-  marks after the balance, and "31Jul2018" comes out "3102018" (the first
-  reading has it right). The made-up sets read the same.
+  marks after the balance. "31Jul2018" came out "3102018": its first
+  reading, right and 89 sure, was outvoted by four close-ups 24 to 60
+  sure (the dashed rule over it in their crop) — a reading over 25 less
+  sure than the surest now has no vote (`votedReading`). The sets after
+  it: clean 823 of 832 (one more), the rest the same.
   (A spot is split only where its ink comes in bands with far less
   between, 40 rows a column at most: an upright stroke or a page's dark
   edge is inked all the way down, and each "row" read as a sure I.)
