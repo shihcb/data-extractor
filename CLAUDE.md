@@ -616,9 +616,12 @@ Editing in the PDF editor:
   are there. Still missing on it: two numbers, most of the "-" / "EX"
   marks after the balance. "31Jul2018" came out "3102018": its first
   reading, right and 89 sure, was outvoted by four close-ups 24 to 60
-  sure (the dashed rule over it in their crop) — a reading over 25 less
-  sure than the surest now has no vote (`votedReading`). The sets after
-  it: clean 823 of 832 (one more), the rest the same.
+  sure (the dashed rule over it in their crop) — one reading 25 and more
+  surer than every other, none of those agreeing with another, now stands
+  as it is (`votedReading`). Not "less sure readings have no vote", the
+  first try: that let one sure misread silence four that agreed, and
+  moved the vote's anchor off the page's own reading. The sets after it:
+  all as they were.
   (A spot is split only where its ink comes in bands with far less
   between, 40 rows a column at most: an upright stroke or a page's dark
   edge is inked all the way down, and each "row" read as a sure I.)
