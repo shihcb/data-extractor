@@ -160,6 +160,8 @@ Editing in the PDF editor:
   pair on every draw lagged a long PDF). Each line's own matches go in
   first, then the spans ("John Smith" → "John Smith Jr" went in twice the
   other way round), and "replace" goes on past both lines of a phrase.
+  Two columns, "New" / "York…" wrapped in the left one and "New" ending a
+  line of the right: only the left pair is found and replaced.
 - "replace" (beside "replace all"; Enter in the replace box): the words in
   the line Enter went to are replaced and it goes on to the next; with
   none picked yet, the first press only goes to the first (shown before
@@ -437,6 +439,10 @@ Editing in the PDF editor:
   4–4.6s, everything settled (close-ups, leftovers) by 4.6–5.7s, on a clean
   page, a grainy photo, a ruled table, 10px print, a French page and a 5°
   tilt alike. Not measured on a phone.
+  An eight-page scanned PDF mixing them (plain, Times, tilted, dark, a
+  ruled table, French, a photo on a table, 10px print): all read in 24s,
+  about 3s a page, every page its lines (the French one in French, the
+  English ones after it in English again).
 - A read line's baseline and capital height take each word's letters into
   account (`bottomOf`, `topOf` in `readPage`): a word with a tail (g, p,
   y, a comma) reaches under the line by about a fifth of its box, one
