@@ -166,11 +166,20 @@ Editing in the PDF editor:
   the line Enter went to are replaced and it goes on to the next; with
   none picked yet, the first press only goes to the first (shown before
   it's changed). One undo step each.
-- "copy text" (words, under the stats; always there with a PDF open, save
-  PDF sliding in beside it with the first change, bringing its own gap —
-  `.copy-save`): every word on the pages as it reads now (changes in,
-  deleted lines out; a scan's once read), page by page in reading order, a
-  blank line between pages, lines on one row a tab apart (`allText`).
+- There was a "copy text" button (every word on the pages as it reads
+  now) and a "check next" one (on to the next read line that may be
+  misread): both taken out — asked for by name, "makes no sense for those
+  features". `allText` stays (page by page in reading order, a blank line
+  between pages, lines on one row a tab apart) as `window.__pdfEditorText()`
+  for the checks that read a page back; the amber marks and "· to check N"
+  stay. Save PDF is alone under the stats again (the panel open, with the
+  first change).
+- The PDF editor's box takes most of the screen (`--box-room: 210px` on
+  `.editor-drop`: 75% of a 390 × 844 phone, 69% at 375 × 667, 77% at
+  430 × 932; it was ~51%, the size PDF tools and the image converter
+  keep): the tabs and the description above it, its row and the stats
+  under it, the page not scrolling while empty. The add text and find
+  panels and the save are a scroll down.
 - Two columns of print (a newsletter, a paper) are read one after the
   other, not row by row across both (`readingOrder`, `columnOrder`): copy
   text gave "left line ⇥ right line", and Tab, find's Enter and check next
@@ -329,11 +338,16 @@ Editing in the PDF editor:
   measured; going, it glides at once to the width it'll have once gone
   and holds it. Text 83 ↔ 161px wide on an emulated phone: eased over the
   450ms both ways, with the fades.
-  Not a line held by its right end or its middle (narrower than its
-  words, a box lets them out to the right whatever it's held by: an
-  amount's words slid sideways as its box glided), nor more than 24 lines
-  in one go (`WIDE`: each is measured, and a replace all over 1000 lines
-  took 0.7s in one frame on a desktop): those snap as before.
+  A line held by its right end or its middle glides too: narrower than
+  its words, a box lets them out to the right whatever it's held by (an
+  amount's words slid sideways as its box glided — for an hour those
+  lines were left to snap), so the words are slid back by what hangs out
+  (`w.run`: `translate` on the run, all of it held by the right end, half
+  by the middle), on the same clock. A flush-right amount and a centred
+  title, text made longer, undone and redone: the box eases, the words
+  don't move a pixel. Not more than 24 lines in one go (`WIDE`: each is
+  measured, and a replace all over 1000 lines took 0.7s in one frame on a
+  desktop): past that they snap.
 - The colour row ends in a magnifying glass (`picking`, the scan-search
   icon, switched on and off): with it on, a finger or the pointer on a
   page shows that spot in a round glass (`.pdf-loupe`: 11 of the page
@@ -350,6 +364,9 @@ Editing in the PDF editor:
   the phone takes back picks nothing; shutting add text puts it away.
   (The click is waited for only after a finger lifted on a page: put away
   by its button or Escape, the next tap within 400ms was lost.)
+  A tap off the pages puts it away on its click, not as the finger goes
+  down: the colours are a screen below the taller box, and the scroll
+  back up to the PDF switched the glass off.
 - Underline and strike through (icons after italic; `style.underline`,
   `style.strike`, any line): a rule 0.06em thick in the line's ink, its
   top 0.1em under the baseline / its middle 0.28em over it — CSS on screen
@@ -476,10 +493,8 @@ Editing in the PDF editor:
   in amber on the page, counted in the stats ("· to check 2", the word
   slide), its title saying so. Until its close-ups have voted: a first
   reading under 75; after: fewer than half the readings gave the words it
-  ended up with. Opened (or changed), it's no longer marked. "check next"
-  (words, sliding in before "copy text" while any are marked) goes through
-  them in reading order: the box glides to the next (`glideTo`, as find's
-  Enter), then it opens to be typed in. On test scans
+  ended up with. Opened (or changed), it's no longer marked. (A "check next"
+  button went through them in reading order; taken out.) On test scans
   it marked the look-alike code on a clean page, the two lines with
   mistakes on a page in perspective, 10 of 12 on 10px print (most wrong).
 - Scans in French, German, Spanish, Italian, Portuguese and Dutch are read
@@ -677,7 +692,7 @@ Which buttons go where:
   ("s" slides in from the second photo, the button easing wider); PDF tools
   add · split (scissors), then save PDF ("save merged PDF" with several
   files) · save PNG; PDF editor open · add text · find (switched on and
-  off, outlined while on), then check next (while read lines may be misread) · copy text · save PDF (save there only while
+  off, outlined while on), then save PDF (there only while
   there's a change to save: it slides in with the first and out when the
   last is undone); QR make paste, and under the code
   copy / save PNG · save SVG; case converter paste; QR scan
@@ -706,7 +721,7 @@ Which buttons go where:
   PDF, choose image), copy, undo / redo, the trash,
   split (scissors), the PDF editor's add text and find (magnifier), its
   panel's match (pipette) · bold · italic · underline · strike through ·
-  highlight, the colour row's magnifying glass, the selected line's copy and new-line buttons, and the
+  highlight, the colour row's magnifying glass, the selected line's duplicate (two sheets and a plus) and new-line buttons, and the
   corner keyboard-shortcuts button; each has a title and aria-label.
   Everything else is words (the saves, reset, use camera, the cases). Every save button is "save" and what
   it saves, never "save as": file types in capitals (save PDF, save PNG,

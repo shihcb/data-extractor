@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, Copy, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, ScanSearch, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, CopyPlus, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, ScanSearch, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress, readingIn } from '../ocr';
 import { findIn, replaceIn, replaceAcross } from '../findText';
 import { removeText } from '../pdfText';
-import { baseName, canvasToBlob, copyText, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
+import { baseName, canvasToBlob, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
 import { MOTION, MOTION_MS, canAnimate, motionEase, prefersReducedMotion } from '../motion';
 import { whenStill } from '../engine';
 import { useToast } from '../toastContext';
@@ -899,7 +899,7 @@ function LineDelete({ box, show, lineId, glide, onDelete, onCopy, onNext }) {
         aria-label="Duplicate this text"
         tabIndex={show ? 0 : -1}
       >
-        <Copy size={13} />
+        <CopyPlus size={13} />
       </button>
       {/* (a new line under it, to type in: Shift + Enter, for a phone) */}
       <button
@@ -1276,7 +1276,7 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
   // only a change of place just after one glides (a drag follows the
   // finger as it is).
   const lineId = rest['data-item'];
-  const wide = useRef({ share: null, fs: 0, anim: null, sig: null });
+  const wide = useRef({ share: null, fs: 0, anim: null, run: null, sig: null });
   useLayoutEffect(() => {
     const prev = DRAWN.get(lineId);
     DRAWN.set(lineId, drawn);
@@ -1299,28 +1299,40 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
     const sig = edited ? `e|${el.textContent}|${drawn.fontFamily}|${drawn.fontWeight}|${drawn.fontStyle}|${drawn['--fs']}|${drawn.letterSpacing}` : going ? 'g' : 'p';
     if (sig === w.sig) return;
     w.sig = sig;
-    // (not a line held by its right end or its middle: narrower than its
-    // words, a box lets them out to the right whatever it's held by, and
-    // they slid sideways as it glided. Nor more than a few lines at once:
-    // each is measured, and a replace all over a long PDF — 1000 lines,
-    // 0.7s in one frame — would stall just as its fades start)
-    const held = drawn?.right !== undefined || drawn?.transformOrigin === '50% 0' || plainStyle?.right !== undefined || plainStyle?.transformOrigin === '50% 0';
+    // (not more than a few lines at once: each is measured, and a replace
+    // all over a long PDF — 1000 lines, 0.7s in one frame — would stall
+    // just as its fades start)
     if (!WIDE.n) queueMicrotask(() => { WIDE.n = 0; });
     const many = ++WIDE.n > 24;
-    const page = held || many ? null : el.offsetParent;
-    if (!page) { w.anim?.cancel(); w.anim = null; w.share = null; return; }
+    const page = many ? null : el.offsetParent;
+    if (!page) { w.anim?.cancel(); w.run?.cancel(); w.anim = w.run = null; w.share = null; return; }
     const pw = page.clientWidth || 1;
     const running = w.anim && w.anim.playState === 'running';
     // (grown with its letters, the same share is another width)
     const k = w.fs && drawn?.['--fs'] ? drawn['--fs'] / w.fs : 1;
     const from = running ? el.offsetWidth / pw : w.share === null ? null : w.share * k;
     w.anim?.cancel();
-    w.anim = null;
+    w.run?.cancel();
+    w.anim = w.run = null;
     const to = edited ? Math.max(plain, el.offsetWidth / pw) : plain;
     w.fs = drawn?.['--fs'] || w.fs;
     w.share = to;
     if (from === null || Math.abs(to - from) * pw < 1 || !canAnimate(el)) return;
-    w.anim = el.animate([{ width: `${from * 100}%`, minWidth: '0px' }, { width: `${to * 100}%`, minWidth: '0px' }], { ...MOTION, fill: going ? 'forwards' : 'none' });
+    const timing = { ...MOTION, fill: going ? 'forwards' : 'none' };
+    w.anim = el.animate([{ width: `${from * 100}%`, minWidth: '0px' }, { width: `${to * 100}%`, minWidth: '0px' }], timing);
+    // A line held by its right end or its middle: while its box is narrower
+    // than its words they hang out to the right whatever it's held by, and
+    // slid sideways as the box glided — the words are slid back by what
+    // hangs out (half of it, held by the middle), so they stay put
+    const style = drawn || {};
+    const part = style.right !== undefined ? 1 : style.transformOrigin === '50% 0' ? 0.5 : 0;
+    const words = part ? el.firstElementChild : null;
+    if (!words) return;
+    const full = words.offsetWidth / pw;
+    const out0 = Math.max(0, full - from) * part * pw;
+    const out1 = Math.max(0, full - to) * part * pw;
+    if (out0 < 0.5 && out1 < 0.5) return;
+    w.run = words.animate([{ translate: `${-out0}px 0px` }, { translate: `${-out1}px 0px` }], timing);
   });
   const button = (
     <button
@@ -3026,7 +3038,9 @@ export default function PdfEditor({ active }) {
     const onDown = (e) => {
       // (the glass's own button, the colours: theirs)
       if (e.target.closest?.('.ink-row')) return;
-      if (!look(e)) { setPicking(false); return; }
+      // (off the pages: the start of a scroll, or a tap — which its click
+      // puts the glass away on)
+      if (!look(e)) return;
       down = true;
       e.preventDefault();
       e.stopPropagation();
@@ -3042,7 +3056,12 @@ export default function PdfEditor({ active }) {
       setPicking(false);
     };
     // (the tap that took the colour isn't a tap on the line under it)
-    const onClick = (e) => { if (e.target.closest?.('.pdf-page')) { e.preventDefault(); e.stopPropagation(); } };
+    // (a tap anywhere else puts the glass away; a scroll of the page to
+    // bring the PDF back into view — the colours are a screen below the
+    // box now — doesn't)
+    const onClick = (e) => {
+      if (e.target.closest?.('.pdf-page')) { e.preventDefault(); e.stopPropagation(); } else if (!e.target.closest?.('.ink-row')) setPicking(false);
+    };
     const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setPicking(false); } };
     const noScroll = (e) => { if (down) e.preventDefault(); };
     document.addEventListener('pointerdown', onDown, true);
@@ -3367,25 +3386,6 @@ export default function PdfEditor({ active }) {
     const dx = x < box.left + 8 || x > box.right - 40 ? x - (box.left + box.width * 0.2) - owed.x : -owed.x;
     glideBy(dx, dy);
   };
-  // "check next": on to the next line that may be misread (in reading
-  // order, round and round) — the box glides to it, then it opens to be read
-  // against the scan and put right; opened, it's no longer marked
-  useEffect(() => () => clearTimeout(checkTimer.current), []);
-  const checkNext = () => {
-    const list = doc.pages.flatMap(p => readingOrder(p.items)).filter(q => q.unsure && !edits[q.id]);
-    if (!list.length) return;
-    const from = list.findIndex(q => q.id === selected);
-    const item = list[(from + 1) % list.length];
-    setSelected(item.id);
-    glideTo(item);
-    clearTimeout(checkTimer.current);
-    checkTimer.current = setTimeout(() => {
-      // (not over a line opened meanwhile: its words would be thrown away)
-      if (editingRef.current) return;
-      const now = docRef.current?.pages.flatMap(p => p.items).find(q => q.id === item.id);
-      if (now && docRef.current?.id === doc.id) startEditRef.current(now);
-    }, prefersReducedMotion() ? 0 : MOTION_MS + 30);
-  };
   // "replace": the words in the line Enter went to (the first, with none
   // yet — shown before it's changed), then on to the next
   const replaceOne = () => {
@@ -3425,11 +3425,11 @@ export default function PdfEditor({ active }) {
     });
     return rows.join('\n');
   }).filter(Boolean).join('\n\n');
-  const copyAll = async () => {
-    const text = doc ? allText() : '';
-    if (!text) { toast(readLeft > 0 ? 'still reading this scan' : 'no text to copy', { warn: true }); return; }
-    if (await copyText(text)) flagDone('copy');
-  };
+  // (every word as it reads now, for the checks that read a page back:
+  // the copy text button that gave it is gone)
+  useEffect(() => { window.__pdfEditorText = () => (docRef.current ? allTextRef.current() : ''); return () => { delete window.__pdfEditorText; }; }, []);
+  const allTextRef = useRef(allText);
+  allTextRef.current = allText;
   const replaceAll = () => {
     if (!matches.size) return;
     const next = { ...edits };
@@ -4221,31 +4221,12 @@ export default function PdfEditor({ active }) {
           off, outlined while on), then save on its own row */}
       {/* The save: there once there's a change to save, gone again when
           there's none (the panel open) */}
-      {/* copy text: every word on the pages as it reads now (a scan's too,
-          once read); save PDF slides in beside it with the first change */}
-      <Collapse open={!!doc}>
+      <Collapse open={!!doc && (editCount > 0 || busy)}>
         <FlipRow>
-          <div className="copy-save">
-            {/* (while lines read off a scan may be misread: one at a time) */}
-            <SlideText show={!!doc && unsureCount > 0}>
-              <span className="copy-save-gap before">
-                <button className="btn" onClick={(e) => { if (e.detail) e.currentTarget.blur(); checkNext(); }} disabled={!unsureCount} tabIndex={unsureCount > 0 ? undefined : -1}>
-                  check next
-                </button>
-              </span>
-            </SlideText>
-            <button className={`btn ${done.copy ? 'btn-done' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); copyAll(); }} disabled={!doc}>
-              copy text
-            </button>
-            <SlideText show={!!doc && (editCount > 0 || busy)}>
-              <span className="copy-save-gap">
-                <button className={`btn ${done.save ? 'btn-done' : ''} ${busy ? 'at-work' : ''}`} onClick={save} disabled={!doc || !editCount || busy} tabIndex={editCount > 0 ? undefined : -1}>
-                  save PDF
-                  <WorkSpin on={busy} />
-                </button>
-              </span>
-            </SlideText>
-          </div>
+          <button className={`btn ${done.save ? 'btn-done' : ''} ${busy ? 'at-work' : ''}`} onClick={save} disabled={!doc || !editCount || busy} tabIndex={editCount > 0 ? undefined : -1}>
+            save PDF
+            <WorkSpin on={busy} />
+          </button>
         </FlipRow>
       </Collapse>
     </div>

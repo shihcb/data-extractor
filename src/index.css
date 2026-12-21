@@ -1154,6 +1154,10 @@ kbd {
 .pdf-drop.editor-drop {
   position: relative;
   overflow: hidden;
+  /* Most of the screen: the tabs and the description above it, its row of
+     buttons and the stats under it — the panels (add text, find) and the
+     save are a scroll down */
+  --box-room: 210px;
 }
 
 .editor-scroll {
