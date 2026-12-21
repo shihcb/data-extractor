@@ -2873,21 +2873,32 @@ export default function PdfEditor({ active }) {
   // it, and it's replaced across the two
   const spans = [];
   if (/\S\s+\S/.test(findKey.trim())) {
+    const firstWord = findKey.trim().split(/\s+/)[0];
     doc.pages.forEach((p) => {
-      const rows = readingOrder(p.items).filter(q => textOf(q).trim());
-      for (let i = 0; i + 1 < rows.length; i++) {
-        const a = rows[i];
-        const b = rows[i + 1];
-        // (the line under it: lower, and not far)
-        const h = a.box?.height || 1;
-        const down = (b.box?.top ?? 0) - (a.box?.top ?? 0);
-        if (!(down > h * 0.5 && down < h * 3.5)) continue;
-        if (replaceAcross(textOf(a), textOf(b), findKey, '', { ocr: ocrRead(a) || ocrRead(b), whole: wholeWords })) {
+      const rows = p.items.filter(q => q.box && textOf(q).trim());
+      rows.forEach((a) => {
+        // (only a line whose end could start the phrase: asked of every
+        // pair on every draw, a long PDF's find box lagged)
+        const tail = textOf(a).slice(-(findKey.length + 4));
+        if (!findIn(tail, firstWord, { ocr: ocrRead(a) }).length) return;
+        // The line under it: the nearest one lower down (not far) that lies
+        // under it sideways too — not the next in reading order: in a table
+        // or two columns that's the cell beside it, and a row's last cell
+        // ran on into the next row's first
+        const h = a.box.height || 1;
+        let b = null;
+        rows.forEach((q) => {
+          const down = q.box.top - a.box.top;
+          if (q === a || !(down > h * 0.5 && down < h * 3.5)) return;
+          if (!(q.box.left < a.box.left + a.box.width && q.box.left + q.box.width > a.box.left)) return;
+          if (!b || down < b.box.top - a.box.top) b = q;
+        });
+        if (b && replaceAcross(textOf(a), textOf(b), findKey, '', { ocr: ocrRead(a) || ocrRead(b), whole: wholeWords })) {
           spans.push({ a, b });
           matches.add(a.id);
           matches.add(b.id);
         }
-      }
+      });
     });
   }
   // (a line's words set in `next`, as a replace sets them: its look kept)
@@ -2989,12 +3000,22 @@ export default function PdfEditor({ active }) {
     const item = currentMatch ? doc.pages.flatMap(p => p.items).find(q => q.id === currentMatch) : null;
     if (!item) { findNext(); return; }
     const next = { ...edits };
-    // (a phrase running onto the next line, or from the one before, first)
-    spans.filter(sp => sp.a.id === item.id || sp.b.id === item.id).forEach(sp => putSpan(next, sp));
+    // (its own matches first, then a phrase running onto the next line or
+    // from the one before: the other way round, a replacement holding the
+    // words looked for — "John Smith" → "John Smith Jr" — went in twice)
     putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords }));
+    const mine = spans.filter(sp => sp.a.id === item.id || sp.b.id === item.id);
+    mine.forEach(sp => putSpan(next, sp));
     const ids = new Set([...Object.keys(edits), ...Object.keys(next)]);
     if (![...ids].every(id => (edits[id]?.text ?? null) === (next[id]?.text ?? null))) changeEdits(next);
-    findNext();
+    if (!mine.length) { findNext(); return; }
+    // (on past both lines of the phrase: the second no longer holds it, and
+    // the next press went back to the PDF's first match)
+    const done = new Set(mine.flatMap(sp => [sp.a.id, sp.b.id]));
+    const list = doc.pages.flatMap(p => readingOrder(p.items)).filter(q => matches.has(q.id));
+    const last = list.reduce((k, q, i) => (done.has(q.id) ? i : k), -1);
+    const onward = list.slice(last + 1).concat(list.slice(0, last + 1)).find(q => !done.has(q.id));
+    if (onward) { setFindAt({ key: findKey, id: onward.id }); glideTo(onward); } else setFindAt(null);
   };
   // All the words as they read now (changes in, deleted lines out), page by
   // page in reading order; lines on one row (a table's) a tab apart
@@ -3019,12 +3040,12 @@ export default function PdfEditor({ active }) {
   const replaceAll = () => {
     if (!matches.size) return;
     const next = { ...edits };
-    // (phrases running over two lines first, then each line's own)
-    spans.forEach(sp => putSpan(next, sp));
+    // (each line's own matches first, then phrases running over two lines)
     doc.pages.forEach(p => p.items.forEach((item) => {
       if (!matches.has(item.id)) return;
       putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords }));
     }));
+    spans.forEach(sp => putSpan(next, sp));
     // Only a real change is a step to undo
     const ids = new Set([...Object.keys(edits), ...Object.keys(next)]);
     if ([...ids].every(id => (edits[id]?.text ?? null) === (next[id]?.text ?? null))) return;

@@ -154,6 +154,12 @@ Editing in the PDF editor:
   phrase was when it has as many words ("…41 Queen" / "Street, London" →
   "…41 King" / "Avenue, London"), else all of it on the first line. With
   the lines' own matches, replace all is still one undo step.
+  The line a phrase runs onto is the nearest one below that lies under it
+  sideways (not the next in reading order: in a table that's the cell
+  beside it); only lines whose end could start the phrase are tried (every
+  pair on every draw lagged a long PDF). Each line's own matches go in
+  first, then the spans ("John Smith" → "John Smith Jr" went in twice the
+  other way round), and "replace" goes on past both lines of a phrase.
 - "replace" (beside "replace all"; Enter in the replace box): the words in
   the line Enter went to are replaced and it goes on to the next; with
   none picked yet, the first press only goes to the first (shown before
