@@ -1158,6 +1158,13 @@ kbd {
      buttons and the stats under it — the panels (add text, find) and the
      save are a scroll down */
   --box-room: 210px;
+  transition: height var(--motion-duration) var(--motion-easing);
+}
+/* With a change to save: shorter by the save's row, which opens under the
+   stats as it eases (the row a screen down, the first change's save
+   opened out of sight) */
+.pdf-drop.editor-drop.has-save {
+  --box-room: 269px;
 }
 
 .editor-scroll {

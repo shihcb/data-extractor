@@ -857,7 +857,9 @@ function LineDelete({ box, show, lineId, glide, onDelete, onCopy, onNext }) {
   useLayoutEffect(() => {
     const el = spot.current;
     const prev = last.current;
-    const now = el && box ? { id: lineId, x: el.offsetLeft, y: el.offsetTop } : null;
+    // (with the shift that puts them over or under the line: carried
+    // across the 40px line by an undo, they jumped the 42px between)
+    const now = el && box ? { id: lineId, x: el.offsetLeft, y: el.offsetTop + (under ? 6 : -el.offsetHeight - 6) } : null;
     last.current = now;
     if (glide !== seen.current) { seen.current = glide; until.current = performance.now() + 150; }
     if (!now || !prev || prev.id !== now.id || performance.now() > until.current || !canAnimate(el)) return;
@@ -1298,7 +1300,12 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
     // as it is on every key — it's left to finish)
     const sig = edited ? `e|${el.textContent}|${drawn.fontFamily}|${drawn.fontWeight}|${drawn.fontStyle}|${drawn['--fs']}|${drawn.letterSpacing}` : going ? 'g' : 'p';
     if (sig === w.sig) return;
+    const first = w.sig === null;
     w.sig = sig;
+    // (as it's first drawn, unchanged: as wide as its box says, nothing to
+    // measure or count — a page's lines all came in at once, and past the
+    // 24th none had a width to glide from at its first change)
+    if (first && !edited && !going) { w.share = plain; w.fs = drawn?.['--fs'] || 0; return; }
     // (not more than a few lines at once: each is measured, and a replace
     // all over a long PDF — 1000 lines, 0.7s in one frame — would stall
     // just as its fades start)
@@ -3218,6 +3225,32 @@ export default function PdfEditor({ active }) {
   // other way round), then opens once it has shut
   const swapTimer = useRef(null);
   const [swapping, setSwapping] = useState(null); // 'add' | 'find' while the other one shuts
+  // A panel opened under the box (it takes most of the screen: the panels
+  // are below the fold): the page glides down on the curve as it opens,
+  // just far enough to show all of it — it opened out of sight, and only
+  // its button's outline said so. Pieces added on top, each clock from its
+  // first frame.
+  const pageGlide = useRef({ pieces: [], frame: 0 });
+  const glidePage = (dy) => {
+    if (prefersReducedMotion()) { window.scrollBy(0, dy); return; }
+    const g = pageGlide.current;
+    g.pieces.push({ dy, start: null, done: 0 });
+    if (g.frame) return;
+    const step = (now) => {
+      let by = 0;
+      g.pieces.forEach((pc) => {
+        if (pc.start === null) pc.start = now;
+        const at = motionEase(Math.min(1, (now - pc.start) / MOTION_MS));
+        by += pc.dy * (at - pc.done);
+        pc.done = at;
+      });
+      g.pieces = g.pieces.filter(pc => pc.done < 1);
+      if (by) window.scrollBy(0, by);
+      g.frame = g.pieces.length ? requestAnimationFrame(step) : 0;
+    };
+    g.frame = requestAnimationFrame(step);
+  };
+  useEffect(() => () => cancelAnimationFrame(pageGlide.current.frame), []);
   const openPanel = (which) => {
     // Already on its way (the other one still shutting): let it come in its
     // turn — opened now, both panels moved at once (a line tapped, Ctrl + F)
@@ -3498,6 +3531,17 @@ export default function PdfEditor({ active }) {
   editsRef.current = edits;
   const editCount = Object.keys(edits).length;
   const unsureCount = doc ? doc.pages.reduce((n, p) => n + p.items.filter(item => item.unsure && !edits[item.id]).length, 0) : 0;
+  const panelShown = doc ? (findOpen ? 'find' : adding ? 'add' : null) : null;
+  useEffect(() => {
+    if (!panelShown) return;
+    const el = document.querySelector(`.${panelShown}-panel`);
+    const inner = el?.firstElementChild;
+    if (!el || !inner) return;
+    // (to where its foot will be once open, 24px clear of the screen's)
+    const owed = pageGlide.current.pieces.reduce((t, pc) => t + pc.dy * (1 - pc.done), 0);
+    const dy = el.getBoundingClientRect().top + inner.offsetHeight + 24 - window.innerHeight - owed;
+    if (dy > 1) glidePage(dy);
+  }, [panelShown]); // eslint-disable-line react-hooks/exhaustive-deps
   const textCount = doc ? doc.pages.reduce((n, p) => n + p.items.filter(item => !item.added || edits[item.id]).length, 0) : 0;
   // The trash: the selected line goes (a new one, or the PDF's own words
   // covered — one step to undo); with none selected, the PDF closes
@@ -3671,7 +3715,7 @@ export default function PdfEditor({ active }) {
           page stays still); the pages pop in and out like PDF tools' cards */}
       <div
         ref={dropBox}
-        className={`tool-box pdf-drop editor-drop ${doc ? 'has-pages' : ''} ${dragging ? 'dragging' : ''} ${adding && doc ? 'adding' : ''}`}
+        className={`tool-box pdf-drop editor-drop ${doc ? 'has-pages' : ''} ${dragging ? 'dragging' : ''} ${adding && doc ? 'adding' : ''} ${doc && (editCount > 0 || busy) ? 'has-save' : ''}`}
         // Empty: anywhere opens the picker; with a PDF, only the space around it
         onClick={(e) => { if (!doc || e.target === e.currentTarget || e.target === scrollRef.current || e.target.classList.contains('pdf-drop-inner')) inputRef.current?.click(); }}
         onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
@@ -4046,7 +4090,7 @@ export default function PdfEditor({ active }) {
       </BoxRow>
 
       {/* Find and replace: opens like the image options (the panel open) */}
-      <Collapse open={!!doc && findOpen} className="options-collapse">
+      <Collapse open={!!doc && findOpen} className="options-collapse find-panel">
         <div className="options-panel">
           {/* Two rows: what to find (the whole row; case never counts), then
               what goes in its place */}
@@ -4097,7 +4141,7 @@ export default function PdfEditor({ active }) {
           panel at a time with find). Pressing its buttons keeps the line's
           box typing (desktop), and a new line it took the keys from isn't
           dropped for being empty */}
-      <Collapse open={!!doc && adding} className="options-collapse">
+      <Collapse open={!!doc && adding} className="options-collapse add-panel">
         <div
           className="options-panel text-panel"
           onPointerDownCapture={() => { panelPress.current = performance.now(); }}

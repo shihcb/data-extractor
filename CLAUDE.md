@@ -179,7 +179,15 @@ Editing in the PDF editor:
   430 × 932; it was ~51%, the size PDF tools and the image converter
   keep): the tabs and the description above it, its row and the stats
   under it, the page not scrolling while empty. The add text and find
-  panels and the save are a scroll down.
+  panels are below the fold, so the page glides down to one as it opens
+  (`glidePage`: on the curve, pieces added on top, just far enough to
+  show all of it with 24px to spare; shut, the glide to top brings the
+  page back) — it opened out of sight, and only its button's outline said
+  so. The save isn't: with a change to save the box is shorter by the
+  save's row (`.has-save`, `--box-room: 269px`, its height easing with
+  the row opening), so save PDF comes in on screen and the page never
+  scrolls under a finger that's editing. At 320px wide the empty editor
+  scrolls 28px (its row of buttons wraps).
 - Two columns of print (a newsletter, a paper) are read one after the
   other, not row by row across both (`readingOrder`, `columnOrder`): copy
   text gave "left line ⇥ right line", and Tab, find's Enter and check next
@@ -310,8 +318,9 @@ Editing in the PDF editor:
   growth (its scale is about its drawn right end). The selected line's
   buttons glide with it (`LineDelete`: the same added `translate`, from
   where they were — they stood at the new spot 450ms before the line;
-  another line picked, they pop there as before); the old spot's cover
-  doesn't.
+  another line picked, they pop there as before; carried across the
+  40px from the page's top where they go from over the line to under it,
+  that shift is part of the glide); the old spot's cover doesn't.
   While it glides home the page's own words are covered where the line
   belongs by a still cover of its own (`TextItem` returns it beside the
   button): the gliding words' cover moves and grows with them, and the
@@ -346,7 +355,8 @@ Editing in the PDF editor:
   by the middle), on the same clock. A flush-right amount and a centred
   title, text made longer, undone and redone: the box eases, the words
   don't move a pixel. Not more than 24 lines in one go (`WIDE`: each is
-  measured, and a replace all over 1000 lines took 0.7s in one frame on a
+  measured — lines as they're first drawn don't count, or a page of them
+  used the 24 up and the rest had no width to glide from — and a replace all over 1000 lines took 0.7s in one frame on a
   desktop): past that they snap.
 - The colour row ends in a magnifying glass (`picking`, the scan-search
   icon, switched on and off): with it on, a finger or the pointer on a
