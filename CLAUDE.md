@@ -475,7 +475,8 @@ Editing in the PDF editor:
   by, only one over a letter and a half wide; a gap
   under a third of a letter is a word boxed in two and tells nothing; the
   line's own space is never taken as over 1.3 letters, so a row whose
-  gaps are all wide keeps them: a receipt's "GREEN GROCER LTD" came
+  gaps are all wide keeps them (not where most of its words are one
+  character: "I I I" would spread out): a receipt's "GREEN GROCER LTD" came
   out double-spaced): a table's
   narrow columns ("2  8.00  16.00") were joined by one space each and
   closed up to the left once the line was written again. The
