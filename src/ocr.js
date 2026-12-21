@@ -379,6 +379,18 @@ async function leftovers(canvas, lines, usual) {
     // tall spot, passed over — the whole column missing): taken row by row
     // along the print already read beside it, each cut close above and below
     if (bh > usual * 1.9 && bw >= usual * 0.2 && bw <= usual * 8) {
+      // (only where its ink comes in bands with next to none between — a
+      // column's rows: an upright stroke, a page's dark edge, a logo are
+      // inked all the way down, and each of their "rows" read as a sure I)
+      const inked = [];
+      for (let y = box.y0; y <= box.y1; y++) {
+        let n = 0;
+        for (let x = box.x0; x <= box.x1; x++) if (free[y * sw + x] === 2) n++;
+        inked.push(n);
+      }
+      const most = Math.max(...inked);
+      const thin = inked.filter(n => n <= most * 0.6).length;
+      if (thin < inked.length * 0.15) continue;
       const rows = [];
       lines.forEach((l) => {
         const base = (l.y0 + l.y1) / 2;
@@ -387,7 +399,7 @@ async function leftovers(canvas, lines, usual) {
         rows.push({ base, cap: l.cap });
       });
       rows.sort((p, q) => p.base - q.base).forEach((r) => {
-        if (spots.length >= 120) return;
+        if (spots.length >= 120 || rows.indexOf(r) >= 40) return;
         const y0 = Math.max(box.y0, Math.floor((r.base - r.cap * 1.15) / cell));
         const y1 = Math.min(box.y1, Math.ceil((r.base + r.cap * 0.25) / cell) - 1);
         // (its own ink's ends on that row, not the column's)

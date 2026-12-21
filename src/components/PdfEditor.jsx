@@ -1088,7 +1088,7 @@ let nextAdded = 1;
 // jumbled over each other (an undo or a replace all, most of all). The
 // browser's own animations, not the motion engine: that one clears a
 // settled element's transform, which turns the line with its text.
-function TextItem({ edited, instant, glide, editStyle, plainStyle, content, className, ...rest }) {
+function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, content, className, ...rest }) {
   const ref = useRef(null);
   const kept = useRef(null);
   const anims = useRef([]);
@@ -1098,7 +1098,12 @@ function TextItem({ edited, instant, glide, editStyle, plainStyle, content, clas
   // (`instant`: the same words in a new look or place — nothing to blank,
   // so it comes and goes at once)
   const quick = useRef(false);
-  if (edited) { kept.current = { style: editStyle, content }; quick.current = !!instant; }
+  if (edited) { kept.current = { style: editStyle, content, cover: coverBg }; quick.current = !!instant; }
+  // (one of the PDF's lines gliding back to where and how large it was:
+  // its changed words stay for the glide, drawn where the line belongs)
+  const home = useRef(false);
+  const homeTimer = useRef(0);
+  useEffect(() => () => clearTimeout(homeTimer.current), []);
   const stopAll = () => {
     anims.current.forEach(x => x.cancel());
     anims.current = [];
@@ -1126,11 +1131,25 @@ function TextItem({ edited, instant, glide, editStyle, plainStyle, content, clas
       wordsOn = w && w.getAnimations().length ? +getComputedStyle(w).opacity : (edited ? 0 : 1);
     }
     stopAll();
+    clearTimeout(homeTimer.current);
     if (quick.current || !canAnimate(el)) {
+      // Its look alone put back, to another place or size: the words it
+      // had stay while they glide home (TextItem's glide, below) — gone at
+      // once, the page's own showed there and nothing glided
+      const k = kept.current?.style;
+      const moved = k && plainStyle && ['left', 'right', 'top', '--fs'].some(key => k[key] !== plainStyle[key]);
+      if (!edited && moved && canAnimate(el)) {
+        home.current = true;
+        setLeaving(true);
+        homeTimer.current = setTimeout(() => { home.current = false; if (!was.current) setLeaving(false); }, MOTION.duration);
+        return;
+      }
+      home.current = false;
       setLeaving(false);
       bump(n => n + 1); // (drawn as it is now, not as it was)
       return;
     }
+    home.current = false;
     const on = { backgroundColor: kept.current.style.background, boxShadow: kept.current.style.boxShadow };
     const off = { backgroundColor: 'transparent', boxShadow: 'none' };
     if (edited) {
@@ -1163,7 +1182,13 @@ function TextItem({ edited, instant, glide, editStyle, plainStyle, content, clas
   // they came back at full strength and vanished at the end instead)
   const going = !edited && (leaving || (was.current && !!kept.current));
   const showing = edited || going;
-  const drawn = edited ? editStyle : going ? kept.current.style : plainStyle;
+  // (gliding home: the look it had, where the line belongs, over a cover
+  // in the page's colour — or the page's own words showed under them)
+  const goingHome = going && !!kept.current && quick.current && (home.current || !leaving) && !!plainStyle
+    && ['left', 'right', 'top', '--fs'].some(key => kept.current.style[key] !== plainStyle[key]);
+  const drawn = edited ? editStyle : goingHome
+    ? { ...kept.current.style, ...plainStyle, ...(kept.current.cover ? { background: kept.current.cover, boxShadow: `0 0 0 0.06em ${kept.current.cover}` } : null) }
+    : going ? kept.current.style : plainStyle;
   // Undone or redone into another place or size (a drag, the arrows, the
   // size taken back): it glides there on the curve — it jumped. A piece
   // added on top of where it's drawn (from the old spot's offset to none),
@@ -1188,11 +1213,14 @@ function TextItem({ edited, instant, glide, editStyle, plainStyle, content, clas
     const ph = page.clientHeight;
     const left = by('left');
     const right = by('right');
-    const dx = ((left ?? (right === null ? 0 : -right)) / 100) * pw;
+    let dx = ((left ?? (right === null ? 0 : -right)) / 100) * pw;
     const dy = ((by('top') ?? 0) / 100) * ph;
     // (its size as a scale easing to 1, about the corner it's held by:
     // a size can't be added to — a step up would be a negative size)
     const grown = prev['--fs'] && drawn['--fs'] ? prev['--fs'] / drawn['--fs'] : 1;
+    // (a centred line is held by its middle, but its scale is about its
+    // box's own middle — the drawn right end: slid back by half the growth)
+    if (drawn.transformOrigin === '50% 0') dx += ((grown - 1) * el.offsetWidth) / 2;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(grown - 1) < 0.002) return;
     // (where the browser can't add a piece on top, each starts over)
     const adds = typeof KeyframeEffect !== 'undefined' && 'composite' in KeyframeEffect.prototype;
@@ -2885,10 +2913,10 @@ export default function PdfEditor({ active }) {
     const onUp = (e) => {
       if (!down) return;
       down = false;
-      look(e);
       e.preventDefault();
       e.stopPropagation();
-      if (colour) setStyleRef.current({ color: colour });
+      // (a touch the phone took back picks nothing)
+      if (e.type === 'pointerup') { look(e); if (colour) setStyleRef.current({ color: colour }); }
       setPicking(false);
     };
     // (the tap that took the colour isn't a tap on the line under it)
@@ -2908,15 +2936,18 @@ export default function PdfEditor({ active }) {
       document.removeEventListener('pointermove', onMove, true);
       document.removeEventListener('pointerup', onUp, true);
       document.removeEventListener('pointercancel', onUp, true);
-      // (the click comes after the pointer's up: let it be swallowed first)
-      setTimeout(() => document.removeEventListener('click', onClick, true), 0);
+      // (the click comes after the pointer's up — on a phone a moment
+      // after: swallowed once, or let go of after 400ms)
+      const done = () => { clearTimeout(late); document.removeEventListener('click', onClick, true); document.removeEventListener('click', done, true); };
+      const late = setTimeout(done, 400);
+      document.addEventListener('click', done, true);
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('touchmove', noScroll, { capture: true });
       glass?.classList.remove('on');
       copies.forEach(c => { c.el.width = c.el.height = 0; });
     };
   }, [picking]);
-  useEffect(() => { if (!doc) setPicking(false); }, [doc]);
+  useEffect(() => { if (!doc || !adding) setPicking(false); }, [doc, adding]);
   // What the panel shows: the line's font and size as drawn (with no line,
   // the next one's: its size "auto", the nearby text's)
   const shownItem = target ? styled(target, styleOfTarget) : null;
@@ -3754,6 +3785,7 @@ export default function PdfEditor({ active }) {
                         // (its words as they were, in a new look or place: nothing to blank)
                         instant={!!edit && !raw.added && edit.text === raw.str}
                         glide={undone}
+                        coverBg={edit && !raw.added && edit.bg ? rgbCss(edit.bg) : null}
                         // (the patch reaches a little past its box: the old words' tails
                         // and soft edges peeked out under it; a found line keeps its tint)
                         editStyle={edit ? {
