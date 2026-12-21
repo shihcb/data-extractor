@@ -1080,6 +1080,57 @@ async function pictureToPdf(file) {
 
 let nextAdded = 1;
 
+// Where each line was last drawn (by its id): a line is one element while
+// it's typed in and another once it isn't, and a glide starts from where
+// the line was, whichever drew it
+const DRAWN = new Map();
+
+// Glides a line's element from how it was drawn (`prev`: its style) to how
+// it is now: pieces added on top of where it's drawn — `translate` from the
+// old spot's offset to none, `scale` from old size / new to 1, about the
+// corner it's held by — so a second one mid-way carries on, and the line's
+// own turn and squeeze stay its `transform`'s.
+function glideLine(el, prev, drawn) {
+  if (!el || !prev || !drawn || !canAnimate(el)) return;
+  const page = el.offsetParent;
+  if (!page) return;
+  const pct = (v) => (typeof v === 'string' && v.endsWith('%') ? parseFloat(v) : null);
+  const by = (key) => { const a = pct(prev[key]); const b = pct(drawn[key]); return a === null || b === null ? null : a - b; };
+  const pw = page.clientWidth;
+  const ph = page.clientHeight;
+  const left = by('left');
+  const right = by('right');
+  let dx = ((left ?? (right === null ? 0 : -right)) / 100) * pw;
+  const dy = ((by('top') ?? 0) / 100) * ph;
+  // (its size as a scale easing to 1: a size can't be added to — a step up
+  // would be a negative size)
+  const grown = prev['--fs'] && drawn['--fs'] ? prev['--fs'] / drawn['--fs'] : 1;
+  // (a centred line is held by its middle, but its scale is about its
+  // box's own middle — the drawn right end: slid back by half the growth)
+  if (drawn.transformOrigin === '50% 0') dx += ((grown - 1) * el.offsetWidth) / 2;
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(grown - 1) < 0.002) return;
+  // (where the browser can't add a piece on top, each starts over)
+  const adds = typeof KeyframeEffect !== 'undefined' && 'composite' in KeyframeEffect.prototype;
+  if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { ...MOTION, composite: adds ? 'add' : 'replace' });
+  if (Math.abs(grown - 1) >= 0.002) el.animate([{ scale: `${grown}` }, { scale: '1' }], { ...MOTION, composite: adds ? 'accumulate' : 'replace' });
+}
+
+// The line being typed in: its box glides too when its size or place is
+// changed by the panel's steps, an undo or a redo (a phone opens a line to
+// type on the first tap: resized there, it jumped)
+function LineInput({ glide, itemId, style, ...rest }) {
+  const ref = useRef(null);
+  const seen = useRef(glide);
+  const until = useRef(0);
+  useLayoutEffect(() => {
+    const prev = DRAWN.get(itemId);
+    DRAWN.set(itemId, style);
+    if (glide !== seen.current) { seen.current = glide; until.current = performance.now() + 150; }
+    if (performance.now() <= until.current) glideLine(ref.current, prev, style);
+  });
+  return <input ref={ref} style={style} {...rest} />;
+}
+
 // A line on the page, and its change. A change comes and goes through a
 // blank: the patch fades in over the old words first, then the new words
 // fade in on it (and the other way round as it goes, keeping how it looked)
@@ -1202,34 +1253,12 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
   // squeeze stay its `transform`'s. `glide` counts the undos and redos:
   // only a change of place just after one glides (a drag follows the
   // finger as it is).
-  const lastDrawn = useRef(null);
+  const lineId = rest['data-item'];
   useLayoutEffect(() => {
-    const el = ref.current;
-    const prev = lastDrawn.current;
-    lastDrawn.current = drawn;
+    const prev = DRAWN.get(lineId);
+    DRAWN.set(lineId, drawn);
     if (glide !== glideSeen.current) { glideSeen.current = glide; glideUntil.current = performance.now() + 150; }
-    if (!el || !prev || !drawn || performance.now() > glideUntil.current) return;
-    const pct = (v) => (typeof v === 'string' && v.endsWith('%') ? parseFloat(v) : null);
-    const by = (key) => { const a = pct(prev[key]); const b = pct(drawn[key]); return a === null || b === null ? null : a - b; };
-    const page = el.offsetParent;
-    if (!page || !canAnimate(el)) return;
-    const pw = page.clientWidth;
-    const ph = page.clientHeight;
-    const left = by('left');
-    const right = by('right');
-    let dx = ((left ?? (right === null ? 0 : -right)) / 100) * pw;
-    const dy = ((by('top') ?? 0) / 100) * ph;
-    // (its size as a scale easing to 1, about the corner it's held by:
-    // a size can't be added to — a step up would be a negative size)
-    const grown = prev['--fs'] && drawn['--fs'] ? prev['--fs'] / drawn['--fs'] : 1;
-    // (a centred line is held by its middle, but its scale is about its
-    // box's own middle — the drawn right end: slid back by half the growth)
-    if (drawn.transformOrigin === '50% 0') dx += ((grown - 1) * el.offsetWidth) / 2;
-    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(grown - 1) < 0.002) return;
-    // (where the browser can't add a piece on top, each starts over)
-    const adds = typeof KeyframeEffect !== 'undefined' && 'composite' in KeyframeEffect.prototype;
-    if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { ...MOTION, composite: adds ? 'add' : 'replace' });
-    if (Math.abs(grown - 1) >= 0.002) el.animate([{ scale: `${grown}` }, { scale: '1' }], { ...MOTION, composite: adds ? 'accumulate' : 'replace' });
+    if (performance.now() <= glideUntil.current) glideLine(ref.current, prev, drawn);
   });
   const button = (
     <button
@@ -2980,6 +3009,8 @@ export default function PdfEditor({ active }) {
     };
   }, [picking]);
   useEffect(() => { if (!doc || !adding) setPicking(false); }, [doc, adding]);
+  // (another PDF's lines have the same ids: none of the last one's places kept)
+  useEffect(() => () => DRAWN.clear(), [doc?.key]);
   // What the panel shows: the line's font and size as drawn (with no line,
   // the next one's: its size "auto", the nearby text's)
   const shownItem = target ? styled(target, styleOfTarget) : null;
@@ -3698,8 +3729,10 @@ export default function PdfEditor({ active }) {
                     if (typing) {
                       const colors = draftColors;
                       return [cover, under, (
-                        <input
+                        <LineInput
                           key={item.id}
+                          itemId={item.id}
+                          glide={undone}
                           className="pdf-text-input"
                           style={{
                             ...pos,

@@ -306,6 +306,14 @@ Editing in the PDF editor:
   page's showed under a line coming back from elsewhere or smaller. Only
   an undo's glide holds the words (`due`): nudged back by the arrow keys
   there's no glide, and they'd linger 450ms for nothing.
+  The line being typed in glides too (`LineInput`, the same `glideLine`):
+  a phone opens a line to type on the first tap, and resized or moved
+  there by the panel it jumped — which is where it was first tried, and
+  "didn't work". Where each line was last drawn is kept by its id
+  (`DRAWN`), not in the element: a line is an input while typed in and a
+  button once it isn't, and a glide starts from where the line was,
+  whichever drew it. Checked on an emulated phone with the buttons (not
+  the keys): size steps while typing, then undo / redo once it's saved.
 - The colour row ends in a magnifying glass (`picking`, the scan-search
   icon, switched on and off): with it on, a finger or the pointer on a
   page shows that spot in a round glass (`.pdf-loupe`: 11 of the page
