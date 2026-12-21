@@ -3566,20 +3566,25 @@ export default function PdfEditor({ active }) {
   // (`save-easing`, 500ms): eased always, it trailed a window being resized
   // and the phone's own bars.
   const hasSave = !!doc && (editCount > 0 || busy);
-  // (`settled`: what the box has finished easing to. The easing is on from
-  // the very render the save comes or goes in — set a render later, the
-  // height had already changed with no transition on, and it snapped.)
-  const [settled, setSettled] = useState(hasSave);
-  const saveEasing = settled !== hasSave;
+  // (the easing is on from the very render the save comes or goes in —
+  // set a render later, the height had already changed with no transition
+  // on, and it snapped — and stays on until 510ms after the last such
+  // change: undone inside that, it came off mid-ease and the box jumped)
+  const saveFlip = useRef({ has: hasSave, at: -1e9 });
+  if (saveFlip.current.has !== hasSave) saveFlip.current = { has: hasSave, at: performance.now() };
+  const saveEasing = performance.now() < saveFlip.current.at + MOTION_MS + 60;
+  const [, saveSettled] = useState(0);
+  const firstSave = useRef(true);
   useLayoutEffect(() => {
-    if (settled === hasSave) return undefined;
-    const t = setTimeout(() => setSettled(hasSave), MOTION_MS + 60);
+    if (firstSave.current) { firstSave.current = false; return undefined; }
+    const t = setTimeout(() => saveSettled(n => n + 1), MOTION_MS + 80);
     if (hasSave) {
       const sc = scrollRef.current;
       // (only the line just changed — the one picked, if it's changed: a
       // line picked earlier and left alone, or the first of a replace
       // all's, pulled the box hundreds of px away from what was being read)
-      const line = dropBox.current?.querySelector('.pdf-text-item.edited.selected, .pdf-text-item.edited.picked');
+      // (or the line gone on to — Tab, Shift + Enter — which is being typed in)
+      const line = dropBox.current?.querySelector('.pdf-text-input') || dropBox.current?.querySelector('.pdf-text-item.edited.selected, .pdf-text-item.edited.picked');
       if (sc && line) {
         const at = line.getBoundingClientRect();
         const box = sc.getBoundingClientRect();
@@ -3589,7 +3594,7 @@ export default function PdfEditor({ active }) {
       }
     }
     return () => clearTimeout(t);
-  }, [hasSave, settled]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hasSave]); // eslint-disable-line react-hooks/exhaustive-deps
   const textCount = doc ? doc.pages.reduce((n, p) => n + p.items.filter(item => !item.added || edits[item.id]).length, 0) : 0;
   // The trash: the selected line goes (a new one, or the PDF's own words
   // covered — one step to undo); with none selected, the PDF closes

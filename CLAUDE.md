@@ -209,6 +209,11 @@ Editing in the PDF editor:
   in sight in the box (one scrolled out of it stopped the glide, and
   find opened out of sight again). Measured: the box 634 → 575px eased
   over the 450ms, the changed line 15px over its foot all the way.
+  And once more: the easing stays on until 510ms after the last time the
+  save came or went (`saveFlip`: undone 250ms after the first change, it
+  came off mid-ease and the box jumped 47px); and the line gone on to by
+  Tab or Shift + Enter, being typed in, is the one kept over the foot
+  (it ended 59px under it).
   Left: find ↔ add swapped, the page goes up as one shuts and down again
   as the other opens.
 - Two columns of print (a newsletter, a paper) are read one after the
