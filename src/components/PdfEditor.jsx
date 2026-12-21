@@ -3550,9 +3550,14 @@ export default function PdfEditor({ active }) {
     // typed in — leaves the screen's top with its buttons: a line of yours
     // tapped near the box's top was carried under the tabs as its panel
     // came up. The panel's foot is then a scroll away instead.)
-    const line = dropBox.current?.querySelector('.pdf-text-input, .pdf-text-item.selected, .pdf-text-item.picked');
+    // (add text's panel only — find isn't opened on a line — and only a
+    // line that's in sight in the box: one scrolled out of it held the page
+    // back for nothing, and the panel opened out of sight again)
+    const line = panelShown === 'add' ? dropBox.current?.querySelector('.pdf-text-input, .pdf-text-item.selected, .pdf-text-item.picked') : null;
     const tabs = document.querySelector('.tab-switcher')?.getBoundingClientRect().bottom || 0;
-    if (line) dy = Math.min(dy, line.getBoundingClientRect().top - owed - tabs - 54);
+    const at = line?.getBoundingClientRect();
+    const sight = scrollRef.current?.getBoundingClientRect();
+    if (at && sight && at.top >= sight.top - 2 && at.bottom <= sight.bottom + 2) dy = Math.min(dy, at.top - owed - tabs - 54);
     if (dy > 1) glidePage(dy);
   }, [panelShown]); // eslint-disable-line react-hooks/exhaustive-deps
   // The box shortened for the save's row (the first change): the line just
@@ -3561,24 +3566,30 @@ export default function PdfEditor({ active }) {
   // (`save-easing`, 500ms): eased always, it trailed a window being resized
   // and the phone's own bars.
   const hasSave = !!doc && (editCount > 0 || busy);
-  const [saveEasing, setSaveEasing] = useState(false);
-  const hadSave = useRef(hasSave);
+  // (`settled`: what the box has finished easing to. The easing is on from
+  // the very render the save comes or goes in — set a render later, the
+  // height had already changed with no transition on, and it snapped.)
+  const [settled, setSettled] = useState(hasSave);
+  const saveEasing = settled !== hasSave;
   useLayoutEffect(() => {
-    if (hadSave.current === hasSave) return undefined;
-    hadSave.current = hasSave;
-    setSaveEasing(true);
-    const t = setTimeout(() => setSaveEasing(false), MOTION_MS + 60);
+    if (settled === hasSave) return undefined;
+    const t = setTimeout(() => setSettled(hasSave), MOTION_MS + 60);
     if (hasSave) {
       const sc = scrollRef.current;
-      const line = dropBox.current?.querySelector('.pdf-text-input, .pdf-text-item.selected, .pdf-text-item.picked') || dropBox.current?.querySelector('.pdf-text-item.edited');
+      // (only the line just changed — the one picked, if it's changed: a
+      // line picked earlier and left alone, or the first of a replace
+      // all's, pulled the box hundreds of px away from what was being read)
+      const line = dropBox.current?.querySelector('.pdf-text-item.edited.selected, .pdf-text-item.edited.picked');
       if (sc && line) {
-        // (the box's foot once it has eased: 59px up from where it is)
-        const over = line.getBoundingClientRect().bottom + 16 - (sc.getBoundingClientRect().bottom - 59);
-        if (over > 0) glideBy(0, over);
+        const at = line.getBoundingClientRect();
+        const box = sc.getBoundingClientRect();
+        // (the box's foot once it has eased: 59px up from where it is now)
+        const over = at.bottom + 16 - (box.bottom - 59);
+        if (over > 0 && at.top < box.bottom && at.bottom > box.top) glideBy(0, over);
       }
     }
     return () => clearTimeout(t);
-  }, [hasSave]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hasSave, settled]); // eslint-disable-line react-hooks/exhaustive-deps
   const textCount = doc ? doc.pages.reduce((n, p) => n + p.items.filter(item => !item.added || edits[item.id]).length, 0) : 0;
   // The trash: the selected line goes (a new one, or the PDF's own words
   // covered — one step to undo); with none selected, the PDF closes

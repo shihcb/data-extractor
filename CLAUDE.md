@@ -199,6 +199,16 @@ Editing in the PDF editor:
   height eases only as the save comes and goes (`save-easing`: eased
   always it trailed a window being resized, and a transition of height
   alone had switched off the box's own border and background easing).
+  And after that one's: the easing is on from the very render the save
+  comes or goes in (`settled`: set a render later, the height had changed
+  with no transition on and snapped both ways — and the line, measured
+  against a box already short, was scrolled 59px too far); only the line
+  just changed is brought into view (picked and changed: a line picked
+  earlier and left alone pulled the box 900px to itself on a replace
+  all); and the page is held back only for add text's panel and a line
+  in sight in the box (one scrolled out of it stopped the glide, and
+  find opened out of sight again). Measured: the box 634 → 575px eased
+  over the 450ms, the changed line 15px over its foot all the way.
   Left: find ↔ add swapped, the page goes up as one shuts and down again
   as the other opens.
 - Two columns of print (a newsletter, a paper) are read one after the
