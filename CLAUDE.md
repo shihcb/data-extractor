@@ -473,7 +473,9 @@ Editing in the PDF editor:
   way up them, not the middle one: in a table row most gaps are wide — is
   as many spaces as it's wide, 12 at most; with under three gaps to go
   by, only one over a letter and a half wide; a gap
-  under a third of a letter is a word boxed in two and tells nothing: a receipt's "GREEN GROCER LTD" came
+  under a third of a letter is a word boxed in two and tells nothing; the
+  line's own space is never taken as over 1.3 letters, so a row whose
+  gaps are all wide keeps them: a receipt's "GREEN GROCER LTD" came
   out double-spaced): a table's
   narrow columns ("2  8.00  16.00") were joined by one space each and
   closed up to the left once the line was written again. The

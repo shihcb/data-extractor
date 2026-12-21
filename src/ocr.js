@@ -620,7 +620,7 @@ export async function readPage(canvas, { grow = 1 } = {}) {
       // (a gap under a third of a letter is one word boxed in two, not a
       // space: left out, or every real space on the line looked wide)
       const real = gapsOf.filter((g) => g > letter * 0.3);
-      const usualGap = gapsOf.length >= 3 && real.length ? Math.max(letter * 0.45, real[Math.floor((real.length - 1) / 4)]) : letter * 0.55;
+      const usualGap = gapsOf.length >= 3 && real.length ? Math.min(letter * 1.3, Math.max(letter * 0.45, real[Math.floor((real.length - 1) / 4)])) : letter * 0.55;
       const spaced = ws.map((w, k) => {
         if (!k) return w.text;
         const gap = w.bbox.x0 - ws[k - 1].bbox.x1;
