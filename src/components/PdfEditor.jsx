@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, Copy, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, Copy, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, ScanSearch, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress, readingIn } from '../ocr';
 import { findIn, replaceIn, replaceAcross } from '../findText';
@@ -1088,7 +1088,7 @@ let nextAdded = 1;
 // jumbled over each other (an undo or a replace all, most of all). The
 // browser's own animations, not the motion engine: that one clears a
 // settled element's transform, which turns the line with its text.
-function TextItem({ edited, instant, editStyle, plainStyle, content, className, ...rest }) {
+function TextItem({ edited, instant, glide, editStyle, plainStyle, content, className, ...rest }) {
   const ref = useRef(null);
   const kept = useRef(null);
   const anims = useRef([]);
@@ -1163,11 +1163,47 @@ function TextItem({ edited, instant, editStyle, plainStyle, content, className, 
   // they came back at full strength and vanished at the end instead)
   const going = !edited && (leaving || (was.current && !!kept.current));
   const showing = edited || going;
+  const drawn = edited ? editStyle : going ? kept.current.style : plainStyle;
+  // Undone or redone into another place or size (a drag, the arrows, the
+  // size taken back): it glides there on the curve — it jumped. A piece
+  // added on top of where it's drawn (from the old spot's offset to none),
+  // so a second undo mid-way carries on from it, and its own turn and
+  // squeeze stay its `transform`'s. `glide` counts the undos and redos:
+  // only a change of place just after one glides (a drag follows the
+  // finger as it is).
+  const lastDrawn = useRef(null);
+  const glideSeen = useRef(glide);
+  const glideUntil = useRef(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const prev = lastDrawn.current;
+    lastDrawn.current = drawn;
+    if (glide !== glideSeen.current) { glideSeen.current = glide; glideUntil.current = performance.now() + 150; }
+    if (!el || !prev || !drawn || performance.now() > glideUntil.current) return;
+    const pct = (v) => (typeof v === 'string' && v.endsWith('%') ? parseFloat(v) : null);
+    const by = (key) => { const a = pct(prev[key]); const b = pct(drawn[key]); return a === null || b === null ? null : a - b; };
+    const page = el.offsetParent;
+    if (!page || !canAnimate(el)) return;
+    const pw = page.clientWidth;
+    const ph = page.clientHeight;
+    const left = by('left');
+    const right = by('right');
+    const dx = ((left ?? (right === null ? 0 : -right)) / 100) * pw;
+    const dy = ((by('top') ?? 0) / 100) * ph;
+    // (its size as a scale easing to 1, about the corner it's held by:
+    // a size can't be added to — a step up would be a negative size)
+    const grown = prev['--fs'] && drawn['--fs'] ? prev['--fs'] / drawn['--fs'] : 1;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(grown - 1) < 0.002) return;
+    // (where the browser can't add a piece on top, each starts over)
+    const adds = typeof KeyframeEffect !== 'undefined' && 'composite' in KeyframeEffect.prototype;
+    if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { ...MOTION, composite: adds ? 'add' : 'replace' });
+    if (Math.abs(grown - 1) >= 0.002) el.animate([{ scale: `${grown}` }, { scale: '1' }], { ...MOTION, composite: adds ? 'accumulate' : 'replace' });
+  });
   return (
     <button
       ref={ref}
       className={`${className} ${showing ? 'edited' : ''}`}
-      style={edited ? editStyle : going ? kept.current.style : plainStyle}
+      style={drawn}
       {...rest}
     >
       {edited ? content : going ? kept.current.content : ''}
@@ -1221,14 +1257,19 @@ export default function PdfEditor({ active }) {
     if (!merge) setHistory(h => ({ past: [...h.past, edits], future: [] }));
     setEdits(next);
   };
+  // (counts the undos and redos: a line put back in another place or size
+  // glides there, TextItem)
+  const [undone, setUndone] = useState(0);
   const undo = () => {
     if (!history.past.length) return;
+    setUndone(n => n + 1);
     lastStep.current = { group: null, at: 0 }; // (the next change is a step of its own)
     setHistory(h => ({ past: h.past.slice(0, -1), future: [edits, ...h.future] }));
     setEdits(history.past[history.past.length - 1]);
   };
   const redo = () => {
     if (!history.future.length) return;
+    setUndone(n => n + 1);
     lastStep.current = { group: null, at: 0 };
     setHistory(h => ({ past: [...h.past, edits], future: h.future.slice(1) }));
     setEdits(history.future[0]);
@@ -2774,6 +2815,108 @@ export default function PdfEditor({ active }) {
   const inkPicked = styleOfTarget?.color || null;
   const customInk = inkPicked && !INKS.some(([, c]) => sameInk(c, inkPicked)) ? inkPicked : null;
   const pickInk = (c) => setStyle({ color: sameInk(c, inkPicked) ? undefined : c });
+  // A colour taken off the page itself, under a magnifying glass: with it
+  // on, a finger (or the pointer) on a page shows the spot enlarged in a
+  // round glass above it, each of the page's dots a square, ringed in the
+  // colour at its middle; let go (a click), that colour is the line's. The
+  // glass is moved and drawn from the pointer's own events, no state: a
+  // redraw of the pages per move would stall it. Escape, or a tap off the
+  // pages, puts it away.
+  const [picking, setPicking] = useState(false);
+  const loupeRef = useRef(null);
+  useEffect(() => {
+    if (!picking) return undefined;
+    const glass = loupeRef.current;
+    const canvas = glass?.querySelector('canvas');
+    const ctx = canvas?.getContext('2d');
+    const copies = new Map();
+    const N = 11; // (dots across the glass)
+    let colour = null;
+    let down = false;
+    document.documentElement.classList.add('pdf-picking');
+    const copyOf = (img) => {
+      let c = copies.get(img);
+      if (!c && img.naturalWidth) {
+        const el = document.createElement('canvas');
+        el.width = img.naturalWidth;
+        el.height = img.naturalHeight;
+        const cx = el.getContext('2d', { willReadFrequently: true });
+        cx.drawImage(img, 0, 0);
+        c = { el, cx };
+        copies.set(img, c);
+      }
+      return c;
+    };
+    const look = (e) => {
+      const page = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.pdf-page');
+      const img = page?.querySelector('.pdf-page-img');
+      const copy = img && copyOf(img);
+      if (!copy || !glass || !ctx) { colour = null; glass?.classList.remove('on'); return false; }
+      const r = img.getBoundingClientRect();
+      const x = Math.max(0, Math.min(copy.el.width - 1, Math.floor(((e.clientX - r.left) / r.width) * copy.el.width)));
+      const y = Math.max(0, Math.min(copy.el.height - 1, Math.floor(((e.clientY - r.top) / r.height) * copy.el.height)));
+      const half = (N - 1) / 2;
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(copy.el, x - half, y - half, N, N, 0, 0, canvas.width, canvas.height);
+      const d = copy.cx.getImageData(x, y, 1, 1).data;
+      colour = [d[0], d[1], d[2]];
+      glass.style.setProperty('--picked', `rgb(${colour.join(', ')})`);
+      // (over the finger, clear of it; beside the pointer; kept on screen)
+      const size = glass.offsetWidth;
+      const up = e.pointerType === 'mouse' ? size / 2 + 18 : size / 2 + 56;
+      const cx = Math.max(size / 2 + 4, Math.min(window.innerWidth - size / 2 - 4, e.clientX));
+      const cy = e.clientY - up < size / 2 + 4 ? e.clientY + up : e.clientY - up;
+      glass.style.left = `${cx - size / 2}px`;
+      glass.style.top = `${cy - size / 2}px`;
+      glass.classList.add('on');
+      return true;
+    };
+    const onDown = (e) => {
+      // (the glass's own button, the colours: theirs)
+      if (e.target.closest?.('.ink-row')) return;
+      if (!look(e)) { setPicking(false); return; }
+      down = true;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    const onMove = (e) => { if (down || e.pointerType === 'mouse') look(e); };
+    const onUp = (e) => {
+      if (!down) return;
+      down = false;
+      look(e);
+      e.preventDefault();
+      e.stopPropagation();
+      if (colour) setStyleRef.current({ color: colour });
+      setPicking(false);
+    };
+    // (the tap that took the colour isn't a tap on the line under it)
+    const onClick = (e) => { if (e.target.closest?.('.pdf-page')) { e.preventDefault(); e.stopPropagation(); } };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setPicking(false); } };
+    const noScroll = (e) => { if (down) e.preventDefault(); };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('pointermove', onMove, true);
+    document.addEventListener('pointerup', onUp, true);
+    document.addEventListener('pointercancel', onUp, true);
+    document.addEventListener('click', onClick, true);
+    document.addEventListener('keydown', onKey, true);
+    document.addEventListener('touchmove', noScroll, { capture: true, passive: false });
+    return () => {
+      document.documentElement.classList.remove('pdf-picking');
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('pointermove', onMove, true);
+      document.removeEventListener('pointerup', onUp, true);
+      document.removeEventListener('pointercancel', onUp, true);
+      // (the click comes after the pointer's up: let it be swallowed first)
+      setTimeout(() => document.removeEventListener('click', onClick, true), 0);
+      document.removeEventListener('keydown', onKey, true);
+      document.removeEventListener('touchmove', noScroll, { capture: true });
+      glass?.classList.remove('on');
+      copies.forEach(c => { c.el.width = c.el.height = 0; });
+    };
+  }, [picking]);
+  useEffect(() => { if (!doc) setPicking(false); }, [doc]);
   // What the panel shows: the line's font and size as drawn (with no line,
   // the next one's: its size "auto", the nearby text's)
   const shownItem = target ? styled(target, styleOfTarget) : null;
@@ -2798,6 +2941,7 @@ export default function PdfEditor({ active }) {
   };
   const stepSize = (by) => {
     const from = shown.size ?? (target ? target.pdf.size : 12);
+    setUndone(n => n + 1); // (a step in size glides too)
     setStyle({ size: clampSize((by > 0 ? Math.floor(from) : Math.ceil(from)) + by) });
   };
   const nudge = (item, right, up) => {
@@ -3609,6 +3753,7 @@ export default function PdfEditor({ active }) {
                         edited={!!edit}
                         // (its words as they were, in a new look or place: nothing to blank)
                         instant={!!edit && !raw.added && edit.text === raw.str}
+                        glide={undone}
                         // (the patch reaches a little past its box: the old words' tails
                         // and soft edges peeked out under it; a found line keeps its tint)
                         editStyle={edit ? {
@@ -3845,7 +3990,12 @@ export default function PdfEditor({ active }) {
                 aria-label="Another text colour"
               />
             </label>
+            <button className={`btn btn-icon ink-btn ${picking ? 'btn-on' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); setPicking(v => !v); }} disabled={!doc} title="Pick a colour from the page" aria-label="Pick a colour from the page" aria-pressed={picking}>
+              <ScanSearch size={14} />
+            </button>
           </FlipRow>
+          {/* The magnifying glass (moved by the pointer's own events) */}
+          <div ref={loupeRef} className="pdf-loupe" aria-hidden="true"><canvas width={176} height={176} /></div>
           <FlipRow className="field-grid">
             <button className="btn btn-icon" onClick={(e) => { if (e.detail) e.currentTarget.blur(); stepSize(-1); }} disabled={!canPlace || (!!shown.size && shown.size <= SIZE_MIN)} title="Smaller" aria-label="Smaller">
               <Minus size={14} />

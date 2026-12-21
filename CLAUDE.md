@@ -282,6 +282,28 @@ Editing in the PDF editor:
   drawn as the change it'll be (`dragGhost`). Match is a new line's only;
   a picture of text takes font and colour, not size or place (it's covered
   whole where it is). Replace all keeps a line's look.
+- Undo and redo glide a line to where and how large it was (`TextItem`'s
+  `glide`, the editor's `undone` count; a step of the size − / + too): a
+  drag, the arrows or a size taken back jumped. Browser animations added
+  on top of where it's drawn — `translate` from the old spot's offset to
+  none (`composite: 'add'`), `scale` from old size / new to 1
+  (`accumulate`), about the corner it's held by — so a second undo mid-way
+  carries on, and the line's own turn and squeeze stay its `transform`'s.
+  Not its font size itself: a size can't be added to (a step up would be
+  a negative one; the browser dropped it and only shrinking glided). Only
+  a change within 150ms of an undo / redo glides: a drag follows the
+  finger as it is.
+- The colour row ends in a magnifying glass (`picking`, the scan-search
+  icon, switched on and off): with it on, a finger or the pointer on a
+  page shows that spot in a round glass (`.pdf-loupe`: 11 of the page
+  picture's dots across, each a square, a small frame on the middle one,
+  the ring in its colour), over the finger (under it near the top); let
+  go, that colour is the line's (`style.color`, one undo step) and the
+  glass is put away. Escape or a tap off the pages puts it away too. The
+  glass is moved and drawn from the pointer's own events, no state; it
+  pops in and out as a CSS transition. The page doesn't scroll under the
+  finger meanwhile (`html.pdf-picking`: `touch-action: none`). It reads
+  the page's picture, so a change drawn over it isn't what's picked.
 - Underline and strike through (icons after italic; `style.underline`,
   `style.strike`, any line): a rule 0.06em thick in the line's ink, its
   top 0.1em under the baseline / its middle 0.28em over it — CSS on screen
@@ -635,7 +657,7 @@ Which buttons go where:
   PDF, choose image), copy, undo / redo, the trash,
   split (scissors), the PDF editor's add text and find (magnifier), its
   panel's match (pipette) · bold · italic · underline · strike through ·
-  highlight, the selected line's copy and new-line buttons, and the
+  highlight, the colour row's magnifying glass, the selected line's copy and new-line buttons, and the
   corner keyboard-shortcuts button; each has a title and aria-label.
   Everything else is words (the saves, reset, use camera, the cases). Every save button is "save" and what
   it saves, never "save as": file types in capitals (save PDF, save PNG,

@@ -1999,6 +1999,55 @@ html.page-fits body {
   border-radius: 50%;
   box-shadow: inset 0 0 0 1px rgba(127, 127, 127, 0.55);
 }
+/* The colour picker's magnifying glass: the page's dots enlarged, ringed in
+   the colour at its middle (a small square marks the dot taken). It pops
+   in and out (opacity and scale only: the compositor's, while the pointer's
+   events move it) */
+.pdf-loupe {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  overflow: hidden;
+  pointer-events: none;
+  border: 5px solid var(--picked, #fff);
+  box-shadow: 0 0 0 1px rgba(127, 127, 127, 0.7), 0 8px 24px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  transform: translateY(14px) scale(0.95);
+  transition: opacity var(--motion-duration) var(--motion-easing),
+              transform var(--motion-duration) var(--motion-easing);
+}
+.pdf-loupe.on {
+  opacity: 1;
+  transform: none;
+}
+.pdf-loupe canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.pdf-loupe::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 9.1%;
+  height: 9.1%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px #fff, 0 0 0 2px rgba(0, 0, 0, 0.75);
+}
+html.pdf-picking .pdf-page,
+html.pdf-picking .pdf-page * {
+  cursor: crosshair;
+  touch-action: none;
+}
+.ink-btn svg {
+  display: block;
+}
 .ink-any .ink-dot {
   background: conic-gradient(#ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444);
 }
