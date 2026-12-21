@@ -522,14 +522,14 @@ Editing in the PDF editor:
   apart by under two cells: one tall spot, passed over) is taken row by
   row along the print read beside it, each row cut close above and below
   (`tight`), up to 120 spots. A public bank statement (tesseract.js's
-  (A spot is split only where its ink comes in bands with far less
-  between, 40 rows a column at most: an upright stroke or a page's dark
-  edge is inked all the way down, and each "row" read as a sure I.)
   bill.png, the first real table tried): the cheque numbers and the first
   four debits were missing whole; now 5 of 7 numbers and all the debits
   are there. Still missing on it: two numbers, most of the "-" / "EX"
   marks after the balance, and "31Jul2018" comes out "3102018" (the first
   reading has it right). The made-up sets read the same.
+  (A spot is split only where its ink comes in bands with far less
+  between, 40 rows a column at most: an upright stroke or a page's dark
+  edge is inked all the way down, and each "row" read as a sure I.)
 - How long a page's reading takes, on the build machine (headless
   Chromium, the library's first load included): lines on screen after
   4–4.6s, everything settled (close-ups, leftovers) by 4.6–5.7s, on a clean
