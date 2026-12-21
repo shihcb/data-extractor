@@ -269,6 +269,8 @@ export async function inkCopy(canvas) {
 // line of its own. Found on a small copy (a quarter of a letter to a
 // cell): cells with ink and no line over them, joined where they touch.
 async function leftovers(canvas, lines, usual) {
+  // (nothing read: nothing for a spot to stand beside)
+  if (!lines.length) return [];
   const cell = Math.max(2, Math.round(usual / 4));
   const sw = Math.ceil(canvas.width / cell);
   const sh = Math.ceil(canvas.height / cell);
@@ -317,7 +319,7 @@ async function leftovers(canvas, lines, usual) {
   // sideways: a figure's digits stand a little apart)
   const spots = [];
   const stack = [];
-  for (let start = 0; start < sw * sh && spots.length < 400; start++) {
+  for (let start = 0; start < sw * sh && spots.length < 60; start++) {
     if (free[start] !== 1) continue;
     const box = { x0: sw, y0: sh, x1: 0, y1: 0, n: 0 };
     free[start] = 2;
@@ -341,6 +343,15 @@ async function leftovers(canvas, lines, usual) {
         }
       }
     }
+    // (only spots the size of a short piece of print count toward the
+    // most looked at: a grainy page's specks used them all up)
+    const bw = (box.x1 - box.x0 + 1) * cell;
+    const bh = (box.y1 - box.y0 + 1) * cell;
+    if (bh < usual * 0.45 || bh > usual * 1.9 || bw < usual * 0.2 || bw > usual * 8 || bh > bw * 8 || bw > bh * 14) continue;
+    // (and only on a row with print already read, about its size — told
+    // before anything is read: a page of shapes cost a reading a spot)
+    const foot = (box.y1 + 1) * cell;
+    if (!lines.some(l => Math.abs((l.y0 + l.y1) / 2 - foot) < l.cap * 0.8 && bh > l.cap * 0.5 && bh < l.cap * 2)) continue;
     spots.push(box);
   }
   const out = [];
@@ -348,9 +359,6 @@ async function leftovers(canvas, lines, usual) {
   for (const b of spots) {
     const w = (b.x1 - b.x0 + 1) * cell;
     const h = (b.y1 - b.y0 + 1) * cell;
-    // The size of a short piece of print: as tall as a letter or so, a few
-    // letters long at most, and not a sliver (what's left of a rule)
-    if (h < usual * 0.45 || h > usual * 1.9 || w < usual * 0.2 || w > usual * 8 || h > w * 8 || w > h * 14) continue;
     if (++tried > 60) break;
     const m = Math.round(usual * 0.5);
     const x0 = Math.max(0, b.x0 * cell - m);
@@ -369,10 +377,15 @@ async function leftovers(canvas, lines, usual) {
       try {
         const one = await read(crop, '10');
         const sym = linesOf(one).flatMap(l => l.words)[0];
-        // (an upright stroke alone on a row of print is a 1, read as l, I or |)
-        const ch = sym ? sym.text.trim().replace(/^[lI|]$/, '1') : '';
-        if (/^\d$/.test(ch) && sym.confidence >= 80) {
-          found = { text: ch, sure: sym.confidence, left: b.x0 * cell - x0, right: (b.x1 + 1) * cell - x0, top: b.y0 * cell - y0, baseline: (b.y1 + 1) * cell - y0 };
+        // (an upright stroke is a 1, read as l, I or | — where a figure
+        // stands over or under it: a column of quantities, not a list's "I")
+        const mid = (b.x0 + b.x1 + 1) * cell / 2;
+        const figures = [...lines, ...out].some(l => /^\d+$/.test(l.text.trim()) && l.x0 - l.cap < mid && l.x1 + l.cap > mid);
+        const ch = sym ? sym.text.trim().replace(/^[lI|]$/, figures ? '1' : '$&') : '';
+        if (/^\d$/.test(ch) && sym.confidence >= 85) {
+          // (sure enough not to be read again as a line: the close-ups'
+          // vote made the 1 an l or a | again)
+          found = { text: ch, sure: Math.max(90, sym.confidence), left: b.x0 * cell - x0, right: (b.x1 + 1) * cell - x0, top: b.y0 * cell - y0, baseline: (b.y1 + 1) * cell - y0 };
         }
       } catch { /* (left unread) */ }
     }
