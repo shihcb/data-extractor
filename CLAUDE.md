@@ -395,12 +395,13 @@ Editing in the PDF editor:
   each of many, the four most seen) — only when the other languages'
   little words, each counted once and leaving out those that are English
   words too ("per", "over", "com", "van", "am": `ENGLISH_TOO`), outnumber
-  English's by half again and are 8% of the page: an English invoice's
+  English's by a fifth and are 8% of the page: an English invoice's
   "per unit" and three .com addresses made it Portuguese and Italian.
   Tesseract's own sample sheet (eurotext.png: six languages, the first
-  real picture tried) kept "über", "„schnelle”", "rápida", "preguiçoso"
-  this way ("iber", "répida", "preguigoso" as English alone); "marron",
-  "cdo" are still wrong. Its English sample (phototest) read whole but for
+  real picture tried), read with all six: "über", "„schnelle”", "rápida",
+  "cão" right ("iber", "répida", "cdo" as English alone), at the cost of
+  a slip or two six languages together bring ("faulem", "preguiçose");
+  "marron rapido" still has no accents. Its English sample (phototest) read whole but for
   "is" → "Is". A currency sign or an & standing alone is kept
   ("8,50 €" lost its €). Other scripts (Arabic, Cyrillic, CJK) aren't read:
   the standard fonts couldn't write the new words either.

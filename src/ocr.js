@@ -57,13 +57,13 @@ export function languageOf(text) {
     others++;
     if (inThese.length === 1) own[inThese[0]]++;
   });
-  if (others < Math.max(6, hits.eng * 1.5) || others < words.length * 0.08) return null;
+  if (others < Math.max(6, hits.eng * 1.2) || others < words.length * 0.08) return null;
   // (those showing words no other has; failing that — a line or two in
   // each of many — the most seen; in one order always, so pages of one
   // document don't differ by it and get read twice)
   const several = Object.entries(own).filter(([, v]) => v >= 3).map(([k]) => k);
-  const seen = Object.entries(hits).filter(([k, v]) => k !== 'eng' && v >= 2).sort((p, q) => q[1] - p[1]).slice(0, 4).map(([k]) => k);
-  const picked = several.length >= 2 ? several.slice(0, 4) : seen;
+  const seen = Object.entries(hits).filter(([k, v]) => k !== 'eng' && v >= 2).map(([k]) => k);
+  const picked = several.length >= 2 ? several : seen;
   return picked.length >= 2 ? picked.sort().join('+') : null;
 }
 // Little words of the other languages that are English words too
