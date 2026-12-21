@@ -617,14 +617,17 @@ export async function readPage(canvas, { grow = 1 } = {}) {
       // font's is wider than a proportional one's; not its middle gap: in
       // a table row most gaps are the wide ones)
       const gapsOf = ws.slice(1).map((w, k) => w.bbox.x0 - ws[k].bbox.x1).sort((p, q) => p - q);
-      const usualGap = gapsOf.length >= 3 ? Math.max(letter * 0.3, gapsOf[Math.floor((gapsOf.length - 1) / 4)]) : letter * 0.55;
+      // (a gap under a third of a letter is one word boxed in two, not a
+      // space: left out, or every real space on the line looked wide)
+      const real = gapsOf.filter((g) => g > letter * 0.3);
+      const usualGap = gapsOf.length >= 3 && real.length ? Math.max(letter * 0.45, real[Math.floor((real.length - 1) / 4)]) : letter * 0.55;
       const spaced = ws.map((w, k) => {
         if (!k) return w.text;
         const gap = w.bbox.x0 - ws[k - 1].bbox.x1;
         // (with too few gaps to know the line's own space, only one over
-        // two letters wide is more than a space: a receipt's "GREEN GROCER
+        // a letter and a half wide is more than a space: a receipt's "GREEN GROCER
         // LTD" came out with two spaces between its words)
-        const wide = gapsOf.length >= 3 ? Math.max(letter * 0.9, usualGap * 1.7) : letter * 2;
+        const wide = gapsOf.length >= 3 ? Math.max(letter * 0.9, usualGap * 1.7) : letter * 1.5;
         return ' '.repeat(gap > wide ? Math.min(12, Math.max(1, Math.round(gap / usualGap))) : 1) + w.text;
       }).join('');
       const text = headingI(tidyAddress(spaced));
