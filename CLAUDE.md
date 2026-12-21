@@ -459,6 +459,9 @@ Editing in the PDF editor:
   With the page's thread slowed four times (Chrome's CPU throttle; the
   reading itself runs in workers it doesn't slow, so a real phone is
   slower still): lines after 6.5–8.1s, settled by 8–10.3s.
+- A made-up shop receipt (narrow, fixed-width, dashed rules, amounts at
+  the right; scratch `ocr/gen6.mjs`): 47 of 47 words, 46 tilted 3° and
+  blurred, 42 at screen resolution ("1.68" → "1" there).
 - A read line's baseline and capital height take each word's letters into
   account (`bottomOf`, `topOf` in `readPage`): a word with a tail (g, p,
   y, a comma) reaches under the line by about a fifth of its box, one
@@ -466,7 +469,11 @@ Editing in the PDF editor:
   table cell is often one word: "Description" came out a third too large,
   sat low and lost its bold.
 - A read line keeps its wider gaps as several spaces (`readPage`: a gap
-  over 1.2 letters is as many spaces as it's wide, 12 at most): a table's
+  well over the line's own space — its narrower gaps', a quarter of the
+  way up them, not the middle one: in a table row most gaps are wide — is
+  as many spaces as it's wide, 12 at most; with under three gaps to go
+  by, only one over two letters wide: a receipt's "GREEN GROCER LTD" came
+  out double-spaced): a table's
   narrow columns ("2  8.00  16.00") were joined by one space each and
   closed up to the left once the line was written again. The
   close-ups' vote gives its words the first reading's gaps back.

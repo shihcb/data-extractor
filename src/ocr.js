@@ -613,14 +613,19 @@ export async function readPage(canvas, { grow = 1 } = {}) {
       // Its words a space apart — or several, where the gap is wider than
       // a space (a table's narrow columns, "2  8.00  16.00"): written again
       // with one space each, the columns closed up to the left
-      // (a space's width from the line's own usual gap — a fixed-width
-      // font's is wider than a proportional one's)
+      // (a space's width from the line's own narrower gaps — a fixed-width
+      // font's is wider than a proportional one's; not its middle gap: in
+      // a table row most gaps are the wide ones)
       const gapsOf = ws.slice(1).map((w, k) => w.bbox.x0 - ws[k].bbox.x1).sort((p, q) => p - q);
-      const usualGap = gapsOf.length >= 3 ? Math.max(letter * 0.3, gapsOf[Math.floor((gapsOf.length - 1) / 2)]) : letter * 0.55;
+      const usualGap = gapsOf.length >= 3 ? Math.max(letter * 0.3, gapsOf[Math.floor((gapsOf.length - 1) / 4)]) : letter * 0.55;
       const spaced = ws.map((w, k) => {
         if (!k) return w.text;
         const gap = w.bbox.x0 - ws[k - 1].bbox.x1;
-        return ' '.repeat(gap > Math.max(letter * 1.2, usualGap * 1.8) ? Math.min(12, Math.max(1, Math.round(gap / usualGap))) : 1) + w.text;
+        // (with too few gaps to know the line's own space, only one over
+        // two letters wide is more than a space: a receipt's "GREEN GROCER
+        // LTD" came out with two spaces between its words)
+        const wide = gapsOf.length >= 3 ? Math.max(letter * 0.9, usualGap * 1.7) : letter * 2;
+        return ' '.repeat(gap > wide ? Math.min(12, Math.max(1, Math.round(gap / usualGap))) : 1) + w.text;
       }).join('');
       const text = headingI(tidyAddress(spaced));
       const x0 = ws[0].bbox.x0;
