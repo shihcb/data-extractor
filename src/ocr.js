@@ -264,6 +264,132 @@ export async function inkCopy(canvas) {
   return copy;
 }
 
+// Ink on `canvas` (black on white) that none of `lines` covers, in spots
+// the size of the page's print (`usual`: a word's height), each read as a
+// line of its own. Found on a small copy (a quarter of a letter to a
+// cell): cells with ink and no line over them, joined where they touch.
+async function leftovers(canvas, lines, usual) {
+  const cell = Math.max(2, Math.round(usual / 4));
+  const sw = Math.ceil(canvas.width / cell);
+  const sh = Math.ceil(canvas.height / cell);
+  if (sw < 4 || sh < 4 || sw * sh > 4e6) return [];
+  const small = document.createElement('canvas');
+  small.width = sw;
+  small.height = sh;
+  const sctx = small.getContext('2d', { willReadFrequently: true });
+  sctx.fillStyle = '#fff';
+  sctx.fillRect(0, 0, sw, sh);
+  // (made small by halves, each pixel its four's average: in one step a
+  // thin stroke — a "1" — falls between the pixels looked at and is gone)
+  let from = canvas;
+  let fw = canvas.width;
+  let fh = canvas.height;
+  const steps = [];
+  while (fw / 2 >= sw * 1.5 && fh / 2 >= sh * 1.5 && steps.length < 4) {
+    const half = document.createElement('canvas');
+    fw = Math.ceil(fw / 2);
+    fh = Math.ceil(fh / 2);
+    half.width = fw;
+    half.height = fh;
+    const hctx = half.getContext('2d');
+    hctx.fillStyle = '#fff';
+    hctx.fillRect(0, 0, fw, fh);
+    hctx.drawImage(from, 0, 0, fw, fh);
+    steps.push(half);
+    from = half;
+  }
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(from, 0, 0, sw, sh);
+  steps.forEach((c) => { c.width = c.height = 0; });
+  const px = sctx.getImageData(0, 0, sw, sh).data;
+  small.width = small.height = 0;
+  const free = new Uint8Array(sw * sh);
+  for (let i = 0; i < sw * sh; i++) free[i] = px[i * 4] < 235 ? 1 : 0;
+  // (a line's room: its letters, their tails, and a little around)
+  for (const l of lines) {
+    const top = Math.min(l.y0, l.y1) - l.cap * 1.5;
+    const bottom = Math.max(l.y0, l.y1) + l.cap * 0.6;
+    const x0 = Math.max(0, Math.floor((l.x0 - l.cap * 0.5) / cell));
+    const x1 = Math.min(sw - 1, Math.ceil((l.x1 + l.cap * 0.5) / cell));
+    for (let y = Math.max(0, Math.floor(top / cell)); y <= Math.min(sh - 1, Math.ceil(bottom / cell)); y++) free.fill(0, y * sw + x0, y * sw + x1 + 1);
+  }
+  // Spots: cells that touch (corners too, and across one empty cell
+  // sideways: a figure's digits stand a little apart)
+  const spots = [];
+  const stack = [];
+  for (let start = 0; start < sw * sh && spots.length < 400; start++) {
+    if (free[start] !== 1) continue;
+    const box = { x0: sw, y0: sh, x1: 0, y1: 0, n: 0 };
+    free[start] = 2;
+    stack.push(start);
+    while (stack.length) {
+      const i = stack.pop();
+      const x = i % sw;
+      const y = (i - x) / sw;
+      box.n++;
+      if (x < box.x0) box.x0 = x;
+      if (x > box.x1) box.x1 = x;
+      if (y < box.y0) box.y0 = y;
+      if (y > box.y1) box.y1 = y;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= sw || ny >= sh || (Math.abs(dx) === 2 && dy)) continue;
+          const j = ny * sw + nx;
+          if (free[j] === 1) { free[j] = 2; stack.push(j); }
+        }
+      }
+    }
+    spots.push(box);
+  }
+  const out = [];
+  let tried = 0;
+  for (const b of spots) {
+    const w = (b.x1 - b.x0 + 1) * cell;
+    const h = (b.y1 - b.y0 + 1) * cell;
+    // The size of a short piece of print: as tall as a letter or so, a few
+    // letters long at most, and not a sliver (what's left of a rule)
+    if (h < usual * 0.45 || h > usual * 1.9 || w < usual * 0.2 || w > usual * 8 || h > w * 8 || w > h * 14) continue;
+    if (++tried > 60) break;
+    const m = Math.round(usual * 0.5);
+    const x0 = Math.max(0, b.x0 * cell - m);
+    const y0 = Math.max(0, b.y0 * cell - m);
+    const x1 = Math.min(canvas.width, (b.x1 + 1) * cell + m);
+    const y1 = Math.min(canvas.height, (b.y1 + 1) * cell + m);
+    const crop = document.createElement('canvas');
+    crop.width = x1 - x0;
+    crop.height = y1 - y0;
+    crop.getContext('2d').drawImage(canvas, x0, y0, crop.width, crop.height, 0, 0, crop.width, crop.height);
+    let found = null;
+    try { found = await readLine(crop); } catch { found = null; }
+    // (a lone figure a line's reading makes nothing of — a "1" most of
+    // all: read as one character, its place taken from its ink)
+    if ((!found || !(found.sure >= 85)) && w <= usual * 1.2) {
+      try {
+        const one = await read(crop, '10');
+        const sym = linesOf(one).flatMap(l => l.words)[0];
+        // (an upright stroke alone on a row of print is a 1, read as l, I or |)
+        const ch = sym ? sym.text.trim().replace(/^[lI|]$/, '1') : '';
+        if (/^\d$/.test(ch) && sym.confidence >= 80) {
+          found = { text: ch, sure: sym.confidence, left: b.x0 * cell - x0, right: (b.x1 + 1) * cell - x0, top: b.y0 * cell - y0, baseline: (b.y1 + 1) * cell - y0 };
+        }
+      } catch { /* (left unread) */ }
+    }
+    crop.width = crop.height = 0;
+    if (!found || !(found.sure >= 85) || !Number.isFinite(found.baseline) || !/[\p{L}\p{N}]/u.test(found.text) || found.text.length > 14) continue;
+    const cap = Math.max(2, found.baseline - found.top);
+    if (cap < usual * 0.35 || cap > usual * 1.8) continue;
+    // Only on a row with print already read, and of its size: a table's
+    // cell beside its row's others. A photo's shapes read as a sure "f" or
+    // "A" stand on no line of print.
+    const base = y0 + found.baseline;
+    if (!lines.some(l => Math.abs((l.y0 + l.y1) / 2 - base) < l.cap * 0.5 && cap > l.cap * 0.6 && cap < l.cap * 1.6)) continue;
+    out.push({ text: tidyAddress(found.text), x0: x0 + found.left, x1: x0 + found.right, y0: y0 + found.baseline, y1: y0 + found.baseline, cap, mono: false, sure: found.sure, slope: 0, words: [] });
+  }
+  return out;
+}
+
 // How far a page of print is tilted (radians, clockwise on screen), from
 // its ink: slid along a slope, the rows of print pile up into the sharpest
 // peaks and gaps when the slope is the print's own. Tried every half
@@ -549,6 +675,11 @@ export async function readPage(canvas, { grow = 1 } = {}) {
     delete l.tallest;
     delete l.span;
   }
+  // What nothing read: ink that no line covers. A page's reading leaves
+  // out short things standing alone — a table's lone figures ("2", "6").
+  // Each such spot the size of print, on a row with print that was read,
+  // is read on its own, and kept when it reads surely.
+  for (const l of await leftovers(canvas, kept, usual)) kept.push(l);
   // Bold print: its strokes are thicker for its height than the page's
   // usual print (Tesseract doesn't say)
   kept.forEach((l) => { l.stroke = strokeOf(canvas, l); });

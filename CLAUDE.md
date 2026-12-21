@@ -410,6 +410,15 @@ Editing in the PDF editor:
   size (8 windows, 300px at least) and thin across (`THICK`): at 3 windows
   a small read area lost its letters' stems and dashes. A close-up's
   black-on-white copy keeps its rules (`inkCopy`).
+- What a page's reading leaves out is read after it (`leftovers`): ink no
+  read line covers, found on a small copy (a quarter-letter to a cell,
+  made small by halves so a thin "1" isn't lost between pixels), in spots
+  the size of a short piece of print, each read as a line of its own (and,
+  failing that, as one character: an upright stroke alone is a 1) — kept
+  only when it reads surely and stands on a row with print already read,
+  of its size (a photo's shapes read as a sure "f" or "A" stand on no
+  line). A table's lone figures in a picture on a page: none of 4 → all 4;
+  no line added on any of the other test pages.
 - A read line's baseline and capital height take each word's letters into
   account (`bottomOf`, `topOf` in `readPage`): a word with a tail (g, p,
   y, a comma) reaches under the line by about a fifth of its box, one
