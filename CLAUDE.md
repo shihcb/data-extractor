@@ -299,7 +299,10 @@ Editing in the PDF editor:
   then gone — taken off at once, the page's own words showed there and
   nothing was seen to glide. A centred line is slid back by half its
   growth (its scale is about its drawn right end). The selected line's
-  buttons and the old spot's cover don't glide with it.
+  buttons glide with it (`LineDelete`: the same added `translate`, from
+  where they were — they stood at the new spot 450ms before the line;
+  another line picked, they pop there as before); the old spot's cover
+  doesn't.
   While it glides home the page's own words are covered where the line
   belongs by a still cover of its own (`TextItem` returns it beside the
   button): the gliding words' cover moves and grows with them, and the

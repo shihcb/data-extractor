@@ -831,7 +831,7 @@ function nearestLine(items, x, y, skip = null) {
 // trash just above its start, popping in and out (the pop); it keeps its
 // spot while it pops out. Pressing it keeps the keys in the line's box
 // (desktop), so the line goes in one step, not saved first.
-function LineDelete({ box, show, onDelete, onCopy, onNext }) {
+function LineDelete({ box, show, lineId, glide, onDelete, onCopy, onNext }) {
   const ref = useRef(null);
   const kept = useRef(box);
   if (box) kept.current = box;
@@ -847,6 +847,26 @@ function LineDelete({ box, show, onDelete, onCopy, onNext }) {
     if (!h || !box) return;
     setUnder((box.top / 100) * h < 40);
   }, [box?.top, box?.left, show]); // eslint-disable-line react-hooks/exhaustive-deps
+  // They glide with their line when an undo, a redo or a step in size puts
+  // it elsewhere (they were at the new spot 450ms before the line): a
+  // piece added on top, from the old spot's offset to none, as the line's
+  // (`glide` counts those; another line picked, they pop there as before)
+  const last = useRef(null);
+  const seen = useRef(glide);
+  const until = useRef(0);
+  useLayoutEffect(() => {
+    const el = spot.current;
+    const prev = last.current;
+    const now = el && box ? { id: lineId, x: el.offsetLeft, y: el.offsetTop } : null;
+    last.current = now;
+    if (glide !== seen.current) { seen.current = glide; until.current = performance.now() + 150; }
+    if (!now || !prev || prev.id !== now.id || performance.now() > until.current || !canAnimate(el)) return;
+    const dx = prev.x - now.x;
+    const dy = prev.y - now.y;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    const adds = typeof KeyframeEffect !== 'undefined' && 'composite' in KeyframeEffect.prototype;
+    el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { ...MOTION, composite: adds ? 'add' : 'replace' });
+  });
   return (
     <div
       ref={spot}
@@ -3929,7 +3949,7 @@ export default function PdfEditor({ active }) {
                     // The delete button over the selected line, on its page
                     const raw = !leaving && selectedItem && selectedItem.page === p.num - 1 && !dragMove ? selectedItem : null;
                     const box = raw ? styled(raw, styleOf(raw, edits[raw.id], editing === raw.id)).box : null;
-                    return <LineDelete box={box} show={!!raw} onDelete={deleteSelected} onCopy={duplicateSelected} onNext={lineBelowSelected} />;
+                    return <LineDelete box={box} show={!!raw} lineId={raw?.id} glide={undone} onDelete={deleteSelected} onCopy={duplicateSelected} onNext={lineBelowSelected} />;
                   })()}
                 </div>
               </div>
