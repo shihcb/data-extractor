@@ -329,6 +329,11 @@ Editing in the PDF editor:
   measured; going, it glides at once to the width it'll have once gone
   and holds it. Text 83 ↔ 161px wide on an emulated phone: eased over the
   450ms both ways, with the fades.
+  Not a line held by its right end or its middle (narrower than its
+  words, a box lets them out to the right whatever it's held by: an
+  amount's words slid sideways as its box glided), nor more than 24 lines
+  in one go (`WIDE`: each is measured, and a replace all over 1000 lines
+  took 0.7s in one frame on a desktop): those snap as before.
 - The colour row ends in a magnifying glass (`picking`, the scan-search
   icon, switched on and off): with it on, a finger or the pointer on a
   page shows that spot in a round glass (`.pdf-loupe`: 11 of the page

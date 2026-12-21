@@ -1104,6 +1104,8 @@ let nextAdded = 1;
 // it's typed in and another once it isn't, and a glide starts from where
 // the line was, whichever drew it
 const DRAWN = new Map();
+// (how many lines' widths were measured to glide in this turn of the page)
+const WIDE = { n: 0 };
 
 // Glides a line's element from how it was drawn (`prev`: its style) to how
 // it is now: pieces added on top of where it's drawn — `translate` from the
@@ -1288,16 +1290,25 @@ function TextItem({ edited, instant, glide, coverBg, editStyle, plainStyle, cont
     // them is drawn on every key). Going, it glides to the width it'll
     // have once gone, and holds it. From the width it's drawn at.
     const el = ref.current;
-    const page = el?.offsetParent;
     const share = (v) => (typeof v === 'string' && v.endsWith('%') ? parseFloat(v) / 100 : null);
     const plain = share(plainStyle?.minWidth);
     const w = wide.current;
-    if (!el || !page || plain === null) return;
+    if (!el || plain === null) return;
     // (only when its words or their look changed: drawn again mid-glide —
     // as it is on every key — it's left to finish)
     const sig = edited ? `e|${el.textContent}|${drawn.fontFamily}|${drawn.fontWeight}|${drawn.fontStyle}|${drawn['--fs']}|${drawn.letterSpacing}` : going ? 'g' : 'p';
     if (sig === w.sig) return;
     w.sig = sig;
+    // (not a line held by its right end or its middle: narrower than its
+    // words, a box lets them out to the right whatever it's held by, and
+    // they slid sideways as it glided. Nor more than a few lines at once:
+    // each is measured, and a replace all over a long PDF — 1000 lines,
+    // 0.7s in one frame — would stall just as its fades start)
+    const held = drawn?.right !== undefined || drawn?.transformOrigin === '50% 0' || plainStyle?.right !== undefined || plainStyle?.transformOrigin === '50% 0';
+    if (!WIDE.n) queueMicrotask(() => { WIDE.n = 0; });
+    const many = ++WIDE.n > 24;
+    const page = held || many ? null : el.offsetParent;
+    if (!page) { w.anim?.cancel(); w.anim = null; w.share = null; return; }
     const pw = page.clientWidth || 1;
     const running = w.anim && w.anim.playState === 'running';
     // (grown with its letters, the same share is another width)
@@ -3060,8 +3071,6 @@ export default function PdfEditor({ active }) {
     };
   }, [picking]);
   useEffect(() => { if (!doc || !adding) setPicking(false); }, [doc, adding]);
-  // (another PDF's lines have the same ids: none of the last one's places kept)
-  useEffect(() => () => DRAWN.clear(), [doc?.key]);
   // What the panel shows: the line's font and size as drawn (with no line,
   // the next one's: its size "auto", the nearby text's)
   const shownItem = target ? styled(target, styleOfTarget) : null;
