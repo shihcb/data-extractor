@@ -575,7 +575,7 @@ const sameStyle = (a, b) => JSON.stringify(cleanStyle(a)) === JSON.stringify(cle
 // follow once all is still)
 const FIRST_LINE_PAGES = 3;
 
-function readingOrder(items) {
+function byRows(items) {
   return items.slice().sort((a, b) => {
     const ab = a.box || {};
     const bb = b.box || {};
@@ -583,6 +583,56 @@ function readingOrder(items) {
     if (Math.abs((ab.top ?? 0) - (bb.top ?? 0)) > near) return (ab.top ?? 0) - (bb.top ?? 0);
     return (ab.left ?? 0) - (bb.left ?? 0);
   });
+}
+
+// Two columns of print (a newsletter, a paper, a book's two pages
+// photographed as one) are read one after the other, not row by row across
+// both: copy text gave "left line ⇥ right line", and Tab / find's Enter
+// hopped from column to column. A gutter no line crosses, near the page's
+// middle, with three lines or more each side, those lines wide (an
+// eleventh of the page) and the two sides' much alike in width, most
+// of each side's lines two words or more (a table's or a receipt's column
+// of amounts isn't a column of print); a line across both (a heading) ends the columns above it and
+// starts them again below.
+function readingOrder(items) {
+  const boxed = items.filter(it => it.box);
+  if (boxed.length < 6 || boxed.some(it => Math.abs(it.box.turn || 0) > 5)) return byRows(items);
+  const mid = (list) => { const w = list.map(it => it.box.width).sort((a, b) => a - b); return w[Math.floor(w.length / 2)] || 0; };
+  const words = (list) => { const n = list.map(it => String(it.str || '').trim().split(/\s+/).length).sort((p, q) => p - q); return n[Math.floor(n.length / 2)] || 0; };
+  // The gutter that puts the most lines in columns (of those, the one
+  // fewest lines cross, then the nearest the middle)
+  let best = null;
+  for (let x = 25; x <= 75; x += 0.5) {
+    const crossing = (it) => it.box.left < x - 0.75 && it.box.left + it.box.width > x + 0.75;
+    const heads = boxed.filter(crossing).sort((a, b) => a.box.top - b.box.top);
+    if (heads.length > boxed.length * 0.5) continue;
+    const bands = heads.map(() => []).concat([[]]);
+    boxed.forEach((it) => {
+      if (crossing(it)) return;
+      let k = 0;
+      while (k < heads.length && heads[k].box.top < it.box.top) k++;
+      bands[k].push(it);
+    });
+    let placed = 0;
+    const out = [];
+    bands.forEach((band, k) => {
+      const left = band.filter(it => it.box.left + it.box.width / 2 < x);
+      const right = band.filter(it => it.box.left + it.box.width / 2 >= x);
+      const wl = mid(left);
+      const wr = mid(right);
+      if (left.length >= 3 && right.length >= 3 && Math.min(wl, wr) >= 9 && Math.min(wl, wr) >= Math.max(wl, wr) * 0.45 && words(left) >= 2 && words(right) >= 2) {
+        placed += band.length;
+        out.push(...byRows(left), ...byRows(right));
+      } else out.push(...byRows(band));
+      if (k < heads.length) out.push(heads[k]);
+    });
+    if (!placed) continue;
+    const better = !best || placed > best.placed
+      || (placed === best.placed && (heads.length < best.heads || (heads.length === best.heads && Math.abs(x - 50) < Math.abs(best.x - 50))));
+    if (better) best = { placed, heads: heads.length, x, out };
+  }
+  if (!best) return byRows(items);
+  return best.out.concat(items.filter(it => !it.box));
 }
 
 // A picture's rectangle in % of the drawn page
