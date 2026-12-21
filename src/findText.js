@@ -136,3 +136,28 @@ export function replaceIn(text, query, replacement, opts) {
   }
   return out + text.slice(at);
 }
+
+// A phrase that runs from the end of one line onto the start of the next
+// ("… 41 Queen" / "Street, London"): where it is, and the two lines with
+// it replaced. The replacement is shared out as the phrase was when it has
+// as many words (its first on the first line, the rest on the next), else
+// it all goes on the first line. null when the phrase doesn't span them.
+export function replaceAcross(a, b, query, replacement, opts) {
+  if (!a || !b) return null;
+  const joined = `${a} ${b}`;
+  const hit = findIn(joined, query, opts).find(([s, e]) => s < a.length && e > a.length + 1);
+  if (!hit) return null;
+  const [s, e] = hit;
+  const was = joined.slice(s, e);
+  const words = (t) => t.trim().split(/\s+/).filter(Boolean);
+  const onFirst = words(joined.slice(s, a.length)).length;
+  const put = words(cased(replacement, was));
+  const shared = put.length === words(was).length && onFirst > 0 && onFirst < put.length;
+  const first = shared ? put.slice(0, onFirst).join(' ') : put.join(' ');
+  const second = shared ? put.slice(onFirst).join(' ') : '';
+  const rest = b.slice(e - a.length - 1);
+  return {
+    a: (a.slice(0, s) + first).trimEnd(),
+    b: (second + (second && rest && !/^[\s.,;:!?)\]]/.test(rest) ? ' ' : '') + rest).trimStart(),
+  };
+}

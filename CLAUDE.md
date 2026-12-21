@@ -147,6 +147,13 @@ Editing in the PDF editor:
   it replaces (`cased` in findText.js): "total" → "sum" makes "TOTAL" "SUM",
   "Total" "Sum", "Queen Street" "King Avenue"; typed with a capital
   anywhere ("iPhone"), it goes in as typed.
+- A phrase of several words that runs from one line's end onto the next
+  line's start (a name, an address the page wrapped) is found too — both
+  lines are marked — and replaced across the two (`replaceAcross` in
+  findText.js, `spans` / `putSpan`): the replacement shared out as the
+  phrase was when it has as many words ("…41 Queen" / "Street, London" →
+  "…41 King" / "Avenue, London"), else all of it on the first line. With
+  the lines' own matches, replace all is still one undo step.
 - "replace" (beside "replace all"; Enter in the replace box): the words in
   the line Enter went to are replaced and it goes on to the next; with
   none picked yet, the first press only goes to the first (shown before

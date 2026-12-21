@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { ArrowDown, Copy, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress, readingIn } from '../ocr';
-import { findIn, replaceIn } from '../findText';
+import { findIn, replaceIn, replaceAcross } from '../findText';
 import { removeText } from '../pdfText';
 import { baseName, canvasToBlob, copyText, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
 import { MOTION, MOTION_MS, canAnimate, motionEase, prefersReducedMotion } from '../motion';
@@ -2868,6 +2868,42 @@ export default function PdfEditor({ active }) {
       if (findIn(textOf(item), findKey, { ocr: ocrRead(item), whole: wholeWords }).length) matches.add(item.id);
     }));
   }
+  // A phrase of several words that runs from one line's end onto the next
+  // line's start (a name, an address wrapped by the page): both lines hold
+  // it, and it's replaced across the two
+  const spans = [];
+  if (/\S\s+\S/.test(findKey.trim())) {
+    doc.pages.forEach((p) => {
+      const rows = readingOrder(p.items).filter(q => textOf(q).trim());
+      for (let i = 0; i + 1 < rows.length; i++) {
+        const a = rows[i];
+        const b = rows[i + 1];
+        // (the line under it: lower, and not far)
+        const h = a.box?.height || 1;
+        const down = (b.box?.top ?? 0) - (a.box?.top ?? 0);
+        if (!(down > h * 0.5 && down < h * 3.5)) continue;
+        if (replaceAcross(textOf(a), textOf(b), findKey, '', { ocr: ocrRead(a) || ocrRead(b), whole: wholeWords })) {
+          spans.push({ a, b });
+          matches.add(a.id);
+          matches.add(b.id);
+        }
+      }
+    });
+  }
+  // (a line's words set in `next`, as a replace sets them: its look kept)
+  const putText = (next, item, text) => {
+    const colors = next[item.id] || colorsFor(item);
+    const style = next[item.id]?.style;
+    if (text === item.str && (item.added || !style)) delete next[item.id];
+    else next[item.id] = { text, bg: colors.bg, ink: colors.ink, ...(style ? { style } : {}) };
+  };
+  const putSpan = (next, { a, b }) => {
+    const now = (q) => next[q.id]?.text ?? q.str;
+    const done = replaceAcross(now(a), now(b), findText, replaceText, { ocr: ocrRead(a) || ocrRead(b), whole: wholeWords });
+    if (!done) return;
+    putText(next, a, done.a);
+    putText(next, b, done.b);
+  };
   // Enter in the find box goes to the next line holding the words (Shift:
   // the one before), in reading order, round and round: the box glides to
   // it (the slide; a second press mid-way adds its piece on top) and it's
@@ -2952,13 +2988,12 @@ export default function PdfEditor({ active }) {
     if (!matches.size) return;
     const item = currentMatch ? doc.pages.flatMap(p => p.items).find(q => q.id === currentMatch) : null;
     if (!item) { findNext(); return; }
-    const text = replaceIn(textOf(item), findText, replaceText, { ocr: ocrRead(item), whole: wholeWords });
-    const colors = colorsFor(item);
     const next = { ...edits };
-    const style = next[item.id]?.style;
-    if (text === item.str && (item.added || !style)) delete next[item.id];
-    else next[item.id] = { text, bg: colors.bg, ink: colors.ink, ...(style ? { style } : {}) };
-    if ((edits[item.id]?.text ?? item.str) !== text) changeEdits(next);
+    // (a phrase running onto the next line, or from the one before, first)
+    spans.filter(sp => sp.a.id === item.id || sp.b.id === item.id).forEach(sp => putSpan(next, sp));
+    putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords }));
+    const ids = new Set([...Object.keys(edits), ...Object.keys(next)]);
+    if (![...ids].every(id => (edits[id]?.text ?? null) === (next[id]?.text ?? null))) changeEdits(next);
     findNext();
   };
   // All the words as they read now (changes in, deleted lines out), page by
@@ -2984,13 +3019,11 @@ export default function PdfEditor({ active }) {
   const replaceAll = () => {
     if (!matches.size) return;
     const next = { ...edits };
+    // (phrases running over two lines first, then each line's own)
+    spans.forEach(sp => putSpan(next, sp));
     doc.pages.forEach(p => p.items.forEach((item) => {
       if (!matches.has(item.id)) return;
-      const text = replaceIn(textOf(item), findText, replaceText, { ocr: ocrRead(item), whole: wholeWords });
-      const colors = colorsFor(item);
-      const style = next[item.id]?.style; // (its look stays)
-      if (text === item.str && (item.added || !style)) delete next[item.id];
-      else next[item.id] = { text, bg: colors.bg, ink: colors.ink, ...(style ? { style } : {}) };
+      putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords }));
     }));
     // Only a real change is a step to undo
     const ids = new Set([...Object.keys(edits), ...Object.keys(next)]);
