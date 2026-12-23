@@ -796,6 +796,24 @@ button:disabled {
   margin-top: 18px;
 }
 
+.smart-note {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.smart-key {
+  display: flex;
+  gap: var(--button-gap);
+  margin-top: 4px;
+}
+
+.smart-key .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
 .shortcut-list {
   display: flex;
   flex-direction: column;
@@ -1757,6 +1775,11 @@ html.page-fits body {
   padding-left: 0;
   padding-right: 0;
 }
+/* (four of them — the PDF editor's open · add text · find · smart read —
+   are 34px each: at 40 the fourth went onto a second line on a phone) */
+.box-row-mid .tool-actions:has(> :nth-child(4)) .btn-icon {
+  width: 34px;
+}
 
 /* A button sliding in by the trash (the word slide) brings its own gap,
    so with it shut there's none (as the metadata rows' remove button) */
@@ -2128,6 +2151,12 @@ html.pdf-picking .pdf-page * {
   padding-left: 12px;
   padding-right: 12px;
   gap: 0;
+}
+/* (in a row of four icons, as narrow as the rest) */
+.box-row-mid .tool-actions:has(> :nth-child(4)) .btn.btn-grow {
+  min-width: 34px;
+  padding-left: 9px;
+  padding-right: 9px;
 }
 .btn-grow-word {
   padding-left: 8px;

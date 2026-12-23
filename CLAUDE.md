@@ -710,6 +710,35 @@ Editing in the PDF editor:
   middle lines up with other lines' middles and neither end with theirs,
   or, alone, with the page's middle; held on screen by `left` at its
   middle and `translateX(-50%)`, shifted by half the room in the save).
+- Smart read (the sparkles icon in the box row, outlined while on;
+  `src/cloud.js`, `checkOne` in PdfEditor.jsx): a scanned page is read by
+  the app first, on the device, as always — and that reading stands as it
+  is offline, with no key, or when a check fails. Online with a key, each
+  page read is then checked by Claude: the page drawn at the size Claude
+  takes a picture at (`sizeFor`: 2576px, 4784 squares of 28px — so the
+  places it gives are the picture's own pixels) goes with every line known
+  on it ("number | left,top,right,bottom | text") to the Claude API, which
+  gives back `fixes` (lines misread: their words put right in place,
+  never one being changed or already changed) and `missed` (lines the
+  app's reading left out: added as lines to change, in the page's usual
+  typeface, sized by their box; none in other scripts, none lying on a
+  line already there). A line checked is no longer "to check", and the
+  close-ups' vote leaves it alone (`item.cloud`). "· checking N" in the
+  stats while it lasts. The key is the person's own, typed into the
+  icon's pop-up (what's sent is said there; on / off; forget key), kept
+  on the device (`localStorage`), sent straight from the browser to
+  api.anthropic.com (the SDK's `dangerouslyAllowBrowser`; the SDK is its
+  own file, fetched at the first check). Refused, smart read goes off and
+  the pop-up opens; no way through, the page is tried again once back
+  online. Model `claude-opus-5-6`, effort low, its answer held to a
+  schema, the API's own fallback on. Four icons in the row are 34px each
+  (at 40 the fourth wrapped at 375 and 390 wide). Checked against a
+  stand-in for the API only (scratch `t/smart.mjs`: the request's shape,
+  fixes and missed lines applied, wrong key, dropped connection, key
+  typed with a PDF open) — no key in the build session, so never yet
+  against the real one, and nothing measured of how well it reads.
+  Not sent: pages with text of their own and no scan, pictures of text
+  (an email's header), and nothing from any other tab.
 - Right-to-left lines (Hebrew) are written in drawn order (`visualOrder`),
   keeping their right end; Arabic needs shaping and isn't handled.
 
@@ -735,7 +764,7 @@ Which buttons go where:
   save PNG (its format, the word swap); metadata editor add, then save photo
   ("s" slides in from the second photo, the button easing wider); PDF tools
   add · split (scissors), then save PDF ("save merged PDF" with several
-  files) · save PNG; PDF editor open · add text · find (switched on and
+  files) · save PNG; PDF editor open · add text · find · smart read (switched on and
   off, outlined while on), then save PDF (there only while
   there's a change to save: it slides in with the first and out when the
   last is undone); QR make paste, and under the code
@@ -763,7 +792,8 @@ Which buttons go where:
   is always "save" (never "download"). Icons only where the symbol is
   universal: the input buttons (paste, add images / photos / PDFs, open a
   PDF, choose image), copy, undo / redo, the trash,
-  split (scissors), the PDF editor's add text and find (magnifier), its
+  split (scissors), the PDF editor's add text, find (magnifier) and smart
+  read (sparkles), its
   panel's match (pipette) · bold · italic · underline · strike through ·
   highlight, the colour row's magnifying glass, the selected line's duplicate (two sheets and a plus) and new-line buttons, and the
   corner keyboard-shortcuts button; each has a title and aria-label.

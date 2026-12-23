@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, CopyPlus, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, ScanSearch, Search, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowDown, CopyPlus, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, ScanSearch, Search, Sparkles, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress, readingIn } from '../ocr';
 import { findIn, replaceIn, replaceAcross } from '../findText';
@@ -9,6 +9,9 @@ import { MOTION, MOTION_MS, canAnimate, motionEase, prefersReducedMotion } from 
 import { whenStill } from '../engine';
 import { useToast } from '../toastContext';
 import { capHeightOf, cssFont, cssWidthEm, fitWidth, fontInfoOf, originalCanWrite, standardFontKey, unicodeFontOf } from '../pdfFonts';
+import { checkPage, cloudKey, setCloudKey, setSmart, sizeFor, smartOn } from '../cloud';
+import Modal from './Modal';
+import SlideSwap from './SlideSwap';
 import AutoHeight from './AutoHeight';
 import BoxRow from './BoxRow';
 import Collapse from './Collapse';
@@ -2735,7 +2738,7 @@ export default function PdfEditor({ active }) {
         }
         setDoc(prev => (!prev || prev.id !== doc.id ? prev : {
           ...prev,
-          pages: prev.pages.map(q => (q.num !== p.num ? q : { ...q, scan: false, items: [...q.items, ...fresh] })),
+          pages: prev.pages.map(q => (q.num !== p.num ? q : { ...q, scan: false, read: true, items: [...q.items, ...fresh] })),
         }));
         // Then each line it wasn't sure of, read again on its own (close-ups
         // of the page as it was, and of it made black on white): the
@@ -2776,13 +2779,14 @@ export default function PdfEditor({ active }) {
             if (unsure !== items[k].unsure) {
               setDoc(prev => (!prev || prev.id !== doc.id ? prev : {
                 ...prev,
-                pages: prev.pages.map(q => (q.num !== p.num ? q : { ...q, items: q.items.map(it => (it.id === id ? { ...it, unsure } : it)) })),
+                pages: prev.pages.map(q => (q.num !== p.num ? q : { ...q, items: q.items.map(it => (it.id === id && !it.cloud ? { ...it, unsure } : it)) })),
               }));
             }
             if (!agreed || final === one(lines[k].text)) continue;
             // (a line already changed keeps the words it was changed from:
             // its "was" and its undo steps name them)
-            const free = (it) => it.id === id && editingRef.current !== id && !editsRef.current[id] && !inHistoryRef.current(id);
+            // (nor one smart read has checked meanwhile: its words are the surer)
+            const free = (it) => it.id === id && !it.cloud && editingRef.current !== id && !editsRef.current[id] && !inHistoryRef.current(id);
             setDoc(prev => (!prev || prev.id !== doc.id ? prev : {
               ...prev,
               pages: prev.pages.map(q => (q.num !== p.num ? q : { ...q, items: q.items.map(it => (free(it) ? { ...it, str: votedText } : it)) })),
@@ -2803,6 +2807,194 @@ export default function PdfEditor({ active }) {
     // Once per document
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc?.id]);
+
+  // ── Smart read ──
+  // A scanned page the app has read is checked by Claude (cloud.js), when
+  // it's switched on, there's a key and the device is online: misread
+  // words are put right in place and the lines missed are added. A page at
+  // a time, after the app's own reading — which stands as it is offline,
+  // and whenever a check fails.
+  const [smart, setSmartShown] = useState(smartOn);
+  const [hasKey, setHasKey] = useState(() => !!cloudKey());
+  const [keyOpen, setKeyOpen] = useState(false);
+  const [keyDraft, setKeyDraft] = useState('');
+  const [online, setOnline] = useState(() => navigator.onLine !== false);
+  const [checkLeft, setCheckLeft] = useState(0); // pages still to check
+  const [checkKick, setCheckKick] = useState(0);
+  const smartRef = useRef(smart);
+  smartRef.current = smart;
+  const checked = useRef(new Set()); // `${doc id}:${page}` checked, or being
+  const checking = useRef(false);
+  const closeKey = useCallback(() => setKeyOpen(false), []);
+  const switchSmart = (value) => { setSmart(value); setSmartShown(smartOn()); };
+  const saveKey = () => {
+    if (!keyDraft.trim()) return;
+    setCloudKey(keyDraft);
+    setKeyDraft('');
+    setHasKey(!!cloudKey());
+    switchSmart(true);
+  };
+  const forgetKey = () => { setCloudKey(''); setHasKey(false); setSmartShown(false); };
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
+  // One page: drawn at the size Claude takes a picture at (so the places it
+  // gives are that picture's pixels), sent with every line known on it
+  const checkOne = async (open, docId, num) => {
+    await whenStill();
+    const page = await open.view.getPage(num);
+    const base = page.getViewport({ scale: 1 });
+    const [wide] = sizeFor(Math.round(base.width * 4), Math.round(base.height * 4));
+    const drawn = await renderPage(page, { scale: wide / base.width, maxPixels: 8e6 });
+    page.cleanup();
+    let canvas = drawn.canvas;
+    try {
+      const [w, h] = sizeFor(canvas.width, canvas.height);
+      if (w !== canvas.width || h !== canvas.height) {
+        const fit = document.createElement('canvas');
+        fit.width = w;
+        fit.height = h;
+        fit.getContext('2d', { willReadFrequently: true }).drawImage(canvas, 0, 0, w, h);
+        canvas.width = canvas.height = 0;
+        canvas = fit;
+      }
+      const p = docRef.current?.id === docId ? docRef.current.pages.find(q => q.num === num) : null;
+      if (!p || viewRef.current !== open) return;
+      // Each line's box in the picture (a turned line's: the upright box around it)
+      const boxOf = (it) => {
+        const x = (it.box.left / 100) * w;
+        const y = (it.box.top / 100) * h;
+        const bw = (it.box.width / 100) * w;
+        const bh = (it.box.height / 100) * h;
+        const t = ((it.box.turn || 0) * Math.PI) / 180;
+        const xs = [x, x + bw * Math.cos(t), x - bh * Math.sin(t), x + bw * Math.cos(t) - bh * Math.sin(t)];
+        const ys = [y, y + bw * Math.sin(t), y + bh * Math.cos(t), y + bw * Math.sin(t) + bh * Math.cos(t)];
+        return [Math.max(0, Math.min(...xs)), Math.max(0, Math.min(...ys)), Math.min(w, Math.max(...xs)), Math.min(h, Math.max(...ys))];
+      };
+      const known = p.items.filter(it => it.box && !it.added);
+      const listed = known.filter(it => (it.str || '').trim());
+      const jpeg = canvas.toDataURL('image/jpeg', 0.9).split(',')[1];
+      const { fixes, missed } = await checkPage({ jpeg, width: w, height: h, lines: listed.map(it => ({ box: boxOf(it), text: it.str })) });
+      if (viewRef.current !== open) return;
+      // The lines it found that the app's reading missed: lines to change
+      // like the rest, in the page's usual typeface, sized by their height
+      const view = p.view;
+      const [a, b, c, d, e0, f0] = view.transform;
+      const det = a * d - b * c;
+      const toPdf = (px, py) => {
+        const vx = (px * view.width) / w;
+        const vy = (py * view.height) / h;
+        return [(d * (vx - e0) - c * (vy - f0)) / det, (-b * (vx - e0) + a * (vy - f0)) / det];
+      };
+      const perPixel = view.width / w / Math.hypot(a, b); // PDF units a picture pixel
+      const fonts = new Map();
+      for (const it of p.items) if (it.scan && it.font) fonts.set(JSON.stringify(it.font), (fonts.get(JSON.stringify(it.font)) || 0) + 1);
+      const font = fonts.size ? JSON.parse([...fonts].sort((x, y) => y[1] - x[1])[0][0]) : { base: 'Helvetica', bold: false, italic: false };
+      const boxes = known.map(boxOf);
+      const added = [];
+      for (const m of missed.slice(0, 200)) {
+        const text = m.text.replace(/\s+/g, ' ').trim();
+        // (only what the editor's fonts can write back)
+        if (!text || /[^ -\u024f\u2000-\u20cf\u2100-\u214f]/.test(text)) continue;
+        const l = Math.max(0, m.left);
+        const t = Math.max(0, m.top);
+        const r = Math.min(w, m.right);
+        const bt = Math.min(h, m.bottom);
+        if (r - l < 3 || bt - t < 3) continue;
+        // (not one lying on a line already there)
+        const mx = (l + r) / 2;
+        const my = (t + bt) / 2;
+        if (boxes.some(q => mx >= q[0] && mx <= q[2] && my >= q[1] && my <= q[3])) continue;
+        // Its baseline and capital height from its box: letters with a tail
+        // reach under the line, and with no tall letter it stands only as
+        // high as a small x
+        const tail = /[gjpqy,;]/.test(text);
+        const tall = /[A-Z0-9bdfhklt]/.test(text);
+        const baseY = tail ? bt - (bt - t) * (tall ? 0.22 : 0.3) : bt;
+        const cap = tall ? baseY - t : (baseY - t) / 0.72;
+        const [x, y] = toPdf(l, baseY);
+        const [x1, y1] = toPdf(r, baseY);
+        const high = capHeightOf(font) / 0.718;
+        const pdf = { x, y, size: Math.max(2, (cap * perPixel) / capHeightOf(font)), width: Math.hypot(x1 - x, y1 - y), ascent: 0.9 * high, descent: -0.15 * high, angle: Math.atan2(y1 - y, x1 - x) };
+        let colors;
+        try { colors = colorsIn(canvas, Math.floor(l), Math.floor(t), Math.ceil(r - l), Math.ceil(bt - t)); } catch { /* (sampled from the page on screen) */ }
+        added.push({ id: `${num}-c${added.length}`, page: num - 1, str: text, scan: true, cloud: true, unsure: false, view, pdf, box: boxFor(pdf, view), fontKey: null, font, ...(colors ? { colors } : {}) });
+        boxes.push([l, t, r, bt]);
+      }
+      const fixOf = new Map(fixes.map(f => [listed[f.n].id, f.text]));
+      const mine = new Set(listed.filter(it => it.scan).map(it => it.id));
+      setDoc(prev => (!prev || prev.id !== docId ? prev : {
+        ...prev,
+        pages: prev.pages.map(q => (q.num !== num ? q : {
+          ...q,
+          items: [...q.items.map((it) => {
+            if (!mine.has(it.id)) return it;
+            const text = fixOf.get(it.id);
+            // (read right: no longer one to check)
+            if (text == null) return { ...it, cloud: true, unsure: false };
+            // (a line being changed, or already changed, keeps its words)
+            const free = editingRef.current !== it.id && !editsRef.current[it.id] && !inHistoryRef.current(it.id);
+            if (!free || !text.trim() || text === it.str) return { ...it, cloud: true };
+            return { ...it, str: text, cloud: true, unsure: false };
+          }), ...added.filter(n => !q.items.some(it => it.id === n.id))],
+        })),
+      }));
+    } finally {
+      canvas.width = canvas.height = 0;
+    }
+  };
+  const readCount = doc ? doc.pages.filter(p => p.read).length : 0;
+  useEffect(() => {
+    const open = viewRef.current;
+    if (!doc || !smart || !online || checking.current || !open || open.id !== doc.id) return;
+    const docId = doc.id;
+    const waiting = () => {
+      const now = docRef.current;
+      if (!now || now.id !== docId || viewRef.current !== open || !smartRef.current || navigator.onLine === false) return [];
+      return now.pages.filter(p => p.read && !checked.current.has(`${docId}:${p.num}`));
+    };
+    if (!waiting().length) return;
+    checking.current = true;
+    (async () => {
+      let said = false;
+      try {
+        for (;;) {
+          const todo = waiting();
+          setCheckLeft(todo.length);
+          if (!todo.length) break;
+          const tag = `${docId}:${todo[0].num}`;
+          checked.current.add(tag);
+          try {
+            await checkOne(open, docId, todo[0].num);
+          } catch (err) {
+            if (viewRef.current !== open) break;
+            // (no way through: tried again once the device is back online)
+            if (err?.code === 'offline') { checked.current.delete(tag); break; }
+            if (err?.code === 'key') {
+              checked.current.delete(tag);
+              switchSmart(false);
+              toast('Claude refused the key', { warn: true });
+              setKeyOpen(true);
+              break;
+            }
+            // (said once a PDF: its other pages are still tried)
+            if (!said) toast(`smart read couldn't check page ${todo[0].num}${err?.code === 'busy' ? ': Claude is busy' : ''}`, { warn: true });
+            said = true;
+          }
+        }
+      } finally {
+        checking.current = false;
+        setCheckLeft(0);
+        // (a PDF opened meanwhile: its pages looked at now)
+        setCheckKick(k => k + 1);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc?.id, smart, online, readCount, checkKick]);
 
   // ── New text ──
   // Double-click an empty spot on a page (or tap one with "add text" on):
@@ -4125,6 +4317,19 @@ export default function PdfEditor({ active }) {
                 <Search size={14} />
               </button>
             </SlideText>
+            {/* Smart read (outlined while on): its pop-up switches it and holds the key */}
+            <SlideText show={!!doc}>
+              <button
+                className={`btn btn-icon ${smart ? 'btn-on' : ''}`}
+                onClick={(e) => { if (e.detail) e.currentTarget.blur(); setKeyOpen(true); }}
+                disabled={!doc}
+                title="Smart read: Claude checks scanned pages"
+                aria-label="Smart read"
+                aria-pressed={smart}
+              >
+                <Sparkles size={14} />
+              </button>
+            </SlideText>
           </>
         )}
         history={{ undo, redo, canUndo: history.past.length > 0, canRedo: history.future.length > 0 }}
@@ -4142,6 +4347,8 @@ export default function PdfEditor({ active }) {
           {/* Lines read off a scan that may be misread (underlined on the page) */}
           <SlideText show={!!doc && unsureCount > 0}>{'\u00a0· to check\u00a0'}<Count value={unsureCount} /></SlideText>
           <SlideText show={!!doc && readLeft > 0}>{'\u00a0· reading\u00a0'}<Count value={readLeft} /></SlideText>
+          {/* While smart read checks the pages read: how many are left */}
+          <SlideText show={!!doc && checkLeft > 0}>{'\u00a0· checking\u00a0'}<Count value={checkLeft} /></SlideText>
         </div>
       </BoxRow>
 
@@ -4329,6 +4536,38 @@ export default function PdfEditor({ active }) {
           </button>
         </FlipRow>
       </Collapse>
+
+      {/* Smart read: what it does and sends, its switch, and the key */}
+      <Modal open={keyOpen} onClose={closeKey} title="smart read">
+        <p className="smart-note">
+          Claude checks each scanned page after the app has read it: misread words are put right and missed lines are found.
+        </p>
+        <p className="smart-note">
+          While it&rsquo;s on, a picture of every scanned page you open is sent to Anthropic with your own Claude API key. The key stays on this device. Offline, the app reads on its own.
+        </p>
+        {hasKey ? (
+          <div className="tool-actions">
+            <button className={`btn ${smart ? 'btn-on' : ''}`} aria-pressed={smart} onClick={() => switchSmart(!smart)}>
+              <SlideSwap text={smart ? 'on' : 'off'} />
+            </button>
+            <button className="btn" onClick={forgetKey}>forget key</button>
+          </div>
+        ) : (
+          <form className="smart-key" onSubmit={(e) => { e.preventDefault(); saveKey(); }}>
+            <input
+              className="text-input"
+              type="password"
+              value={keyDraft}
+              onChange={(e) => setKeyDraft(e.target.value)}
+              placeholder="Claude API key"
+              aria-label="Claude API key"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button className="btn" type="submit" disabled={!keyDraft.trim()}>save key</button>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 }
