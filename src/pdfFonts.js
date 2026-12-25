@@ -93,13 +93,18 @@ export const squeezeFor = (originalWidth, standInWidth) =>
 // to the last one's end, so it's spread over the gaps between them).
 export function fitWidth(originalWidth, standInWidth, letters) {
   if (!(originalWidth > 0 && standInWidth > 0)) return { squeeze: 1, track: 0 };
-  if (originalWidth > standInWidth * 1.06 && letters > 1) {
+  // (by half as much again: letter-spaced print. Under that it's a wider
+  // typeface — DejaVu's bold for a stand-in Times, a quarter wider — and
+  // is stretched a little, an eighth at most, not made to fill the room:
+  // spaced out, two changed words in a sentence read as "s i x t y  d a y
+  // s"; stretched all the way, fat. The words after them close up.)
+  if (originalWidth > standInWidth * 1.5 && letters > 1) {
     // (no more than a letter and a half between letters: a wrong reading
     // mustn't fly apart)
     const track = Math.min((originalWidth - standInWidth) / (letters - 1), (standInWidth / letters) * 1.5);
     return { squeeze: 1, track };
   }
-  return { squeeze: squeezeFor(originalWidth, standInWidth), track: 0 };
+  return { squeeze: Math.min(1.125, squeezeFor(originalWidth, standInWidth)), track: 0 };
 }
 
 // How tall a standard font's capitals stand, as a share of its size: a

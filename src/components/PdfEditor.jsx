@@ -241,7 +241,7 @@ function visualOrder(text) {
 // filled with — a word in another colour inside a line of one font (a blue
 // link in a sentence) starts a piece of its own, as a bold word does:
 // one line, it came out all one ink once changed)
-function linesOf(content, inks) {
+function linesOf(content, inks, runs) {
   const lines = [];
   const inkAt = (e, f) => {
     if (!inks) return null;
@@ -257,13 +257,20 @@ function linesOf(content, inks) {
     const [a, b, , , e, f] = item.transform || [];
     const w = item.width;
     if (!inks || !item.str || !(w > 0) || Math.abs(b) > Math.abs(a) * 0.01 || !(a > 0) || typeof document === 'undefined') return [item];
-    const runs = inks.filter(q => Math.abs(q.y - f) < 0.5 && q.x > e - 0.5 && q.x < e + w - 0.5).sort((p, q) => p.x - q.x);
+    // (and the run it starts in, when that begins a little before it — at
+    // a space pdf.js left out: Chromium's lines after a bold or italic word)
+    const size = Math.hypot(item.transform[2], item.transform[3]) || 12;
+    const on = inks.filter(q => Math.abs(q.y - f) < 0.5 && q.x > e - 1.5 * size && q.x < e + w - 0.5).sort((p, q) => p.x - q.x);
+    const lead = on.filter(q => q.x <= e - 0.5);
+    const runs = [...lead.slice(-1), ...on.filter(q => q.x > e - 0.5)];
     const cuts = [];
+    const cols = [runs[0]?.ink || null]; // (each piece's own ink)
+    const leads = [0]; // (the spaces its run starts with, when they aren't in its words)
     const before = []; // (the letters before each cut, spaces apart)
     let cur = null;
     let letters = 0;
     runs.forEach((r) => {
-      if (cur && r.x - e > 0.5 && !sameInk(r.ink, cur)) { cuts.push(r.x - e); before.push(letters); }
+      if (cur && r.x - e > 0.5 && !sameInk(r.ink, cur)) { cuts.push(r.x - e); before.push(letters); cols.push(r.ink); leads.push(r.lead || 0); }
       cur = r.ink;
       letters += r.n || 0;
     });
@@ -281,8 +288,11 @@ function linesOf(content, inks) {
     // (a piece is its words: the spaces at its ends aren't its room — with
     // them, "Visit" was spaced out to fill it and met the link after it)
     const space = (ctx.measureText(' ').width / total) * w;
-    const piece = (str, x0, x1) => {
-      const lead = str.length - str.trimStart().length;
+    const piece = (str, x0, x1, ink, skipped = 0) => {
+      // (parted by counting, its words start at their first letter: the
+      // run's own spaces before it are still room to pass over — without,
+      // "for details." sat a space to the left, against the link)
+      const lead = (str.length - str.trimStart().length) || (counted ? skipped : 0);
       const trail = str.length - str.trimEnd().length;
       if (!str.trim()) return;
       // (`pad`: the room its end spaces took — the save takes the old words
@@ -290,7 +300,7 @@ function linesOf(content, inks) {
       // (as wide as its share of the line's letters: by the cuts alone it
       // came out a few points long, and was spaced out to fill them)
       const own = Math.min(Math.max(0.1, x1 - x0 - (lead + trail) * space), (ctx.measureText(str.trim()).width / total) * w * 1.02);
-      out.push({ ...item, str: str.trim(), width: own, transform: [...item.transform.slice(0, 4), e + x0 + lead * space, f], pad: [lead * space, x1 - x0 - lead * space - own] });
+      out.push({ ...item, str: str.trim(), width: own, transform: [...item.transform.slice(0, 4), e + x0 + lead * space, f], pad: [lead * space, x1 - x0 - lead * space - own], ink });
     };
     cuts.forEach((cut, c) => {
       let k = from;
@@ -309,16 +319,27 @@ function linesOf(content, inks) {
         if (near !== undefined) k = near;
       }
       if (k <= from || k >= chars.length) return;
-      piece(chars.slice(from, k).join(''), fromX, cut);
+      piece(chars.slice(from, k).join(''), fromX, cut, cols[c], leads[c]);
       from = k;
       fromX = cut;
     });
-    piece(chars.slice(from).join(''), fromX, w);
+    piece(chars.slice(from).join(''), fromX, w, cols[cols.length - 1], leads[leads.length - 1]);
     return out;
+  };
+  // Letter-spaced words of several words ("L E T T E R S PA C E D H E A D
+  // I N G" from pdf.js: a space after every letter, the words' own spaces
+  // lost among them) are read back from the page's runs, which have the
+  // real spaces: "LETTER SPACED HEADING". Only when the letters agree.
+  const respaced = (item) => {
+    const tokens = item.str.trim().split(/\s+/);
+    if (!runs || tokens.length < 4 || tokens.filter(t => [...t].length === 1).length / tokens.length < 0.7) return item.str;
+    const [, , , , e, f] = item.transform;
+    const said = runs.filter(q => Math.abs(q.y - f) < 0.5 && q.x > e - 0.5 && q.x < e + (item.width || 0) + 0.5).sort((p, q) => p.x - q.x).map(q => q.t).join('');
+    return said.replace(/\s/g, '') === item.str.replace(/\s/g, '') ? said.replace(/\s+/g, ' ').trim() : item.str;
   };
   content.items.flatMap(parted).forEach((item0, i) => {
     if (!item0.str || item0.dir === 'ttb') return;
-    const item = { ...item0, str: unspaced(printable(item0.str)) };
+    const item = { ...item0, str: unspaced(printable(respaced(item0))) };
     // A space placed on its own (wide word spacing) carries the line on
     // over it, so the next word joins the line instead of starting another
     if (!item.str.trim()) {
@@ -350,7 +371,7 @@ function linesOf(content, inks) {
     const angle = Math.atan2(b, a); // its baseline's direction, in the PDF
     const width = item.width || size * item.str.length * 0.5;
     const last = lines[lines.length - 1];
-    const ink = inkAt(e, f);
+    const ink = item.ink || inkAt(e, f);
     if (last && last.fontName === item.fontName && Math.abs(last.size - size) < size * 0.02 && Math.abs(last.angle - angle) < 0.01
       && !(ink && last.ink && !sameInk(ink, last.ink))) {
       const cos = Math.cos(angle);
@@ -376,9 +397,9 @@ function linesOf(content, inks) {
   return lines;
 }
 
-function itemsOf(page, content, viewport, n, fonts, inks) {
+function itemsOf(page, content, viewport, n, fonts, inks, runs) {
   const items = [];
-  linesOf(content, inks).forEach((item) => {
+  linesOf(content, inks, runs).forEach((item) => {
     const { i, e, f, size, angle } = item;
     const style = content.styles[item.fontName] || {};
     const cos = Math.cos(angle);
@@ -517,6 +538,8 @@ async function picturesOf(page, OPS) {
   const out = [];
   const inks = [];
   out.inks = inks;
+  const runs = [];
+  out.runs = runs;
   let ctm = [1, 0, 0, 1, 0, 0];
   let fill = [0, 0, 0];
   let mode = 0; // text drawn (3, 7: invisible — a searchable scan's words)
@@ -536,12 +559,19 @@ async function picturesOf(page, OPS) {
     // (only a run with letters in it: one this editor blanked on an
     // earlier save — a move as long as its old words — still stood for
     // their colour there, and parted the new words at the old spots)
-    if (fill && mode !== 3 && mode !== 7 && Array.isArray(glyphs) && glyphs.some(g => g && typeof g !== 'number' && !g.isSpace)) {
+    // (its letters as they read; a glyph with no letter of its own counts one)
+    const said = (Array.isArray(glyphs) ? glyphs : []).map(g => (!g || typeof g === 'number' ? '' : g.isSpace ? ' ' : (g.unicode ?? '?'))).join('');
+    // (and how many letters it has, spaces apart: a line is parted between
+    // two runs by counting them — a space isn't one, whether the font
+    // calls it a space or not: Chromium's don't)
+    const n = [...said].filter(ch => /\S/.test(ch)).length;
+    if (mode !== 3 && mode !== 7 && said) {
       const m = compose(ctm, tm);
-      // (and how many letters it has, spaces apart: a line is parted
-      // between two runs by counting them)
-      const n = glyphs.reduce((t, g) => t + (g && typeof g !== 'number' && !g.isSpace ? Math.max(1, [...(g.unicode || '')].filter(ch => /\S/.test(ch)).length) : 0), 0);
-      inks.push({ x: m[4], y: m[5], ink: fill, n });
+      // (every run with what it says, spaces too: letter-spaced words are
+      // read back from them)
+      runs.push({ x: m[4], y: m[5], t: said });
+      // (`lead`: the spaces it starts with — its first letter is that far in)
+      if (fill && n) inks.push({ x: m[4], y: m[5], ink: fill, n, lead: said.length - said.trimStart().length });
     }
     let tx = 0;
     (Array.isArray(glyphs) ? glyphs : []).forEach((g) => {
@@ -1912,7 +1942,7 @@ export default function PdfEditor({ active }) {
         } catch {
           pictures = null;
         }
-        const items = itemsOf(page, content, viewport, n, fonts, pictures?.inks);
+        const items = itemsOf(page, content, viewport, n, fonts, pictures?.inks, pictures?.runs);
         // Lines of text drawn as pictures (an email's header, say)
         // How the PDF's units land on the drawn page (for pictures, new text)
         const pageView = { transform: viewport.transform, width: viewport.width, height: viewport.height };

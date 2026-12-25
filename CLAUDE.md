@@ -222,6 +222,26 @@ Editing in the PDF editor:
   after close up: words that run on). Between two pieces a space, or
   nothing where one starts as the other ends (under 0.1em). In replace
   all: each line's own matches, then phrases down two lines, then these.
+- Tried on a PDF printed by Chromium (subset fonts, a link, justified
+  text, a table; scratch `mk7.mjs`, `e9.mjs`: change, save, open again).
+  What it showed, now put right: the link wasn't parted — its line
+  starts in a run that begins a space earlier, so that run's ink wasn't
+  seen (`parted` takes the run starting just before the line too), and a
+  space counted as a letter (Chromium's fonts don't call it one: `said`,
+  the run's own words, is gone by); a piece parted by counting sat a
+  space to the left when its run starts with spaces (`lead`). Letter-
+  spaced words of several words came as "L E T T E R S PA C E D H E A D
+  I N G": read back from the page's runs, which keep the real spaces
+  (`respaced`, `picturesOf`'s `runs`), when the letters agree. Changed
+  words in a stand-in narrower than the original typeface (Times for
+  DejaVu's bold) were spaced out to fill the old room — "s i x t y  d a
+  y s": `fitWidth` spaces letters out only when the original is half as
+  wide again (letter-spaced print); under that it stretches by an eighth
+  at most, and the words after close up.
+  Left on that PDF: a link's underline is a drawn rule, and stays where
+  the link was when the words before it grow; superscripts and
+  subscripts are pieces of their own that don't run on (their baseline
+  is higher / lower) and read a row off in `allText`.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
