@@ -63,22 +63,27 @@ function baselineOf(css) {
 
 // The paper colour around the words (the most common colour in their box)
 // and the ink colour (a solid stroke's), read from the drawn page.
-function sampleColors(img, box) {
+function sampleColors(img, box, paperOnly = false) {
   const scaleX = img.naturalWidth / 100;
   const scaleY = img.naturalHeight / 100;
   const x = Math.max(0, Math.floor(box.left * scaleX) - 2);
   const y = Math.max(0, Math.floor(box.top * scaleY) - 2);
   const w = Math.min(img.naturalWidth - x, Math.ceil(box.width * scaleX) + 4);
   const h = Math.min(img.naturalHeight - y, Math.ceil(box.height * scaleY) + 4);
-  return colorsIn(img, x, y, w, h);
+  return colorsIn(img, x, y, w, h, paperOnly);
 }
 
 // The same, from a region of any picture or canvas, in its pixels
 // (the counting arrays are kept and wiped, not made anew for every line)
+// (and only the colours met are wiped and gone through after, not all
+// 32,768 each time; `paperOnly`: the ink is known from the PDF itself, so
+// only the paper is looked for. A replace all over 3,600 lines spent 5.5 of
+// its 12 seconds here; the rest is the pages' pictures being decoded.)
 const COUNTS = new Uint32Array(32768);
-const FIRST_AT = new Int32Array(32768);
+const FIRST_AT = new Int32Array(32768).fill(-1);
+const MET = new Uint16Array(32768);
 
-function colorsIn(source, x, y, w, h) {
+function colorsIn(source, x, y, w, h, paperOnly = false) {
   if (w <= 0 || h <= 0) return { bg: [255, 255, 255], ink: [0, 0, 0] };
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -94,21 +99,29 @@ function colorsIn(source, x, y, w, h) {
   // less of their box than the paper does (its edge alone was a table
   // cell's border, and a grey patch)
   const step = w * h > 250000 ? 2 : 1;
-  const counts = COUNTS.fill(0);
-  const firstAt = FIRST_AT.fill(-1);
+  const counts = COUNTS;
+  const firstAt = FIRST_AT;
+  let met = 0;
   for (let j = 0; j < h; j += step) {
     for (let i = 0; i < w; i += step) {
       const k = at4(i, j);
       const key = ((data[k] >> 3) << 10) | ((data[k + 1] >> 3) << 5) | (data[k + 2] >> 3);
-      if (firstAt[key] < 0) firstAt[key] = k;
+      if (firstAt[key] < 0) { firstAt[key] = k; MET[met++] = key; }
       counts[key]++;
     }
   }
+  // (the most common; of two as common, the one with the lower key, as
+  // going through them all in order gave)
   let bestKey = -1;
-  for (let key = 0; key < 32768; key++) if (bestKey < 0 || counts[key] > counts[bestKey]) bestKey = key;
-  const at = firstAt[bestKey];
-  const bg = counts[bestKey] && at >= 0 ? [data[at], data[at + 1], data[at + 2]] : [255, 255, 255];
+  for (let m = 0; m < met; m++) {
+    const key = MET[m];
+    if (bestKey < 0 || counts[key] > counts[bestKey] || (counts[key] === counts[bestKey] && key < bestKey)) bestKey = key;
+  }
+  const at = bestKey < 0 ? -1 : firstAt[bestKey];
+  const bg = at >= 0 ? [data[at], data[at + 1], data[at + 2]] : [255, 255, 255];
+  for (let m = 0; m < met; m++) { counts[MET[m]] = 0; firstAt[MET[m]] = -1; }
   let ink = bg[0] + bg[1] + bg[2] > 382 ? [0, 0, 0] : [255, 255, 255];
+  if (paperOnly) return { bg, ink };
   // How far each inner pixel is from the paper
   const iw = Math.max(0, w - 4);
   const ih = Math.max(0, h - 4);
@@ -126,10 +139,18 @@ function colorsIn(source, x, y, w, h) {
   // The ink: a solid stroke's colour, not the one pixel furthest from the
   // paper (on a scan, a speck far darker than the faded print around it):
   // of the clearly inked pixels, one three quarters of the way to the darkest
-  const inked = [];
-  for (let n = 0; n < dist.length; n++) if (dist[n] >= far * 0.5) inked.push(n);
-  inked.sort((p, q) => dist[p] - dist[q]);
-  const n = inked[Math.floor((inked.length - 1) * 0.75)];
+  // (the distances themselves put in order — numbers alone, quickly — and
+  // the first pixel at the one wanted taken: the pixels were sorted by a
+  // function asked about every pair)
+  let count = 0;
+  for (let n = 0; n < dist.length; n++) if (dist[n] >= far * 0.5) count++;
+  const far2 = new Float32Array(count);
+  let c = 0;
+  for (let n = 0; n < dist.length; n++) if (dist[n] >= far * 0.5) far2[c++] = dist[n];
+  far2.sort();
+  const wanted = far2[Math.floor((count - 1) * 0.75)];
+  let n = 0;
+  while (n < dist.length && dist[n] !== wanted) n++;
   const k = at4((n % iw) + 2, Math.floor(n / iw) + 2);
   ink = [data[k], data[k + 1], data[k + 2]];
   return { bg, ink };
@@ -2137,9 +2158,9 @@ export default function PdfEditor({ active }) {
     const known = edits[item.id] || item.colors;
     if (known) return known;
     try {
-      const seen = sampleColors(imgRefs.current[`${doc.id}-${item.page + 1}`], item.box.sample || item.box);
-      // (the ink as the PDF fills it, when known: exact)
+      // (the ink as the PDF fills it, when known: exact — and not looked for)
       const ink = item.ink || item.annot?.ink;
+      const seen = sampleColors(imgRefs.current[`${doc.id}-${item.page + 1}`], item.box.sample || item.box, !!ink);
       return ink ? { ...seen, ink } : seen;
     } catch {
       return { bg: [255, 255, 255], ink: [0, 0, 0] };

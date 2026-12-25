@@ -251,6 +251,14 @@ Editing in the PDF editor:
   with the box still empty: `stats` on `BoxRow`). Showing the first pages
   as the rest come in was looked at and left: the scan reading and smart
   read take the page list as it is when the PDF opens.
+- Reading a line's colours from its page's picture (`colorsIn`) is most
+  of a long replace all: 3,600 lines over 120 pages took 12.4s, now 7.1s
+  (what's left is each page's picture being decoded once, ~35ms a page).
+  Only the colours met in the box are wiped and gone through (not all
+  32,768 each time); the ink isn't looked for when the PDF says it
+  (`paperOnly`); its distances are put in order as numbers, not the
+  pixels by a function. Every line's colours on five test PDFs (a scan
+  among them) came out the same as before.
 - Replace all over more than 200 lines is done in turns (a frame's worth
   of lines, then the page gets its frame), "replace all" at work meanwhile
   (the button at work) and still one undo step, made once it's all done: a
