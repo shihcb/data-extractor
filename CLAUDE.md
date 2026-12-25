@@ -201,8 +201,10 @@ Editing in the PDF editor:
   so. The save isn't: with a change to save the box is shorter by the
   save's row (`.has-save`, `--box-room: 269px`, its height easing with
   the row opening), so save PDF comes in on screen and the page never
-  scrolls under a finger that's editing. At 320px wide the empty editor
-  scrolls 28px (its row of buttons wraps).
+  scrolls under a finger that's editing. At 320px wide the editor's
+  four icons fit on one line (30px each, 4px apart, under 340px wide: they
+  wrapped onto two), and an input button is never squeezed ("add images"
+  was cut to "add imag" in the 104px middle).
   After its review: the page glides no further than keeps the line the
   panel is opened on (picked, or being typed in) under the tabs with its
   buttons (a line of yours near the box's top was carried off the screen

@@ -2197,6 +2197,31 @@ html.pdf-picking .pdf-page * {
   padding-left: 9px;
   padding-right: 9px;
 }
+/* (never squeezed: on a 320px screen the middle is 104px and "add images"
+   was cut to "add imag" — it reaches over the sides instead, which are
+   out of sight while the box is empty) */
+.box-row .btn.btn-grow {
+  flex-shrink: 0;
+}
+/* A 320px screen: the PDF editor's four icons fit on one line (they went
+   onto two, the row twice as tall): every button in that row 30px wide,
+   4px apart */
+@media (max-width: 340px) {
+  .box-row:has(.box-row-mid .tool-actions > :nth-child(4)) {
+    --button-gap: 4px;
+  }
+  .box-row:has(.box-row-mid .tool-actions > :nth-child(4)) .box-row-side {
+    min-width: calc(60px + var(--button-gap));
+  }
+  .box-row:has(.box-row-mid .tool-actions > :nth-child(4)) .btn-icon:not(.btn-grow) {
+    width: 30px;
+  }
+  .box-row:has(.box-row-mid .tool-actions > :nth-child(4)) .btn.btn-grow {
+    min-width: 30px;
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+}
 .btn-grow-word {
   padding-left: 8px;
 }
