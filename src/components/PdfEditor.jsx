@@ -2915,7 +2915,30 @@ export default function PdfEditor({ active }) {
         } else {
           // Else the closest standard font, squeezed to the original's room
           font = (item.font.face && await getFace(item.font)) || await getFont(standardFontKey(item.font));
-          const safe = encodable(font, drawnText);
+          let safe = encodable(font, drawnText);
+          // Letters the stand-in can't write at all (another script: a
+          // Hebrew line given a new figure the PDF's font hasn't): each
+          // letter the PDF's own font has is written in it, only the rest
+          // in the stand-in — the whole line was saved as "2025 ????? ????"
+          let mixed = null;
+          if (safe.lost && info?.unicode?.data) {
+            const own = await getOriginal(item.fontKey);
+            const ok = own?.embedder?.font;
+            if (ok?.hasGlyphForCodePoint) {
+              const parts = [];
+              let still = false;
+              for (const ch of drawnText) {
+                const space = ch === ' ' || ch === '\u00a0';
+                const mine = !space && ok.hasGlyphForCodePoint(ch.codePointAt(0));
+                const other = space || mine ? { text: ch, lost: false } : encodable(font, ch);
+                still = still || other.lost;
+                const f = space ? null : mine ? own : font;
+                const last = parts[parts.length - 1];
+                if (last && last.font === f) last.text += other.text; else parts.push({ font: f, text: other.text });
+              }
+              if (parts.some(q => q.font === own)) { mixed = parts; safe = { text: drawnText, lost: still }; }
+            }
+          }
           lost = lost || safe.lost;
           // (the old words measured in the stand-in too: any letter it can't
           // write, a minus sign say, threw and the whole save failed)
@@ -2926,7 +2949,19 @@ export default function PdfEditor({ active }) {
           track = fit.track;
           if (safe.text) runs = [{ text: safe.text, along: 0 }];
           newWidth = safe.text ? drawnWidth(font, safe.text, size) * squeeze + track * Math.max(0, [...safe.text].length - 1) : 0;
-          const gaps = gapsIn(safe.text || '');
+          if (mixed) {
+            squeeze = 1;
+            track = 0;
+            runs = [];
+            let pos = 0;
+            mixed.forEach((q) => {
+              if (!q.font) { pos += (info.spaceWidth || 0.278) * size * [...q.text].length; return; }
+              runs.push({ text: q.text, along: pos, font: q.font });
+              pos += q.font === font ? drawnWidth(font, q.text, size) : q.font.widthOfTextAtSize(q.text, size);
+            });
+            newWidth = pos;
+          }
+          const gaps = mixed ? 0 : gapsIn(safe.text || '');
           if (justTo && gaps && newWidth < justTo && newWidth >= justTo * 0.6) {
             // (`Tw` is scaled with the letters: asked for less by as much)
             wordGap = (justTo - newWidth) / gaps / squeeze;
@@ -3050,7 +3085,7 @@ export default function PdfEditor({ active }) {
         }
         // (the PDF's own upright letters, slanted as the page had them)
         const sheared = original && item.slant ? { ySkew: degrees(12) } : null;
-        runs.forEach((r) => page.drawText(r.text, { ...at(r.along), size, font, color: color(inkOf(edit, edit.style)), rotate: turn, ...sheared }));
+        runs.forEach((r) => page.drawText(r.text, { ...at(r.along), size, font: r.font || font, color: color(inkOf(edit, edit.style)), rotate: turn, ...sheared }));
         if (spaced) page.pushOperators(popGraphicsState());
         // Underlined / struck through: a bar as long as the words
         if (newWidth > 0) {

@@ -425,6 +425,16 @@ Editing in the PDF editor:
   (scratch `mkrl4.py`, `e17.mjs`): replace all changes the header on
   every page and the body in one undo step, the page numbers stay, and
   `pdftotext` reads the saved file right.
+- Letters the stand-in can't write at all (another script): when a
+  changed line needs a letter the PDF's font hasn't and the stand-in
+  would lose others ("?"), each letter the PDF's own font has is written
+  in it and only the rest in the stand-in (`mixed`, in the save; runs
+  carry their own `font`). A Hebrew line whose "2024" was made "2025"
+  (the subset had no 5) was saved as "2025 ????? ????"; now its words
+  stay. Letters neither has are still "?", with the toast. "Office" →
+  "Official" in the PDF's own font: written and read back right
+  (scratch `e18.mjs`). "replace" changes every match on the line it's
+  on (the line is what's marked), not one of two.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
