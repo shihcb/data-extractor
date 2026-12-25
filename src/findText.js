@@ -17,6 +17,10 @@ const GONE = /[­​-‍⁠﻿]|\p{M}/u; // soft hyphen, zero-width, accents
 
 // One letter as it's compared (lowercase, its accents off, ligatures spread)
 function plain(ch) {
+  // (a plain letter is itself: taken apart and put through five patterns,
+  // every letter of every line on every draw of a long PDF — 3,700 lines —
+  // took ~190ms a draw while the find box was open)
+  if (ch < '\u0080') return ch === '`' ? "'" : ch.toLowerCase();
   return ch
     .normalize('NFKD')
     .replace(QUOTE1, "'")

@@ -3534,9 +3534,22 @@ export default function PdfEditor({ active }) {
   const findKey = findOpen && doc ? findText : '';
   const [wholeWords, setWholeWords] = useState(false); // only where the words stand whole
   const matches = new Set();
+  // (what's been asked of a line's words is kept while the same words are
+  // looked for: every line was gone through again on every draw — each
+  // key, each Enter, each frame of a drag — ~60ms a draw for 3,700 lines)
+  const asked = useRef({ key: null, whole: false, plain: new Map(), ocr: new Map() });
+  if (asked.current.key !== findKey || asked.current.whole !== wholeWords) asked.current = { key: findKey, whole: wholeWords, plain: new Map(), ocr: new Map() };
   if (findKey.trim()) {
     doc.pages.forEach(p => p.items.forEach((item) => {
-      if (findIn(textOf(item), findKey, { ocr: ocrRead(item), whole: wholeWords }).length) matches.add(item.id);
+      const text = textOf(item);
+      const ocr = ocrRead(item);
+      const seen = ocr ? asked.current.ocr : asked.current.plain;
+      let hit = seen.get(text);
+      if (hit === undefined) {
+        hit = findIn(text, findKey, { ocr, whole: wholeWords }).length > 0;
+        seen.set(text, hit);
+      }
+      if (hit) matches.add(item.id);
     }));
   }
   // A phrase of several words that runs from one line's end onto the next
