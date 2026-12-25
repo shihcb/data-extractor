@@ -4278,6 +4278,10 @@ export default function PdfEditor({ active }) {
   const findKey = findOpen && doc ? findText : '';
   const [wholeWords, setWholeWords] = useState(false); // only where the words stand whole
   const matches = new Set();
+  // (how many times the words are there — what the stats say: a line
+  // holding them twice is two, a phrase wrapped over two lines one. By
+  // lines marked, 61 names on three pages were "matches 75".)
+  let found = 0;
   // (what's been asked of a line's words is kept while the same words are
   // looked for: every line was gone through again on every draw — each
   // key, each Enter, each frame of a drag — ~60ms a draw for 3,700 lines)
@@ -4290,10 +4294,10 @@ export default function PdfEditor({ active }) {
       const seen = ocr ? asked.current.ocr : asked.current.plain;
       let hit = seen.get(text);
       if (hit === undefined) {
-        hit = findIn(text, findKey, { ocr, whole: wholeWords }).length > 0;
+        hit = findIn(text, findKey, { ocr, whole: wholeWords }).length;
         seen.set(text, hit);
       }
-      if (hit) matches.add(item.id);
+      if (hit) { matches.add(item.id); found += hit; }
     }));
   }
   // A phrase of several words that runs from one line's end onto the next
@@ -4331,6 +4335,7 @@ export default function PdfEditor({ active }) {
         });
         if (b && replaceAcross(textOf(a), textOf(b), findKey, '', { ocr: ocrRead(a) || ocrRead(b), whole: wholeWords })) {
           spans.push({ a, b });
+          found += 1;
           matches.add(a.id);
           matches.add(b.id);
         }
@@ -4353,6 +4358,7 @@ export default function PdfEditor({ active }) {
       }
       if (!hits.length) return;
       rowSpans.push({ ...row, hits: hits.length });
+      found += hits.length;
       hits.forEach(([i, j]) => { for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
     }));
   }
@@ -4370,10 +4376,10 @@ export default function PdfEditor({ active }) {
         const key = (ocrRead(item) ? '1' : '0') + text;
         let hit = seen.get(key);
         if (hit === undefined) {
-          hit = findIn(text, findKey, { ocr: ocrRead(item), whole: wholeWords, loose: true }).length > 0;
+          hit = findIn(text, findKey, { ocr: ocrRead(item), whole: wholeWords, loose: true }).length;
           seen.set(key, hit);
         }
-        if (hit) matches.add(item.id);
+        if (hit) { matches.add(item.id); found += hit; }
       });
       rowsOf(p.items).forEach((row) => {
         const parts = row.items.map(textOf);
@@ -4385,6 +4391,7 @@ export default function PdfEditor({ active }) {
         }
         if (!hits.length) return;
         rowSpans.push({ ...row, hits: hits.length });
+        found += hits.length;
         hits.forEach(([i, j]) => { for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
       });
     });
@@ -5285,7 +5292,7 @@ export default function PdfEditor({ active }) {
           pages <Count value={doc ? doc.pages.length : 0} /> · texts <Count value={textCount} /> · changes <Count value={editCount} />
           {/* While find is open: how many lines hold the words (the word slide) */}
           {/* ("close matches": none as typed, these with spaces and punctuation left out) */}
-          <SlideText show={!!doc && findOpen}>{'\u00a0· '}<SlideText show={nearly}>{'close\u00a0'}</SlideText>{'matches\u00a0'}<Count value={matches.size} /></SlideText>
+          <SlideText show={!!doc && findOpen}>{'\u00a0· '}<SlideText show={nearly}>{'close\u00a0'}</SlideText>{'matches\u00a0'}<Count value={found} /></SlideText>
           {/* While scanned pages are read: how many are still to come */}
           {/* Lines read off a scan that may be misread (underlined on the page) */}
           <SlideText show={!!doc && unsureCount > 0}>{'\u00a0· to check\u00a0'}<Count value={unsureCount} /></SlideText>

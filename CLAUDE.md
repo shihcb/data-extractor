@@ -417,6 +417,14 @@ Editing in the PDF editor:
   its edge), is it set smaller as well (`roomFor`'s `soft` / `hard`). A
   sentence made longer ran on through the margin to the paper's edge;
   held to the margin by size too, a short label near it came out tiny.
+- "· matches N" is how many times the words are there (`found`): a line
+  holding them twice is two, a phrase wrapped over two lines or running
+  over several pieces one. It counted the lines marked: 61 names over
+  three pages (14 of them wrapped) were "matches 75". Checked on a
+  three-page ReportLab report with a header, "Page N of 3" and footnotes
+  (scratch `mkrl4.py`, `e17.mjs`): replace all changes the header on
+  every page and the body in one undo step, the page numbers stay, and
+  `pdftotext` reads the saved file right.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
