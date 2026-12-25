@@ -3933,13 +3933,47 @@ export default function PdfEditor({ active }) {
       hits.forEach(([i, j]) => { for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
     }));
   }
+  // Nothing found as typed: once more with spaces and punctuation left out
+  // of the comparing (three letters or numbers at least) — a code typed
+  // without its spaces, a phrase without its brackets, a date with other
+  // marks between its numbers. Said in the stats: "close matches".
+  let nearly = false;
+  if (findKey.trim() && !matches.size && fold(findKey, { loose: true }).s.length >= 3) {
+    const seen = asked.current.loose || (asked.current.loose = new Map());
+    const seenRows = asked.current.looseRows || (asked.current.looseRows = new Map());
+    doc.pages.forEach((p) => {
+      p.items.forEach((item) => {
+        const text = textOf(item);
+        const key = (ocrRead(item) ? '1' : '0') + text;
+        let hit = seen.get(key);
+        if (hit === undefined) {
+          hit = findIn(text, findKey, { ocr: ocrRead(item), whole: wholeWords, loose: true }).length > 0;
+          seen.set(key, hit);
+        }
+        if (hit) matches.add(item.id);
+      });
+      rowsOf(p.items).forEach((row) => {
+        const parts = row.items.map(textOf);
+        const key = parts.join('\u0001');
+        let hits = seenRows.get(key);
+        if (hits === undefined) {
+          hits = alongHits(parts, findKey, { ocr: row.items.some(ocrRead), whole: wholeWords, loose: true }, row.seps);
+          seenRows.set(key, hits);
+        }
+        if (!hits.length) return;
+        rowSpans.push({ ...row, hits: hits.length });
+        hits.forEach(([i, j]) => { for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
+      });
+    });
+    nearly = matches.size > 0;
+  }
   const putRow = (next, row) => {
     const now = (q) => next[q.id]?.text ?? q.str;
     // (once for each place it crossed: a replacement holding the words
     // looked for would be found there again, for good)
     for (let n = 0; n < row.hits; n++) {
       const parts = row.items.map(now);
-      const done = replaceAlong(parts, findText, replaceText, { ocr: row.items.some(ocrRead), whole: wholeWords }, row.seps);
+      const done = replaceAlong(parts, findText, replaceText, { ocr: row.items.some(ocrRead), whole: wholeWords, loose: nearly }, row.seps);
       if (!done) return;
       done.parts.forEach((t, i) => { if (t !== parts[i]) putText(next, row.items[i], t); });
     }
@@ -3953,7 +3987,7 @@ export default function PdfEditor({ active }) {
   };
   const putSpan = (next, { a, b }) => {
     const now = (q) => next[q.id]?.text ?? q.str;
-    const done = replaceAcross(now(a), now(b), findText, replaceText, { ocr: ocrRead(a) || ocrRead(b), whole: wholeWords });
+    const done = replaceAcross(now(a), now(b), findText, replaceText, { ocr: ocrRead(a) || ocrRead(b), whole: wholeWords, loose: nearly });
     if (!done) return;
     putText(next, a, done.a);
     putText(next, b, done.b);
@@ -4027,7 +4061,7 @@ export default function PdfEditor({ active }) {
     // (its own matches first, then a phrase running onto the next line or
     // from the one before: the other way round, a replacement holding the
     // words looked for — "John Smith" → "John Smith Jr" — went in twice)
-    putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords }));
+    putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords, loose: nearly }));
     const mine = spans.filter(sp => sp.a.id === item.id || sp.b.id === item.id);
     mine.forEach(sp => putSpan(next, sp));
     // (and one running along its row, over the pieces beside it)
@@ -4084,7 +4118,7 @@ export default function PdfEditor({ active }) {
     try {
       let since = performance.now();
       for (const item of todo) {
-        putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords }));
+        putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords, loose: nearly }));
         if (slow && performance.now() - since > 30) {
           await new Promise((r) => { setTimeout(r); });
           if (docRef.current !== at) return; // (its PDF closed meanwhile)
@@ -4789,7 +4823,8 @@ export default function PdfEditor({ active }) {
         <div className="tool-meta tool-stats" aria-live="polite">
           pages <Count value={doc ? doc.pages.length : 0} /> · texts <Count value={textCount} /> · changes <Count value={editCount} />
           {/* While find is open: how many lines hold the words (the word slide) */}
-          <SlideText show={!!doc && findOpen}>{'\u00a0· matches\u00a0'}<Count value={matches.size} /></SlideText>
+          {/* ("close matches": none as typed, these with spaces and punctuation left out) */}
+          <SlideText show={!!doc && findOpen}>{'\u00a0· '}<SlideText show={nearly}>{'close\u00a0'}</SlideText>{'matches\u00a0'}<Count value={matches.size} /></SlideText>
           {/* While scanned pages are read: how many are still to come */}
           {/* Lines read off a scan that may be misread (underlined on the page) */}
           <SlideText show={!!doc && unsureCount > 0}>{'\u00a0· to check\u00a0'}<Count value={unsureCount} /></SlideText>

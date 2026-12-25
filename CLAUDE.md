@@ -222,6 +222,17 @@ Editing in the PDF editor:
   after close up: words that run on). Between two pieces a space, or
   nothing where one starts as the other ends (under 0.1em). In replace
   all: each line's own matches, then phrases down two lines, then these.
+- Close matches: when the words as typed are nowhere in the PDF (no
+  line, no phrase down two lines or along a row), they're looked for once
+  more with spaces and punctuation left out of the comparing on both
+  sides (`loose` in findText.js's `fold` / `findIn`; three letters or
+  numbers at least): a code typed without its spaces ("GB29NWBK" finds
+  "GB29 NWBK 6016…"), a phrase without its brackets ("Hosting 12 months"
+  finds "Hosting (12 months)" — the bracket shut right after the stretch
+  goes with it), a date with other marks ("12.03.2024" finds
+  "12/03/2024"). The stats say "· close matches N" ("close" sliding in:
+  the word slide), and replace swaps the stretch found for the words as
+  typed. Never when anything matches as typed.
 - A word the page broke with a hyphen at a line's end ("…the infor-" /
   "mation architecture") is found whole ("information", alone or in a
   phrase; both lines marked) and replaced across the two (`brokenWord` in

@@ -15,6 +15,7 @@ const DASH = /[‐-―−﹘﹣－]/g;
 const SPACE = /[\s  -   　]/;
 const GONE = /[­​-‍⁠﻿]|\p{M}/u; // soft hyphen, zero-width, accents
 
+const WORD_CHAR = /[\p{L}\p{N}]/u;
 const THOUSANDS = /[,'’\u00a0\u2009\u202f]/;
 const DIGIT = /[0-9]/;
 
@@ -42,7 +43,7 @@ const ocrLetter = (c) => (c === '0' ? 'o' : '1il|!'.includes(c) ? 'l' : c);
 // `text` as it's compared, with where each of its letters came from
 // (`from[k]` is the original index of folded letter k; `to[k]` the index
 // just past it)
-export function fold(text, { ocr = false } = {}) {
+export function fold(text, { ocr = false, loose = false } = {}) {
   let s = '';
   const from = [];
   const to = [];
@@ -62,13 +63,15 @@ export function fold(text, { ocr = false } = {}) {
     }
     if (SPACE.test(ch)) {
       // A run of spaces is one; in OCR'd words, none at all
-      if (!ocr && !lastSpace) { s += ' '; from.push(i); to.push(end); }
+      if (!ocr && !loose && !lastSpace) { s += ' '; from.push(i); to.push(end); }
       lastSpace = true;
       i = end;
       continue;
     }
     for (const c of plain(ch)) {
       if (GONE.test(c)) continue;
+      // (`loose`: only letters and numbers are compared — see findIn)
+      if (loose && !WORD_CHAR.test(c)) continue;
       // In OCR'd words a letter read for a pair (and the other way round)
       // is spread into the pair: "m" as "rn", "w" as "vv" — both sides fold
       // the same way, so either reading matches. (The pair made one letter,
@@ -91,11 +94,15 @@ export function fold(text, { ocr = false } = {}) {
 // text, left to right, not overlapping. Empty when nothing is looked for.
 // (`whole`: only where it stands as whole words — not "in" inside
 // "invoice", nor "12" inside "2012")
-const WORD_CHAR = /[\p{L}\p{N}]/u;
-export function findIn(text, query, { ocr = false, whole = false } = {}) {
-  const q = fold(query, { ocr }).s;
+// (`loose`: spaces and punctuation don't count, on either side — a code
+// typed without its spaces finds it with them ("GB29NWBK" in "GB29 NWBK
+// 6016"), "Hosting 12 months" finds "Hosting (12 months)", "12.03.2024"
+// finds "12/03/2024". The editor tries it only when the words as typed
+// are nowhere in the PDF, and says so: "close matches".)
+export function findIn(text, query, { ocr = false, whole = false, loose = false } = {}) {
+  const q = fold(query, { ocr, loose }).s;
   if (!q || !text) return [];
-  const t = fold(text, { ocr });
+  const t = fold(text, { ocr, loose });
   const out = [];
   for (let k = t.s.indexOf(q); k !== -1;) {
     // (its neighbours in the text itself: folded for a scan, the spaces
@@ -114,7 +121,18 @@ export function findIn(text, query, { ocr = false, whole = false } = {}) {
     // "ß" — replaced, the letter was swapped for the new words twice)
     const again = out.length > 0 && a < out[out.length - 1][1];
     if (inside || split || again) { k = t.s.indexOf(q, k + 1); continue; }
-    out.push([a, b]);
+    // (loose: a bracket opened inside the stretch and shut right after it
+    // goes with it — "Hosting (12 months)" was left its ")")
+    let end = b;
+    if (loose) {
+      const inside = text.slice(a, b);
+      for (const [open, shut] of ['()', '[]', '{}', '“”', '""']) {
+        const opened = inside.split(open).length - 1;
+        const closed = open === shut ? 0 : inside.split(shut).length - 1;
+        if (text[end] === shut && (open === shut ? opened % 2 === 1 : opened > closed)) end++;
+      }
+    }
+    out.push([a, end]);
     k = t.s.indexOf(q, k + q.length);
   }
   return out;
