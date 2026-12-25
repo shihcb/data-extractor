@@ -148,7 +148,7 @@ function ConvertImages({ active }) {
     const loaded = await Promise.all(files.map(async (file) => {
       const url = URL.createObjectURL(file);
       try {
-        const img = await loadImage(url);
+        const img = await loadImage(url, { decode: false });
         const thumb = await makeThumb(img, file);
         const details = await readDetails(file);
         return { id: nextId++, file, url, thumb, img, w: img.naturalWidth, h: img.naturalHeight, ...details };

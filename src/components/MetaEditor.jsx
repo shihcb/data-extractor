@@ -185,7 +185,7 @@ export default function MetaEditor({ active }) {
           wrongKind++;
           return null;
         }
-        const img = await loadImage(url);
+        const img = await loadImage(url, { decode: false });
         // Drawn small once nothing's moving (heavy work on the page's thread)
         await whenStill();
         const thumb = await makeThumb(img, file);

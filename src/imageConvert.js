@@ -17,13 +17,16 @@ const IOS = typeof navigator !== 'undefined'
 const MAX_PIXELS = IOS ? 16777216 : 64e6;
 const MAX_SIDE = 16384;
 
-export function loadImage(url) {
+export function loadImage(url, { decode = true } = {}) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.decoding = 'async';
-    // Decoded off the main thread before it's used, so drawing it later
-    // (preview, slide-in) doesn't stall a frame
-    img.onload = () => (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(img));
+    // Decoded off the main thread before it's used, so drawing it right
+    // away (the QR scan) doesn't stall a frame. Not the photos of the image
+    // converter and the metadata editor (`decode: false`): they're drawn
+    // only at a save, if at all, and a camera roll's worth decoded at once
+    // is 48MB a 12MP photo, all of them together as they come in
+    img.onload = () => (decode && img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => resolve(img));
     img.onerror = () => reject(new Error('could not open image'));
     img.src = url;
   });

@@ -975,7 +975,10 @@ Rules that keep it smooth (each was a real bug):
   only the width asked for, so a browser that doesn't turn the file as the
   photo says is told by the shape and the picture is used instead). From
   the picture, each big photo was decoded again on the page's thread: 16
-  photos of 12MP held it still for 0.7s (now two 70ms pieces). And the
+  photos of 12MP held it still for 0.7s. Nor are those photos decoded as
+  they come in (`loadImage(url, { decode: false })`: they're drawn only at
+  a save; 48MB a 12MP photo, all at once): 24 of them were on screen after
+  1.6s with a 1.2s frame, now 0.5s and no frame over 50ms. And the
   add button is at work meanwhile, in PDF tools too (the button at work,
   `useLate`: only once the reading has lasted 250ms — a spinner for work
   done at once flickered in and out).
