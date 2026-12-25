@@ -963,7 +963,10 @@ Files out and updates:
   more tap opens it. Cancelled, a button doesn't turn green.
 - PDF tools: every page of one file → that file rearranged in place (forms,
   outline stay); otherwise each file's pages copied in one go (shared fonts
-  and pictures once). Pages left out are never kept in the file.
+  and pictures once), their form fields listed again in the new file (a
+  merged or split form stayed drawn but couldn't be filled in; of two
+  files' fields with one name the first is kept). Pages left out are never
+  kept in the file.
 - The service worker serves /assets/ (hashed) from its cache first, never
   lets a 404 or a web page replace a good copy, keeps the previous build's
   cache for open tabs, and keeps cmaps / OCR files in `toolbox-runtime`.

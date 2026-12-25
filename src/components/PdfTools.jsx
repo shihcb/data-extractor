@@ -223,7 +223,7 @@ export default function PdfTools({ active }) {
 
   // One PDF from these pages, in this order, with their rotations
   const buildPdf = async (list) => {
-    const { PDFDocument, PDFName, degrees } = await loadPdfLib();
+    const { PDFDocument, PDFName, PDFRef, PDFDict, PDFObjectCopier, degrees } = await loadPdfLib();
     const turned = (page, p) => {
       const turn = ((p.rotation % 360) + 360) % 360;
       if (turn) page.setRotation(degrees((page.getRotation().angle + turn) % 360));
@@ -273,6 +273,55 @@ export default function PdfTools({ active }) {
       const copy = copies.get(p.srcId)[k];
       turned(copy, p);
       out.addPage(copy);
+    }
+    // Their form fields come with them: copied, the boxes were still drawn
+    // with what was typed in them, but the file no longer listed them as
+    // fields — a merged or split form couldn't be filled in any more. Each
+    // box's field (the top of its chain) is listed again; of two files'
+    // fields with one name, the first is kept (one name is one field).
+    const key = (k) => PDFName.of(k);
+    const fields = [];
+    const listed = new Set();
+    const named = new Set();
+    out.getPages().forEach((page) => {
+      const annots = page.node.Annots();
+      for (let i = 0; i < (annots?.size() || 0); i++) {
+        let ref = annots.get(i);
+        if (!(ref instanceof PDFRef)) continue;
+        let dict = out.context.lookup(ref);
+        if (!(dict instanceof PDFDict) || dict.get(key('Subtype')) !== key('Widget')) continue;
+        for (let up = 0; up < 20; up++) {
+          const parent = dict.get(key('Parent'));
+          const above = parent instanceof PDFRef ? out.context.lookup(parent) : null;
+          if (!(above instanceof PDFDict)) break;
+          ref = parent;
+          dict = above;
+        }
+        const name = dict.lookup(key('T'));
+        if (!name || listed.has(ref.toString())) continue;
+        listed.add(ref.toString());
+        const said = name.decodeText ? name.decodeText() : String(name);
+        if (named.has(said)) continue;
+        named.add(said);
+        fields.push(ref);
+      }
+    });
+    if (fields.length) {
+      const form = out.context.obj({ Fields: fields });
+      // (what its fields are written in — their fonts and default look —
+      // from the first file that says: a viewer needs them to redraw a box
+      // that's typed in)
+      for (const id of wanted.keys()) {
+        const lib = sources.current.get(id).lib;
+        const from = lib.catalog.lookup(key('AcroForm'));
+        if (!(from instanceof PDFDict)) continue;
+        const copier = PDFObjectCopier.for(lib.context, out.context);
+        ['DR', 'DA', 'Q'].forEach((k) => {
+          const v = from.get(key(k));
+          if (v && !form.has(key(k))) form.set(key(k), copier.copy(v));
+        });
+      }
+      out.catalog.set(key('AcroForm'), out.context.register(form));
     }
     return new Blob([await out.save()], { type: 'application/pdf' });
   };
