@@ -872,6 +872,12 @@ side still scrolls to reach the buttons); its text scrolls inside its box,
 which goes down to 120px to fit.
 
 Rules that keep it smooth (each was a real bug):
+- What's put away when it isn't in use: the QR camera as the page is
+  hidden (another app, another browser tab: it went on filming behind
+  it); the scan reader's worker after three minutes with nothing read
+  (`restLater` in ocr.js: tens of MB kept for as long as the page was
+  open after one scan; the next read starts a fresh one); an image kept
+  only for an undo keeps its file, not its decoded copy.
 - Idle, the app asks for no frames and runs no timers or animations, in
   any tab (checked in 20 states). The spinners in the save buttons' shut
   rooms turned for good out of sight; they turn only while their button is

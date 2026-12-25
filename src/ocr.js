@@ -109,7 +109,27 @@ function ocrWorker() {
 // whole page): a page read and a line read can't mix their settings
 let queue = Promise.resolve();
 let mode = null;
+// The reader is put away once nothing's been read for three minutes: its
+// worker (the engine and a language's data, tens of MB) was kept for as
+// long as the page stayed open after a single scan. The next read starts
+// a fresh one (its files are saved by then: a second or two).
+const REST_MS = 180000;
+let restTimer = null;
+function restLater() {
+  clearTimeout(restTimer);
+  restTimer = setTimeout(() => {
+    queue = queue.then(async () => {
+      const going = workerPromise;
+      if (!going) return;
+      workerPromise = null;
+      mode = null;
+      workerLang = 'eng';
+      (await going).terminate();
+    }).catch(() => {});
+  }, REST_MS);
+}
 function read(canvas, psm) {
+  clearTimeout(restTimer);
   const run = queue.then(async () => {
     const worker = await ocrWorker();
     try {
@@ -138,6 +158,7 @@ function read(canvas, psm) {
     }
   });
   queue = run.catch(() => {});
+  queue.then(restLater);
   return run;
 }
 
