@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { ArrowDown, CopyPlus, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, ScanSearch, Search, Sparkles, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress, readingIn } from '../ocr';
-import { findIn, replaceIn, replaceAcross } from '../findText';
+import { BREAK, fold, findIn, replaceIn, replaceAcross } from '../findText';
 import { removeText } from '../pdfText';
 import { baseName, canvasToBlob, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
 import { MOTION, MOTION_MS, canAnimate, motionEase, prefersReducedMotion } from '../motion';
@@ -3594,7 +3594,11 @@ export default function PdfEditor({ active }) {
   // line's start (a name, an address wrapped by the page): both lines hold
   // it, and it's replaced across the two
   const spans = [];
-  if (/\S\s+\S/.test(findKey.trim())) {
+  // (or a word the page broke with a hyphen at a line's end: "infor-" /
+  // "mation" is found as "information")
+  const severalWords = /\S\s+\S/.test(findKey.trim());
+  const brokenAt = findKey.trim() ? doc.pages.some(p => p.items.some(q => BREAK.test(textOf(q).trimEnd()))) : false;
+  if (severalWords || brokenAt) {
     const firstWord = findKey.trim().split(/\s+/)[0];
     doc.pages.forEach((p) => {
       const rows = p.items.filter(q => q.box && textOf(q).trim());
@@ -3602,7 +3606,11 @@ export default function PdfEditor({ active }) {
         // (only a line whose end could start the phrase: asked of every
         // pair on every draw, a long PDF's find box lagged)
         const tail = textOf(a).slice(-(findKey.length + 4));
-        if (!findIn(tail, firstWord, { ocr: ocrRead(a) }).length) return;
+        // (a broken word's first half must be in what's looked for)
+        const end = textOf(a).trimEnd();
+        const half = BREAK.test(end) ? fold(end.slice(0, -1).split(/\s+/).pop(), { ocr: ocrRead(a) }).s : '';
+        const broken = !!half && fold(findKey, { ocr: ocrRead(a) }).s.includes(half);
+        if (!broken && !(severalWords && findIn(tail, firstWord, { ocr: ocrRead(a) }).length)) return;
         // The line under it: the nearest one lower down (not far) that lies
         // under it sideways too — not the next in reading order: in a table
         // or two columns that's the cell beside it, and a row's last cell

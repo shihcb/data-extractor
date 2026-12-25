@@ -15,6 +15,9 @@ const DASH = /[‐-―−﹘﹣－]/g;
 const SPACE = /[\s  -   　]/;
 const GONE = /[­​-‍⁠﻿]|\p{M}/u; // soft hyphen, zero-width, accents
 
+const THOUSANDS = /[,'’\u00a0\u2009\u202f]/;
+const DIGIT = /[0-9]/;
+
 // One letter as it's compared (lowercase, its accents off, ligatures spread)
 function plain(ch) {
   // (a plain letter is itself: taken apart and put through five patterns,
@@ -48,6 +51,15 @@ export function fold(text, { ocr = false } = {}) {
     const cp = text.codePointAt(i);
     const ch = String.fromCodePoint(cp);
     const end = i + ch.length;
+    // A number's thousands are one number however they're set apart
+    // ("1250" finds "1,250.00", "11 345,49" and "1'250'000", and the
+    // other way round): a comma, an apostrophe or a narrow / no-break
+    // space between digits, with exactly three digits after it
+    if (THOUSANDS.test(ch) && i > 0 && DIGIT.test(text[i - 1]) && DIGIT.test(text[end] || '') && DIGIT.test(text[end + 1] || '')
+      && DIGIT.test(text[end + 2] || '') && !DIGIT.test(text[end + 3] || '')) {
+      i = end;
+      continue;
+    }
     if (SPACE.test(ch)) {
       // A run of spaces is one; in OCR'd words, none at all
       if (!ocr && !lastSpace) { s += ' '; from.push(i); to.push(end); }
@@ -90,7 +102,10 @@ export function findIn(text, query, { ocr = false, whole = false } = {}) {
     // are gone and every word stood inside another)
     const a = t.from[k];
     const b = t.to[k + q.length - 1];
-    const inside = whole && ((a > 0 && WORD_CHAR.test(text[a - 1]) && WORD_CHAR.test(q[0]))
+    // (a number's thousands are part of it: "250" isn't whole in "1,250")
+    const numBefore = DIGIT.test(q[0]) && THOUSANDS.test(text[a - 1] || '') && DIGIT.test(text[a - 2] || '');
+    const numAfter = DIGIT.test(q[q.length - 1]) && THOUSANDS.test(text[b] || '') && /^\d{3}(?!\d)/.test(text.slice(b + 1));
+    const inside = whole && ((a > 0 && WORD_CHAR.test(text[a - 1]) && WORD_CHAR.test(q[0])) || numBefore || numAfter
       || (b < text.length && WORD_CHAR.test(text[b]) && WORD_CHAR.test(q[q.length - 1])));
     // (nor, in OCR'd words, from half-way through a letter spread in two:
     // "no" isn't in "more" for the "rn" its "m" is compared as)
@@ -111,6 +126,12 @@ export function findIn(text, query, { ocr = false, whole = false } = {}) {
 // heading in capitals was otherwise left with small letters in it. Typed
 // with a capital anywhere ("Sum", "iPhone"), it goes in as typed.
 export function cased(replacement, was) {
+  // A number typed plain takes the thousands of the one it replaces:
+  // "1250" → "1300" makes "1,250.00" "1,300.00" (and "1'250" "1'300")
+  // (its decimals after it, if it has them: "12000.00" → "12,000.00")
+  const sep = /^\d{1,3}([,'’\u00a0\u2009\u202f])\d{3}(?:\1\d{3})*(?:[.,]\d+)?$/.exec(was);
+  const num = sep && /^(\d{4,})([.,]\d+)?$/.exec(replacement);
+  if (num && !(num[2] && num[2][0] === sep[1])) return num[1].replace(/\B(?=(\d{3})+$)/g, sep[1]) + (num[2] || '');
   if (!replacement || replacement !== replacement.toLowerCase() || replacement === replacement.toUpperCase()) return replacement;
   const letters = was.match(/\p{L}/gu) || [];
   if (!letters.length) return replacement;
@@ -137,6 +158,38 @@ export function replaceIn(text, query, replacement, opts) {
   return out + text.slice(at);
 }
 
+// A word the page broke with a hyphen at a line's end ("… the infor-" /
+// "mation architecture"): found whole ("information"), alone or in a
+// phrase, and replaced across the two lines — what replaces it goes where
+// the word began, the hyphen gone. A hyphen of the word's own ("state-" /
+// "of-the-art") is kept in the comparing.
+export const BREAK = /\p{L}[-‐\u00ad]$/u;
+function brokenWord(a, b, query, replacement, opts) {
+  const head = a.trimEnd();
+  const tail = b.trimStart();
+  if (!BREAK.test(head) || !/^\p{L}/u.test(tail)) return null;
+  for (const start of [head.slice(0, -1), head]) {
+    const joined = start + tail;
+    const cut = start.length;
+    const hit = findIn(joined, query, opts).find(([s, e]) => s < cut && e > cut);
+    if (!hit) continue;
+    const [s, e] = hit;
+    const was = joined.slice(s, e);
+    const words = (t) => t.trim().split(/\s+/).filter(Boolean);
+    const onFirst = words(joined.slice(s, cut)).length;
+    const put = words(cased(replacement, was));
+    const shared = put.length === words(was).length && onFirst > 0 && onFirst < put.length;
+    const first = shared ? put.slice(0, onFirst).join(' ') : put.join(' ');
+    const second = shared ? put.slice(onFirst).join(' ') : '';
+    const rest = joined.slice(e);
+    return {
+      a: (joined.slice(0, s) + first).trimEnd(),
+      b: (second + (second && rest && !/^[\s.,;:!?)\]]/.test(rest) ? ' ' : '') + rest).trimStart(),
+    };
+  }
+  return null;
+}
+
 // A phrase that runs from the end of one line onto the start of the next
 // ("… 41 Queen" / "Street, London"): where it is, and the two lines with
 // it replaced. The replacement is shared out as the phrase was when it has
@@ -146,7 +199,7 @@ export function replaceAcross(a, b, query, replacement, opts) {
   if (!a || !b) return null;
   const joined = `${a} ${b}`;
   const hit = findIn(joined, query, opts).find(([s, e]) => s < a.length && e > a.length + 1);
-  if (!hit) return null;
+  if (!hit) return brokenWord(a, b, query, replacement, opts);
   const [s, e] = hit;
   const was = joined.slice(s, e);
   const words = (t) => t.trim().split(/\s+/).filter(Boolean);

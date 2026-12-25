@@ -162,6 +162,21 @@ Editing in the PDF editor:
   other way round), and "replace" goes on past both lines of a phrase.
   Two columns, "New" / "York…" wrapped in the left one and "New" ending a
   line of the right: only the left pair is found and replaced.
+- A word the page broke with a hyphen at a line's end ("…the infor-" /
+  "mation architecture") is found whole ("information", alone or in a
+  phrase; both lines marked) and replaced across the two (`brokenWord` in
+  findText.js, through `replaceAcross`): the new words where it began, the
+  hyphen gone; a hyphen of the word's own ("state-" / "of-the-art") is
+  kept in the comparing. Only a line whose last half-word is in what's
+  looked for is tried.
+- A number's thousands are one number however they're set apart: "1250"
+  finds "1,250.00", "1'250'000" and "11 345,49" (no-break / narrow space)
+  and the other way round (`fold`: a comma, apostrophe or such a space
+  between digits with exactly three digits after it is passed over; a
+  plain space or a full stop isn't). With "whole words", "250" isn't whole
+  in "1,250". A number typed plain takes the thousands of the one it
+  replaces (`cased`): "1250" → "1300" makes "1,250.00" "1,300.00",
+  "11345.49" → "12000.00" "12,000.00".
 - While a PDF opens (every page is drawn first: 6.5s for 120 pages), the
   open button is at work (the button at work, `openingN`): the box stayed
   as it was with no sign anything had been picked. In the row of four
