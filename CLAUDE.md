@@ -318,6 +318,28 @@ Editing in the PDF editor:
   A saved PDF is read back with `pdftotext -layout` in the checks (on
   the build machine): words in order, spaces between pieces, on PDFs
   from pdf-lib, Chromium, LibreOffice and ReportLab.
+- A justified line set word by word (Chromium's narrow columns: every
+  space stretched past 0.6em, so each word came as a line of its own —
+  one word to change at a time, and no column was told from the words):
+  three words or more in a row on one baseline, one font and ink, the
+  gaps between them all the same (within an eighth) and under 2em, are
+  one line (`justified`, after `linesOf`); a column's gutter is another
+  width than the spaces either side, and parts the lines there. Two words
+  alone set wide apart are one line when they start and end where a
+  line of three words or more does within three lines of them (the
+  column's own edges: "new      information" between two full lines) —
+  not a table's "Widget" and its "2".
+  Columns are parted from what's under them at a smaller blank stretch
+  too (over 0.6 of a line, not only 1.5) when what stands under it isn't
+  the columns going on — a line on one side only, or a short one
+  (`inColumns`' `goesOn`): under three columns of a newsletter came
+  "Contents", chapter lines and a table, all read as the left column's.
+  Scratch `mk8.mjs` → chrome2.pdf (three justified columns, dot leaders,
+  a table with wrapped cells, an emoji, a Hebrew line), `e13.mjs`. The
+  eleven other test PDFs read as before.
+  pdf.js's width for words written in the PDF's own font is ~8% short of
+  what's drawn, but the file itself is right: `pdftotext -bbox` gives
+  the drawn width.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

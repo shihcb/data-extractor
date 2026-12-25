@@ -405,7 +405,62 @@ function linesOf(content, inks, runs) {
     lines.push({ i, str: item.str, e, f, size, angle, width, fontName: item.fontName, ink, pad: item.pad, slant });
   });
   lines.forEach((l) => { l.str = l.str.trimEnd(); });
-  return lines;
+  return justified(lines);
+}
+
+// A justified line set word by word (Chromium's narrow columns: every
+// space stretched, to over 0.6em, so each word came as a line of its own):
+// three words or more in a row on one baseline, in one font and ink, the
+// gaps between them all the same (within an eighth) and under 2em, are one
+// line. A column's gutter is another width than the spaces either side of
+// it, and parts the lines there. Two words alone tell nothing, and stay.
+function justified(lines) {
+  const out = [];
+  let run = [];
+  const gapTo = (a, b) => b.e - (a.e + a.width);
+  const close = () => {
+    if (run.length >= 3) {
+      const first = run[0];
+      const last = run[run.length - 1];
+      out.push({ ...first, str: run.map(l => l.str).join(' '), width: last.e + last.width - first.e, pad: [first.pad?.[0] || 0, last.pad?.[1] || 0] });
+    } else out.push(...run);
+    run = [];
+  };
+  lines.forEach((l) => {
+    const last = run[run.length - 1];
+    const fits = last && !l.angle && !last.angle && l.fontName === last.fontName && Math.abs(l.size - last.size) < l.size * 0.02 && Math.abs(l.f - last.f) < l.size * 0.1
+      && !!l.slant === !!last.slant && (!l.ink || !last.ink || (Math.abs(l.ink[0] - last.ink[0]) + Math.abs(l.ink[1] - last.ink[1]) + Math.abs(l.ink[2] - last.ink[2]) < 12));
+    const gap = fits ? gapTo(last, l) : 0;
+    const wide = fits && gap > 0.15 * l.size && gap < 2 * l.size;
+    const even = wide && (run.length < 2 || Math.abs(gap - gapTo(run[run.length - 2], last)) < 0.125 * gap);
+    if (!even) {
+      // (the word before may start a new run with this one: its gap to it
+      // is what the next ones must match)
+      const carry = wide && run.length === 2 ? run.pop() : null;
+      close();
+      if (carry) run.push(carry);
+    }
+    run.push(l);
+  });
+  close();
+  // Two words alone, set wide apart, that start and end where another line
+  // of their font does (the column's own edges): a justified line of two
+  // words — "new        information" between two full lines
+  // (a line of three words or more, within three lines of them: a table's
+  // "Widget" and its "2" ended where a sentence far up the page did)
+  const edges = out.filter(l => !l.angle && l.str.trim().split(/\s+/).length >= 3).map(l => [l.fontName, l.e, l.e + l.width, l.f]);
+  const done = [];
+  for (let i = 0; i < out.length; i++) {
+    const a = out[i];
+    const b = out[i + 1];
+    const pair = b && !a.angle && !b.angle && a.fontName === b.fontName && Math.abs(a.size - b.size) < a.size * 0.02 && Math.abs(a.f - b.f) < a.size * 0.1
+      && !!a.slant === !!b.slant && gapTo(a, b) > 0.6 * a.size && gapTo(a, b) < 12 * a.size;
+    if (pair && edges.some(([font, x0, x1, y]) => font === a.fontName && Math.abs(y - a.f) > 0.5 && Math.abs(y - a.f) < 3.2 * a.size && Math.abs(x0 - a.e) < 1 && Math.abs(x1 - (b.e + b.width)) < 1.5 && x1 - x0 > (a.width + b.width) * 1.02)) {
+      done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0] });
+      i++;
+    } else done.push(a);
+  }
+  return done;
 }
 
 function itemsOf(page, content, viewport, n, fonts, inks, runs) {
@@ -926,10 +981,21 @@ function inColumns(boxed, depth) {
     const blocks = [];
     let bottom = -Infinity;
     let head = null;
+    // (or a smaller blank stretch, over 0.6 of a line, when what stands
+    // under it isn't the columns going on — a line on one side only, or a
+    // short one: under three columns of a newsletter came "Contents", its
+    // chapters and a table, and all of it was read as the left column's)
+    const sideOf = (it) => (it.box.left + it.box.width / 2 < x ? 0 : 1);
+    const widest = [0, 1].map(k => Math.max(0, ...boxed.filter(it => sideOf(it) === k).map(it => it.box.width)));
+    const goesOn = (it) => {
+      const row = sorted.filter(q => Math.abs(q.box.top - it.box.top) <= tall * 0.5);
+      return [0, 1].every(k => row.some(q => sideOf(q) === k && q.box.width >= widest[k] * 0.6));
+    };
     sorted.forEach((it) => {
       const onHead = head && it.box.top <= head.box.top + head.box.height * 0.5;
       const across = crossing(it);
-      if (!onHead && (!blocks.length || across || head || it.box.top > bottom + tall * 1.5)) blocks.push([]);
+      const gapped = it.box.top > bottom + tall * 1.5 || (it.box.top > bottom + tall * 0.6 && !goesOn(it));
+      if (!onHead && (!blocks.length || across || head || gapped)) blocks.push([]);
       blocks[blocks.length - 1].push(it);
       bottom = Math.max(bottom, it.box.top + it.box.height);
       if (across) head = it;
