@@ -376,11 +376,15 @@ function linesOf(content, inks, runs) {
     const size = Math.hypot(c, d); // the font's height
     if (!(size > 0)) return;
     const angle = Math.atan2(b, a); // its baseline's direction, in the PDF
+    // Slanted by the page itself (Chromium's italic when the font has no
+    // italic of its own: the upright letters, sheared): italic words all
+    // the same — read as upright, they were written back upright
+    const slant = (a * c + b * d) / ((Math.hypot(a, b) || 1) * size) > 0.1;
     const width = item.width || size * item.str.length * 0.5;
     const last = lines[lines.length - 1];
     const ink = item.ink || inkAt(e, f);
     if (last && last.fontName === item.fontName && Math.abs(last.size - size) < size * 0.02 && Math.abs(last.angle - angle) < 0.01
-      && !(ink && last.ink && !sameInk(ink, last.ink))) {
+      && !!last.slant === slant && !(ink && last.ink && !sameInk(ink, last.ink))) {
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       const dx = e - last.e;
@@ -398,7 +402,7 @@ function linesOf(content, inks, runs) {
         return;
       }
     }
-    lines.push({ i, str: item.str, e, f, size, angle, width, fontName: item.fontName, ink, pad: item.pad });
+    lines.push({ i, str: item.str, e, f, size, angle, width, fontName: item.fontName, ink, pad: item.pad, slant });
   });
   lines.forEach((l) => { l.str = l.str.trimEnd(); });
   return lines;
@@ -427,7 +431,18 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs) {
     // A space at the end isn't a word to change (nor room it takes)
     const trailing = item.str.length - item.str.replace(/\s+$/, '').length;
     item.str = item.str.slice(0, item.str.length - trailing);
-    const width = Math.max(size * 0.1, item.width - trailing * (info?.spaceWidth || 0.278) * size);
+    let width = Math.max(size * 0.1, item.width - trailing * (info?.spaceWidth || 0.278) * size);
+    // (as far as its last run of letters reaches on the page, when that's
+    // a little further than pdf.js says: its width for words this editor
+    // wrote comes some 8% short — the piece after them no longer "ran on",
+    // and their underline no longer fitted)
+    if (runs && !angle) {
+      let end = 0;
+      runs.forEach((q) => {
+        if (Math.abs(q.y - f) < 0.5 && q.x > e - 0.5 && q.x < e + width - 0.5 && q.x1 > end && !/\s$/.test(q.t)) end = q.x1;
+      });
+      if (end - e > width * 1.03 && end - e < width * 1.3) width = end - e;
+    }
     // Its box's corners in the PDF: along the baseline, and up from it
     const at = (along, up) => viewport.convertToViewportPoint(e + along * cos - up * sin, f + along * sin + up * cos);
     const tl = at(0, ascent * size);
@@ -466,7 +481,8 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs) {
         fontSize: ((size * viewport.scale) / viewport.width) * 100, // in cqw
       },
       fontKey: item.fontName,
-      font: info?.style || { base: 'Helvetica', bold: false, italic: false },
+      font: item.slant ? { ...(info?.style || { base: 'Helvetica', bold: false }), italic: true } : info?.style || { base: 'Helvetica', bold: false, italic: false },
+      ...(item.slant ? { slant: true } : null),
     });
   });
   return items;
@@ -637,7 +653,7 @@ async function picturesOf(page, OPS) {
       const m = compose(ctm, tm);
       // (every run with what it says, spaces too: letter-spaced words are
       // read back from them)
-      runs.push({ x: m[4], y: m[5], t: said });
+      runs.push({ x: m[4], y: m[5], t: said, at: runs.length });
       // (`lead`: the spaces it starts with — its first letter is that far in)
       if (fill && n) inks.push({ x: m[4], y: m[5], ink: fill, n, lead: said.length - said.trimStart().length });
     }
@@ -647,6 +663,9 @@ async function picturesOf(page, OPS) {
       else if (g) tx += (((g.width || 0) / 1000) * fontSize + charSpace + (g.isSpace ? wordSpace : 0)) * hScale;
     });
     if (tx) tm = compose(tm, [1, 0, 0, 1, tx, 0]);
+    // (where it ends, as its letters' widths add up)
+    const last = runs[runs.length - 1];
+    if (last && last.x1 === undefined && mode !== 3 && mode !== 7 && said) last.x1 = compose(ctm, tm)[4];
   };
   list.fnArray.forEach((fn, i) => {
     const args = list.argsArray[i];
@@ -2069,7 +2088,9 @@ export default function PdfEditor({ active }) {
               // (a highlight: a filled box about a line tall behind some of
               // its words, in any colour but its ink's)
               if (r.tall) return r.h > 0.7 * size && r.h < 1.8 * size && r.y < y + 0.9 * size && r.y > y - 0.3 * size && r.x0 > x - 0.3 * size && r.x1 < x + width + 0.5 * size;
-              return r.y < y + 0.6 * size && r.y > y - 0.3 * size && r.x0 > x - 0.3 * size && r.x1 < x + width + 0.5 * size
+              // (a little past the words' end: pdf.js's width for words this
+              // editor wrote is some 8% short of the rule it drew under them)
+              return r.y < y + 0.6 * size && r.y > y - 0.3 * size && r.x0 > x - 0.3 * size && r.x1 < x + width * 1.12 + 0.5 * size
                 && Math.abs(r.ink[0] - ink[0]) + Math.abs(r.ink[1] - ink[1]) + Math.abs(r.ink[2] - ink[2]) < 90;
             });
             if (!it) return;
@@ -2848,7 +2869,9 @@ export default function PdfEditor({ active }) {
           if (squeeze !== 1) page.pushOperators(setCharacterSqueeze(squeeze * 100));
           if (track) page.pushOperators(setCharacterSpacing(track));
         }
-        runs.forEach((r) => page.drawText(r.text, { ...at(r.along), size, font, color: color(inkOf(edit, edit.style)), rotate: turn }));
+        // (the PDF's own upright letters, slanted as the page had them)
+        const sheared = original && item.slant ? { ySkew: degrees(12) } : null;
+        runs.forEach((r) => page.drawText(r.text, { ...at(r.along), size, font, color: color(inkOf(edit, edit.style)), rotate: turn, ...sheared }));
         if (spaced) page.pushOperators(popGraphicsState());
         // Underlined / struck through: a bar as long as the words
         if (newWidth > 0) {
@@ -2888,7 +2911,8 @@ export default function PdfEditor({ active }) {
     // The PDF's own font (its real-letter copy): when it has every letter, or
     // while typing (any letter it lacks shows in the stand-in meanwhile)
     if (info?.family && (typing || originalCanWrite(info, text))) {
-      return { css: { fontFamily: `"${info.family}", ${stand.fontFamily}`, fontWeight: 400, fontStyle: 'normal' }, text, squeeze: 1 };
+      // (slanted by the page: its upright letters, slanted here too)
+      return { css: { fontFamily: `"${info.family}", ${stand.fontFamily}`, fontWeight: 400, fontStyle: item.slant ? 'oblique' : 'normal' }, text, squeeze: 1 };
     }
     const fit = item.restyled ? { squeeze: 1, track: 0 } : fitWidth(item.pdf.width / item.pdf.size, cssWidthEm(stand, item.str), [...item.str].length);
     // (spaced out like the original: letter-spaced print stays letter-spaced)
@@ -4261,6 +4285,15 @@ export default function PdfEditor({ active }) {
   // (every word as it reads now, for the checks that read a page back:
   // the copy text button that gave it is gone)
   useEffect(() => { window.__pdfEditorText = () => (docRef.current ? allTextRef.current() : ''); return () => { delete window.__pdfEditorText; }; }, []);
+  // (and each line as it was read, for the same checks: its words, font,
+  // place, ink, and the rules that go with it)
+  useEffect(() => {
+    window.__pdfEditorLines = () => (docRef.current ? docRef.current.pages.flatMap(p => p.items.map(q => ({
+      str: q.str, page: p.num, font: q.font, fontKey: q.fontKey, own: !!docRef.current.fonts?.[q.fontKey]?.family, fontName: docRef.current.fonts?.[q.fontKey]?.name, space: docRef.current.fonts?.[q.fontKey]?.spaceWidth, pdf: q.pdf, ink: q.ink, align: q.align,
+      rule: q.rule ? [q.rule.x0, q.rule.x1, q.rule.y] : undefined, struck: !!q.struck, parts: q.parts?.length,
+    }))) : []);
+    return () => { delete window.__pdfEditorLines; };
+  }, []);
   const allTextRef = useRef(allText);
   allTextRef.current = allText;
   // (a long PDF's: every changed line reads its page's picture for its

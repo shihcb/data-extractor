@@ -286,6 +286,27 @@ Editing in the PDF editor:
   Left: two short columns beside each other read row by row (four lines
   a side are needed to tell columns); new words put into a small-caps
   heading go in at the big capital's size.
+- A PDF this editor saved, opened and changed again (scratch `e12.mjs`:
+  change, save, reopen, three times over). What went wrong the second
+  time, now put right: (1) words stood far apart — the font the save
+  writes in has no space of its own (words are placed apart), and read
+  back, its "space" is its missing letter's width, 0.6em: a space's
+  width is only believed between 0.15 and 0.45em (or in a fixed-width
+  font), else 0.278 (`fontInfoOf`); (2) the bold words came out sans —
+  the written font comes back from pdf.js as "sans-serif" whatever it
+  is, and that went before its own name ("DejaVuSerif-5845"):
+  `pickStandard` goes by the name first; (3) pdf.js's width for words
+  this editor wrote comes ~8% short, so the piece after them no longer
+  ran on and their underline no longer fitted: a line reaches as far as
+  its last run of letters does (`picturesOf`'s `runs` keep `x1`, each
+  run's end as its letters' widths add up; `itemsOf` widens a line up to
+  30% to it), and a rule may end 12% past its words; (4) Chromium's
+  italic, when the font has none, is the upright letters slanted by the
+  page (a sheared text matrix): read as upright, it was written back
+  upright — `slant` (linesOf) makes such words italic, shown `oblique`
+  in the PDF's own font and saved with `ySkew` 12°.
+  `window.__pdfEditorLines()` gives each line as read (words, font,
+  place, ink, rules) for the checks, beside `__pdfEditorText()`.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

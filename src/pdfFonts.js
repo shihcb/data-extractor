@@ -25,7 +25,12 @@ export function fontInfoOf(font, cssFamily = '') {
   }
   const spaceCode = codeOf.get(' ');
   const widths = font.widths || null;
-  const spaceWidth = spaceCode !== undefined && widths?.[spaceCode] > 0 ? widths[spaceCode] / 1000 : null;
+  // (a space's width, when it's a likely one: a font with no space of its
+  // own — one this editor wrote, its words placed apart — says the width of
+  // its missing letter, 0.6em, and words changed again stood far apart)
+  const mono = !!font.isMonospace;
+  const said = spaceCode !== undefined && widths?.[spaceCode] > 0 ? widths[spaceCode] / 1000 : null;
+  const spaceWidth = said !== null && (mono || (said >= 0.15 && said <= 0.45)) ? said : null;
   const usable = !!font.data && !font.missingFile && !font.isType3Font && !font.vertical && codeOf.size > 0;
   return {
     name: font.name || '',
@@ -46,19 +51,21 @@ export function fontInfoOf(font, cssFamily = '') {
 // The closest standard PDF font
 export function pickStandard(name = '', family = '', flags = {}) {
   // "ABCDEF+Some-FontBold" → "some font bold"
-  const n = `${name.replace(/^[A-Z]{6}\+/, '')} ${family}`
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .replace(/[-_,]+/g, ' ')
-    .toLowerCase();
+  const spelt = (t) => t.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_,]+/g, ' ').toLowerCase();
+  const own = spelt(name.replace(/^[A-Z]{6}\+/, ''));
+  const n = `${own} ${spelt(family)}`;
+  // (by its own name first: a font this editor wrote into a PDF comes back
+  // from pdf.js as "sans-serif" whatever it is — "DejaVuSerif-5845" was
+  // taken for Helvetica, and words changed a second time came out sans)
+  const SERIF = /serif|times|georgia|garamond|roman|cambria|minion|baskerville|palatino|book ?antiqua|caslon|bodoni|didot|charter|merriweather|playfair|lora|century|constantia|sabon|utopia|tinos/;
+  const serifByName = !/sans/.test(own) && SERIF.test(own);
   const bold = !!flags.bold || /\b(bold|black|heavy|semi ?bold|demi ?bold|extra ?bold|ultra ?bold|bd|w[6-9])\b/.test(n);
   const italic = !!flags.italic || /\b(italic|oblique|slanted|it)\b/.test(n);
   let base = 'Helvetica';
   if (flags.mono || /mono|courier|consol|menlo|typewriter|fixed|\bcode\b|monaco|inconsolata/.test(n) || family === 'monospace') {
     base = 'Courier';
   } else if (
-    !/sans/.test(n)
-    && (flags.serif || family === 'serif'
-      || /serif|times|georgia|garamond|roman|cambria|minion|baskerville|palatino|book ?antiqua|caslon|bodoni|didot|charter|merriweather|playfair|lora|century|constantia|sabon|utopia|tinos/.test(n))
+    serifByName || (!/sans/.test(n) && (flags.serif || family === 'serif' || SERIF.test(n)))
   ) {
     base = 'Times';
   }
