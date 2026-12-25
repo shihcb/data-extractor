@@ -1372,6 +1372,8 @@ kbd {
   background-color: #fff;
   background-repeat: no-repeat;
   box-shadow: 0 0 0 1px rgba(234, 140, 8, 0.9), 0 6px 14px -6px rgba(0, 0, 0, 0.45);
+  /* (fades in as the line opens: it was there at once, under the box) */
+  animation: fadeIn var(--motion-duration) var(--motion-easing);
 }
 
 /* The one Enter went to */
