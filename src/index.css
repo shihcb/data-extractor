@@ -585,6 +585,14 @@ button:disabled {
   padding: 8px 14px;
 }
 
+/* An icon alone on a row under a box (QR make's copy, a scanned code's
+   copy) is as tall as the buttons of words around it: 32px over the 38px
+   saves, it was the one short button on the page */
+.button-rows .btn-icon,
+.qr-result .btn-icon {
+  min-height: calc(1.5em + 18px);
+}
+
 /* Green "done" state (copied, downloaded) */
 .btn.btn-done {
   background: var(--success-bg);
@@ -1461,11 +1469,16 @@ kbd {
   margin-bottom: 2px;
 }
 /* label | value | remove */
+/* (no gap of the grid's own: the label's column holds the one after it,
+   and the remove button brings its own as it slides in — a gap kept
+   before a shut button left an empty box 6px short of the row's end) */
 .meta-row {
   display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr) auto;
+  grid-template-columns: calc(7.5rem + var(--button-gap)) minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--button-gap);
+}
+.meta-row > .meta-label {
+  padding-right: var(--button-gap);
 }
 .meta-label {
   font-size: 0.8rem;
@@ -1533,10 +1546,9 @@ select.meta-input {
   flex-shrink: 0;
 }
 /* The remove button's slide: it brings its own gap, so with it shut the
-   box reaches the row's end (the grid's gap is taken back by the margin) */
+   box reaches the row's end */
 .meta-row > .slide-text {
   display: flex;
-  margin-left: calc(-1 * var(--button-gap));
   /* (clipped only while it slides: settled, its focus ring shows whole) */
   overflow: visible;
 }
@@ -1550,7 +1562,7 @@ select.meta-input {
 }
 @media (max-width: 420px) {
   .meta-row {
-    grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+    grid-template-columns: calc(5.5rem + var(--button-gap)) minmax(0, 1fr) auto;
   }
   .meta-fields {
     padding: 14px;
@@ -2182,6 +2194,11 @@ html.pdf-picking .pdf-page * {
 }
 .btn-grow-word {
   padding-left: 8px;
+}
+/* (its spinner's room takes nothing from the button's padding: pulled in
+   8px as the saves' is, "open PDF" touched the button's right edge) */
+.btn-grow .work-spin {
+  margin-left: 0;
 }
 
 /* The "ready to save" pop-up: what's waiting, then its one button */
