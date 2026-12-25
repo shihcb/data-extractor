@@ -1898,7 +1898,7 @@ html.page-fits body {
 }
 /* The line the panel works on */
 .pdf-text-item.movable.picked {
-  outline-color: var(--text-main);
+  outline-color: #09090b;
 }
 /* The delete button just above the selected line's start (its own size
    whatever the zoom; lifted by its spot, so the pop can move the button) */
@@ -2152,9 +2152,14 @@ html.pdf-picking .pdf-page * {
   -webkit-touch-callout: none;
 }
 
-/* The line last tapped: the trash deletes it */
+/* The line last tapped: the trash deletes it. In the page's own ink, not
+   the app's: the paper is white in the dark too, and the app's white
+   outline there couldn't be seen on it (nor the keys' ring on a line) */
 .pdf-text-item.selected {
-  outline: 1px solid var(--text-main);
+  outline: 1px solid #09090b;
+}
+.pdf-text-item:focus-visible {
+  outline: 2px solid #09090b;
 }
 
 .size-field .text-input.num {
