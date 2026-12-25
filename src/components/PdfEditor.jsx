@@ -4338,6 +4338,9 @@ export default function PdfEditor({ active }) {
                           nudge(raw, by[0] * k, by[1] * k);
                         } : undefined}
                         title={edit ? `was: ${item.str || 'a picture of text'}` : item.picture ? 'Change the words in this picture' : raw.unsure ? 'May be misread: tap to check' : 'Change this text'}
+                        // (a screen reader hears the line's words: every line
+                        // on the page said "Change this text")
+                        aria-label={(edit ? edit.text : item.str) ? `Change: ${edit ? edit.text : item.str}${raw.unsure && !edit ? ' (may be misread)' : ''}` : undefined}
                         content={edit ? (
                           // The words, squeezed to the original's room, and a mark on
                           // their baseline: measured once drawn, they're nudged so it

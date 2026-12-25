@@ -851,6 +851,10 @@ converter / metadata editor, make / scan) names each pane by its tab; one
 that's only a choice (format, scale, QR level) has no ids (its keys repeat
 the tabs': "pdf").
 
+In the dark the faint text (hints, placeholders: `--text-faint`) is
+#83838c: 4.5:1 and over on the page, a box and a card (#71717a was 3.7–4.1).
+A line in the PDF editor says its words to a screen reader ("Change: …").
+
 Every stats line in the app is label first ("characters 3 · words 1", "pages 0 ·
 files 0") so only the numbers change, counting.
 
