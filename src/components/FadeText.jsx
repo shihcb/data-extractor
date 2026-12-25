@@ -15,7 +15,7 @@ function captureGhost(el) {
   // fading in, its copy jumped to full strength and flashed
   const shown = +getComputedStyle(el).opacity;
   if (!(shown > 0.05)) return null;
-  const host = el.parentElement?.closest('.btn, .field-grid, .tool-meta, .tool-box, .tool') || document.body;
+  const host = el.parentElement?.closest('.btn, .field-grid, .tool-meta, .tool-box, .modal-card, .tool') || document.body;
   const hr = host.getBoundingClientRect();
   const r = el.getBoundingClientRect();
   const ghost = el.cloneNode(true);

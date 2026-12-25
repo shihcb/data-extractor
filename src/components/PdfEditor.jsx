@@ -4558,6 +4558,9 @@ export default function PdfEditor({ active }) {
         <p className="smart-note">
           While it&rsquo;s on, a picture of every scanned page you open is sent to Anthropic with your own Claude API key. The key stays on this device. Offline, the app reads on its own.
         </p>
+        {/* The key's box and the switch take each other's place with the
+            text swap (the one was gone and the other there at once) */}
+        <FadeText as="div" k={hasKey ? 'switch' : 'key'} className="smart-row">
         {hasKey ? (
           <div className="tool-actions">
             <button className={`btn ${smart ? 'btn-on' : ''}`} aria-pressed={smart} onClick={() => switchSmart(!smart)}>
@@ -4580,6 +4583,7 @@ export default function PdfEditor({ active }) {
             <button className="btn" type="submit" disabled={!keyDraft.trim()}>save key</button>
           </form>
         )}
+        </FadeText>
       </Modal>
     </div>
   );

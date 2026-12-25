@@ -803,10 +803,15 @@ button:disabled {
   margin-bottom: 10px;
 }
 
+/* (the key's box or the switch: a block, so its fading copy keeps its width) */
+.smart-row {
+  display: block;
+  margin-top: 4px;
+}
+
 .smart-key {
   display: flex;
   gap: var(--button-gap);
-  margin-top: 4px;
 }
 
 .smart-key .text-input {
