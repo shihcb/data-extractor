@@ -361,7 +361,7 @@ Editing in the PDF editor:
   growth (its scale is about its drawn right end). The selected line's
   buttons glide with it (`LineDelete`: the same added `translate`, from
   where they were — they stood at the new spot 450ms before the line;
-  another line picked, they pop there as before; carried across the
+  another line picked, they're there at once — unless it's close by (under 120px: the new line from Shift + Enter, a copy), when they glide to it: they hopped the 10px; carried across the
   40px from the page's top where they go from over the line to under it,
   that shift is part of the glide); the old spot's cover doesn't.
   While it glides home the page's own words are covered where the line

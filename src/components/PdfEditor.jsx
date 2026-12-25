@@ -870,10 +870,14 @@ function LineDelete({ box, show, lineId, glide, onDelete, onCopy, onNext }) {
     const now = el && box ? { id: lineId, x: el.offsetLeft, y: el.offsetTop + (under ? 6 : -el.offsetHeight - 6) } : null;
     last.current = now;
     if (glide !== seen.current) { seen.current = glide; until.current = performance.now() + 150; }
-    if (!now || !prev || prev.id !== now.id || performance.now() > until.current || !canAnimate(el)) return;
+    if (!now || !prev || !canAnimate(el)) return;
     const dx = prev.x - now.x;
     const dy = prev.y - now.y;
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
+    // (on to a line close by — the new one under it from Shift + Enter, its
+    // copy — they glide too: they hopped the 10px down to it. A line picked
+    // further off, they're just there)
+    if (prev.id === now.id ? performance.now() > until.current : Math.hypot(dx, dy) > 120) return;
     const adds = typeof KeyframeEffect !== 'undefined' && 'composite' in KeyframeEffect.prototype;
     el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], { ...MOTION, composite: adds ? 'add' : 'replace' });
   });
