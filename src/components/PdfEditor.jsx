@@ -1487,6 +1487,7 @@ export default function PdfEditor({ active }) {
   const panelPress = useRef(0); // (when the panel was last pressed: a new line's box losing focus to it isn't the end of it)
   const [busy, setBusy] = useState(false);
   const [openingN, setOpeningN] = useState(0); // PDFs being opened (the open button at work)
+  const [openLeft, setOpenLeft] = useState(0); // its pages still to draw ("· opening 83" in the stats)
   const [dragging, setDragging] = useState(false);
   const [done, flagDone] = useDoneFlags();
   const inputRef = useRef(null);
@@ -1753,6 +1754,7 @@ export default function PdfEditor({ active }) {
       const fonts = {};
       const pages = [];
       made = pages;
+      let said = performance.now();
       for (let n = 1; n <= view.numPages; n++) {
         // Overtaken (another file, or closed): no more pages drawn for it
         if (ticket !== opening.current) throw new Error('superseded');
@@ -1827,6 +1829,12 @@ export default function PdfEditor({ active }) {
         }
         page.cleanup();
         pages.push({ num: n, url, px, items, scan, scanBox, scanDots, view: pageView, width: viewport.width, height: viewport.height });
+        // How many are left, said in the stats (a few times a second: a
+        // long PDF takes seconds, with only the button's spinner to show)
+        if (view.numPages - n > 0 && performance.now() - said > 150) {
+          said = performance.now();
+          setOpenLeft(view.numPages - n);
+        }
       }
       // A new document's pages pop in as the old one's pop out
       const id = nextDocId++;
@@ -1909,6 +1917,7 @@ export default function PdfEditor({ active }) {
     } finally {
       closePdf(view);
       setOpeningN(n => n - 1);
+      if (ticket === null || ticket === opening.current) setOpenLeft(0);
     }
   }, [toast]);
 
@@ -4383,6 +4392,7 @@ export default function PdfEditor({ active }) {
       {/* Undo · redo | the input buttons | close (the trash); the stats under it */}
       <BoxRow
         empty={!doc}
+        stats={!!doc || openLeft > 0}
         actions={(
           <>
             <button className={`btn btn-icon btn-grow ${openingN > 0 ? 'at-work' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); inputRef.current?.click(); }} title="Open a PDF" aria-label="Open a PDF" aria-busy={openingN > 0 || undefined}>
@@ -4453,6 +4463,8 @@ export default function PdfEditor({ active }) {
           {/* While scanned pages are read: how many are still to come */}
           {/* Lines read off a scan that may be misread (underlined on the page) */}
           <SlideText show={!!doc && unsureCount > 0}>{'\u00a0· to check\u00a0'}<Count value={unsureCount} /></SlideText>
+          {/* While a long PDF opens: how many pages are still to draw */}
+          <SlideText show={openLeft > 0}>{'\u00a0· opening\u00a0'}<Count value={openLeft} /></SlideText>
           <SlideText show={!!doc && readLeft > 0}>{'\u00a0· reading\u00a0'}<Count value={readLeft} /></SlideText>
           {/* While smart read checks the pages read: how many are left */}
           <SlideText show={!!doc && checkLeft > 0}>{'\u00a0· checking\u00a0'}<Count value={checkLeft} /></SlideText>

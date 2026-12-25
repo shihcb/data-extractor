@@ -14,7 +14,7 @@ import FlipRow from './FlipRow';
 // emptied box looks as it did at first, Ctrl + Z still undoing), and the
 // stats fade out in place. The case converter doesn't
 // pass it: its row stays as it is.
-export default function BoxRow({ history, actions, children, end, onTrash, trashDisabled, trashTitle = 'Clear', trashKeepsKeys = false, held, empty = false }) {
+export default function BoxRow({ history, actions, children, end, onTrash, trashDisabled, trashTitle = 'Clear', trashKeepsKeys = false, held, empty = false, stats = !empty }) {
   const ref = useRef(null);
   const id = useRef({});
   const lastFocus = useRef(null);
@@ -80,7 +80,9 @@ export default function BoxRow({ history, actions, children, end, onTrash, trash
         the phone's compositor): opened as a panel — its height eased, its
         text scaled from 96% while the numbers counted — it stuttered on a
         phone as the first document came in */}
-    {children ? <div className={`stats-slot ${empty ? 'quiet' : ''}`} aria-hidden={empty || undefined}>{children}</div> : null}
+    {/* (`stats`: shown while the box is still empty too — the PDF editor's
+        "· opening 83" as a long PDF is drawn) */}
+    {children ? <div className={`stats-slot ${stats ? '' : 'quiet'}`} aria-hidden={!stats || undefined}>{children}</div> : null}
     </>
   );
 }

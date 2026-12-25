@@ -171,6 +171,11 @@ Editing in the PDF editor:
   shuts between renders tells its row (`row-resized`, FlipRow's `look`),
   so the button isn't eased again from its at-work width at the next
   render (it hopped 10px wider as the pages came in).
+- And the stats say how many pages are still to draw ("· opening 83",
+  the word slide, `openLeft`, a few times a second; the stats show for it
+  with the box still empty: `stats` on `BoxRow`). Showing the first pages
+  as the rest come in was looked at and left: the scan reading and smart
+  read take the page list as it is when the PDF opens.
 - Replace all over more than 200 lines is done in turns (a frame's worth
   of lines, then the page gets its frame), "replace all" at work meanwhile
   (the button at work) and still one undo step, made once it's all done: a
