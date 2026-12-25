@@ -331,7 +331,13 @@ const exifToInput = (s) => {
 };
 const inputToExif = (s) => {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/);
-  return m ? `${m[1]}:${m[2]}:${m[3]} ${m[4]}:${m[5]}:${m[6] || '00'}` : null;
+  if (!m) return null;
+  // (a real day and time: "30 February, 25:61" was written into the photo as typed)
+  const [y, mo, d, h, mi, sec] = m.slice(1).map(v => +(v || 0));
+  const day = new Date(Date.UTC(2000, mo - 1, d));
+  day.setUTCFullYear(y);
+  if (mo < 1 || mo > 12 || d < 1 || day.getUTCMonth() !== mo - 1 || h > 23 || mi > 59 || sec > 59) return null;
+  return `${m[1]}:${m[2]}:${m[3]} ${m[4]}:${m[5]}:${m[6] || '00'}`;
 };
 
 function dmsOf(gps, little, valueTag, refTag, neg) {
