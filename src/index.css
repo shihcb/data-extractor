@@ -1347,10 +1347,20 @@ kbd {
 /* Covers lie under every line's words (a moved piece's old spot was
    drawn over the words of the piece before it on its line) */
 .pdf-text-layer > * {
-  z-index: 1;
+  z-index: 2;
 }
 .pdf-text-layer > .pdf-pic-cover {
   z-index: 0;
+}
+
+/* A rule carried along with its line (an underline under some of its
+   words); a highlight carried along lies over the covers, under the words */
+.pdf-rule {
+  position: absolute;
+  pointer-events: none;
+}
+.pdf-text-layer > .pdf-rule.behind {
+  z-index: 1;
 }
 
 .pdf-pic-cover {
@@ -1401,7 +1411,7 @@ kbd {
    right: the page's picture cut to the line, a little under it */
 .pdf-line-peek {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   margin-top: 5px;
   pointer-events: none;
   border-radius: 3px;
@@ -1927,7 +1937,7 @@ html.page-fits body {
    whatever the zoom; lifted by its spot, so the pop can move the button) */
 .pdf-line-delete-spot {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   transform: translateY(calc(-100% - 6px));
   pointer-events: none;
 }

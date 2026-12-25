@@ -265,8 +265,21 @@ Editing in the PDF editor:
   the last run starting before a piece, not only one starting at it).
   A piece parted from a run covers its old words by the run's reach
   (`runBox`; by its own width a sliver of its last letter showed).
-  Left: `allText` still reads a superscript a row off (rows there go by
-  box top).
+  A rule through the words' middle, as long as they are, is their
+  strike-through (`item.struck`), handled as the underline is. A rule
+  under or through only some of a line's words, and a highlight behind
+  some of them (a filled box about a line tall: `tall`) — LibreOffice's
+  underlined, struck or highlighted words inside a sentence of one font —
+  are the line's `parts`: carried along when the line is moved or pushed
+  whole (covered where they were, drawn again by as much as the line
+  moved: rules over the words, a highlight over the covers and under
+  the words — `.pdf-rule.behind` on screen, a pass of its own in the
+  save, between the patches and the words); with the line's words
+  changed there's no telling where they belong, and they stay. (A
+  second LibreOffice document, scratch `lo2.html`, `e11.mjs`.)
+  Left: `allText` still reads a superscript a row off, and small caps
+  out of order (rows there go by box top); two short columns beside each
+  other read row by row (four lines a side are needed to tell columns).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

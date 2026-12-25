@@ -603,8 +603,10 @@ async function picturesOf(page, OPS) {
     const x1 = Math.max(a[0], b[0]);
     const thick = Math.abs(b[1] - a[1]) + (stroked ? lineW * Math.abs(ctm[3]) : 0);
     const colour = stroked ? stroke : fill;
-    if (!colour || thick > 2 || thick <= 0 || x1 - x0 < 3) return;
-    rules.push({ x0, x1, y: (a[1] + b[1]) / 2, h: thick, ink: colour });
+    if (!colour || thick <= 0 || x1 - x0 < 3) return;
+    // (a taller filled box may be a highlight behind some words: `tall`)
+    if (thick > 2 && (!filled || thick > 40)) return;
+    rules.push({ x0, x1, y: (a[1] + b[1]) / 2, h: thick, ink: colour, ...(thick > 2 ? { tall: true } : null) });
   };
   let ctm = [1, 0, 0, 1, 0, 0];
   let fill = [0, 0, 0];
@@ -2045,15 +2047,32 @@ export default function PdfEditor({ active }) {
           // with them when they're changed or moved along — left where it
           // was, a link pushed on by longer words before it stood beside
           // its own underline
+          // (one through the words' middle, as long as they are, is their
+          // strike-through: `item.struck`. One under or through only some of
+          // a line's words — LibreOffice's underlined or struck words inside
+          // a sentence of one font — is kept as a part of it, `item.parts`:
+          // it's carried along when the line is moved or pushed whole; with
+          // its words changed there's no telling where it belongs, and it
+          // stays.)
           (pictures.rules || []).forEach((r) => {
             const it = items.find((q) => {
-              if (!q.pdf || q.pdf.angle || q.rule) return false;
+              if (!q.pdf || q.pdf.angle) return false;
               const { x, y, size, width } = q.pdf;
               const ink = q.ink || [0, 0, 0];
-              return r.y < y - 0.01 * size && r.y > y - 0.3 * size && r.x0 > x - 0.3 * size && r.x1 < x + width + 0.5 * size
-                && r.x1 - r.x0 > 0.6 * width && Math.abs(r.ink[0] - ink[0]) + Math.abs(r.ink[1] - ink[1]) + Math.abs(r.ink[2] - ink[2]) < 90;
+              // (a highlight: a filled box about a line tall behind some of
+              // its words, in any colour but its ink's)
+              if (r.tall) return r.h > 0.7 * size && r.h < 1.8 * size && r.y < y + 0.9 * size && r.y > y - 0.3 * size && r.x0 > x - 0.3 * size && r.x1 < x + width + 0.5 * size;
+              return r.y < y + 0.6 * size && r.y > y - 0.3 * size && r.x0 > x - 0.3 * size && r.x1 < x + width + 0.5 * size
+                && Math.abs(r.ink[0] - ink[0]) + Math.abs(r.ink[1] - ink[1]) + Math.abs(r.ink[2] - ink[2]) < 90;
             });
-            if (it) it.rule = { ...r, box: rectFor({ x0: r.x0 - 0.4, y0: r.y - r.h / 2 - 0.4, x1: r.x1 + 0.4, y1: r.y + r.h / 2 + 0.4 }, pageView) };
+            if (!it) return;
+            const mine = { ...r, box: rectFor({ x0: r.x0 - 0.4, y0: r.y - r.h / 2 - 0.4, x1: r.x1 + 0.4, y1: r.y + r.h / 2 + 0.4 }, pageView), line: rectFor({ x0: r.x0, y0: r.y - r.h / 2, x1: r.x1, y1: r.y + r.h / 2 }, pageView) };
+            const whole = r.x1 - r.x0 > 0.6 * it.pdf.width;
+            const under = r.y < it.pdf.y + 0.05 * it.pdf.size;
+            if (r.tall) (it.parts = it.parts || []).push(mine);
+            else if (whole && under && r.y < it.pdf.y - 0.01 * it.pdf.size && !it.rule) it.rule = mine;
+            else if (whole && !under && r.y > it.pdf.y + 0.15 * it.pdf.size && !it.struck) it.struck = mine;
+            else (it.parts = it.parts || []).push(mine);
           });
           items.push(...pictureItems(pictures, items, pageView, n));
           // A scan or photo of a page: one picture over most of it, and no
@@ -2656,7 +2675,9 @@ export default function PdfEditor({ active }) {
       // old spot, a longer line's own) drawn after the words of the piece
       // before it on the line was drawn over them
       const written = new Map(); // (each written line's new width)
-      for (const pass of [0, 1]) for (const raw of all) {
+      // (and between the two, the highlights carried along with a line:
+      // over the patches, under the words — pass 2)
+      for (const pass of [0, 2, 1]) for (const raw of all) {
         // (an unchanged line of an annotation taken off: written back as it was)
         const kept = !edits[raw.id] && raw.annot && dropped.has(`${raw.page}:${raw.annot.id}`);
         // (or a piece pushed along its line by a longer one before it)
@@ -2665,7 +2686,7 @@ export default function PdfEditor({ active }) {
         // (a new line as its panel set it: font, size, place)
         // (pushed along its line: by the widths written, once they're known)
         const movers = pushFrom.current.get(raw.id);
-        const pushed = pass === 1 && movers && movers.every(m => written.has(m.id))
+        const pushed = pass !== 0 && movers && movers.every(m => written.has(m.id))
           ? movers.reduce((t, m) => t + written.get(m.id) - m.pdf.width, 0) : null;
         const [mr = 0, mu = 0] = edit.style?.move || [];
         const fitted = pushStyle(raw.id, edit.style);
@@ -2731,6 +2752,16 @@ export default function PdfEditor({ active }) {
         if (pass === 0) written.set(raw.id, newWidth);
         // (its drawn underline: painted over where it was; a new one goes
         // under the words as they are now)
+        const ruleOver = (r) => page.drawRectangle({ x: r.x0 - 0.4, y: r.y - r.h / 2 - 0.4, width: r.x1 - r.x0 + 0.8, height: r.h + 0.8, color: color(edit.bg), borderWidth: 0 });
+        // (a rule through its middle likewise; one over only some of its
+        // words is carried along when the line is moved whole)
+        const carried = raw.parts && edit.text === raw.str && !item.pdf.angle && (Math.abs(item.pdf.x - raw.pdf.x) > 0.01 || Math.abs(item.pdf.y - raw.pdf.y) > 0.01) ? raw.parts : [];
+        if (pass === 0) {
+          if (raw.struck) ruleOver(raw.struck);
+          carried.forEach(ruleOver);
+        } else {
+          carried.filter(r => !!r.tall === (pass === 2)).forEach(r => page.drawRectangle({ x: r.x0 + item.pdf.x - raw.pdf.x, y: r.y - r.h / 2 + item.pdf.y - raw.pdf.y, width: r.x1 - r.x0, height: r.h, color: color(r.ink), borderWidth: 0 }));
+        }
         if (pass === 0 && raw.rule) {
           page.drawRectangle({ x: raw.rule.x0 - 0.4, y: raw.rule.y - raw.rule.h / 2 - 0.4, width: raw.rule.x1 - raw.rule.x0 + 0.8, height: raw.rule.h + 0.8, color: color(edit.bg), borderWidth: 0 });
         }
@@ -2789,7 +2820,7 @@ export default function PdfEditor({ active }) {
           borderWidth: 0,
         });
         }
-        if (pass === 0) continue;
+        if (pass !== 1) continue;
         // Highlighted: its box filled, as long as its words
         if (edit.style?.mark && !item.picture) {
           const along = Math.min(0, shift) - pad;
@@ -2824,7 +2855,7 @@ export default function PdfEditor({ active }) {
             borderWidth: 0,
           });
           if (edit.style?.underline || raw.rule) bar(-(UNDER + RULE) * size);
-          if (edit.style?.strike) bar((STRIKE - RULE / 2) * size);
+          if (edit.style?.strike || raw.struck) bar((STRIKE - RULE / 2) * size);
         }
       }
       const out = await pdf.save();
@@ -4655,10 +4686,24 @@ export default function PdfEditor({ active }) {
                     // covered where they were
                     // (its drawn underline goes with it: the old one covered,
                     // a new one under the words as they are now)
-                    const ruledStyle = raw.rule && edit ? { ...edit.style, underline: true } : edit?.style;
-                    const ruleCover = raw.rule && (typing || edit) ? (
-                      <PicCover key={`${item.id}-rule`} show rect={raw.rule.box} bg={(typing ? draftColors : edit).bg} />
-                    ) : null;
+                    const ruledStyle = (raw.rule || raw.struck) && edit ? { ...edit.style, ...(raw.rule ? { underline: true } : null), ...(raw.struck ? { strike: true } : null) } : edit?.style;
+                    // (one over only some of its words: carried along when
+                    // the line is moved or pushed whole)
+                    const dl = item.box.left - raw.box.left;
+                    const dt = item.box.top - raw.box.top;
+                    const carried = !typing && edit && raw.parts && edit.text === raw.str && !raw.box.turn && (Math.abs(dl) > 0.001 || Math.abs(dt) > 0.001) ? raw.parts : [];
+                    const ruleCover = (typing || edit) && (raw.rule || raw.struck || carried.length) ? [
+                      raw.rule ? <PicCover key={`${item.id}-rule`} show rect={raw.rule.box} bg={(typing ? draftColors : edit).bg} /> : null,
+                      raw.struck ? <PicCover key={`${item.id}-struck`} show rect={raw.struck.box} bg={(typing ? draftColors : edit).bg} /> : null,
+                      ...carried.map((r, k) => <PicCover key={`${item.id}-part${k}`} show rect={r.box} bg={edit.bg} />),
+                      ...carried.map((r, k) => (
+                        <div
+                          key={`${item.id}-carried${k}`}
+                          className={`pdf-rule ${r.tall ? 'behind' : ''}`}
+                          style={{ left: `${r.line.left + dl}%`, top: `${r.line.top + dt}%`, width: `${r.line.width}%`, height: `${r.line.height}%`, background: rgbCss(r.ink) }}
+                        />
+                      )),
+                    ] : null;
                     const under = item.moved && (typing || edit) ? (
                       <PicCover
                         key={`${item.id}-under`}
