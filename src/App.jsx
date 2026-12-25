@@ -283,10 +283,11 @@ export default function App() {
 
   return (
     <ToastProvider>
+      <h1 className="sr-only">toolbox</h1>
       <div ref={shellRef} className="app-shell">
-        <div className="app-container">
+        <main className="app-container">
           <div className="tab-switcher-row page-tabs">
-            <TabSwitcher tabs={TABS} active={activeTab} onChange={setActiveTab} />
+            <TabSwitcher tabs={TABS} active={activeTab} onChange={setActiveTab} panes />
           </div>
           <TabPanes tabs={TABS} active={activeTab}>
             <CaseConverter active={activeTab === 'case'} />
@@ -295,7 +296,7 @@ export default function App() {
             <PdfEditor active={activeTab === 'pdfedit'} />
             <QrTool active={activeTab === 'qr'} />
           </TabPanes>
-        </div>
+        </main>
       </div>
 
       <button

@@ -472,7 +472,7 @@ export default function QrTool({ active }) {
   const [mode, setMode] = useState('make');
   return (
     <div className="tool">
-      <TabSwitcher className="tab-switcher-sm" tabs={MODES} active={mode} onChange={setMode} />
+      <TabSwitcher className="tab-switcher-sm" tabs={MODES} active={mode} onChange={setMode} panes />
       <div className="qr-panes">
         <TabPanes tabs={MODES} active={mode}>
           <MakeQr active={active && mode === 'make'} />

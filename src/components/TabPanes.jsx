@@ -107,6 +107,8 @@ export default function TabPanes({ tabs, active, children }) {
           ref={el => { paneRefs.current[tab.key] = el; }}
           className="tab-pane"
           role="tabpanel"
+          id={`pane-${tab.key}`}
+          aria-labelledby={`tab-${tab.key}`}
           aria-hidden={tab.key !== active}
           inert={tab.key !== active ? true : undefined}
         >

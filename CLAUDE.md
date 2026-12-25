@@ -845,6 +845,12 @@ number is `aria-hidden`, and the number it lands on is beside it, unseen
 some 27 times a change. (So a stats line's `textContent` holds each number
 twice.)
 
+For a screen reader the page has a heading ("toolbox", unseen) and a
+`main`; a switcher over panes (`panes` on `TabSwitcher`: the page's tabs,
+converter / metadata editor, make / scan) names each pane by its tab; one
+that's only a choice (format, scale, QR level) has no ids (its keys repeat
+the tabs': "pdf").
+
 Every stats line in the app is label first ("characters 3 · words 1", "pages 0 ·
 files 0") so only the numbers change, counting.
 

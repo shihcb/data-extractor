@@ -17,7 +17,9 @@ function frames(x, w) {
   };
 }
 
-export default function TabSwitcher({ tabs, active, onChange, className = '' }) {
+// `panes`: it switches a TabPanes of the same tabs (each tab names its pane
+// to a screen reader); without, it's a choice (a format, a level)
+export default function TabSwitcher({ tabs, active, onChange, className = '', panes = false }) {
   const barRef = useRef(null);
   const tabRefs = useRef({});
   const partRefs = { l: useRef(null), m: useRef(null), r: useRef(null) };
@@ -159,6 +161,8 @@ export default function TabSwitcher({ tabs, active, onChange, className = '' }) 
           key={tab.key}
           ref={el => { tabRefs.current[tab.key] = el; }}
           role="tab"
+          id={panes ? `tab-${tab.key}` : undefined}
+          aria-controls={panes ? `pane-${tab.key}` : undefined}
           aria-selected={active === tab.key}
           className={`tab-switcher-btn ${active === tab.key ? 'active' : ''}`}
           tabIndex={active === tab.key ? 0 : -1}

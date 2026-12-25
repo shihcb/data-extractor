@@ -73,7 +73,7 @@ export default function ImageConverter({ active }) {
   const [mode, setMode] = useState('convert');
   return (
     <div className="tool">
-      <TabSwitcher className="tab-switcher-sm" tabs={MODES} active={mode} onChange={setMode} />
+      <TabSwitcher className="tab-switcher-sm" tabs={MODES} active={mode} onChange={setMode} panes />
       <div className="image-panes">
         <TabPanes tabs={MODES} active={mode}>
           <ConvertImages active={active && mode === 'convert'} />
