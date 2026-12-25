@@ -214,3 +214,53 @@ export function replaceAcross(a, b, query, replacement, opts) {
     b: (second + (second && rest && !/^[\s.,;:!?)\]]/.test(rest) ? ' ' : '') + rest).trimStart(),
   };
 }
+
+// A phrase that runs along one row over several pieces — a sentence's
+// plain words and its bold ones ("due within" + "thirty days"), a table's
+// label and its value ("Total" + "11,345.49"): pdf.js gives each font, and
+// each cell, as a piece of its own. `parts` are the pieces' words, left to
+// right; `seps` what lies between each two (a space, or nothing where one
+// starts as the other ends). `alongHits`: the [first, last] pieces of
+// each place the phrase crosses from one piece into another.
+function along(parts, seps) {
+  let joined = '';
+  const starts = [];
+  parts.forEach((t, i) => {
+    if (i) joined += seps?.[i - 1] ?? ' ';
+    starts.push(joined.length);
+    joined += t;
+  });
+  const pieceOf = (pos) => { let k = 0; while (k + 1 < starts.length && starts[k + 1] <= pos) k++; return k; };
+  return { joined, starts, pieceOf };
+}
+export function alongHits(parts, query, opts, seps) {
+  const { joined, pieceOf } = along(parts, seps);
+  return findIn(joined, query, opts).map(([s, e]) => [pieceOf(s), pieceOf(e - 1)]).filter(([i, j]) => i !== j);
+}
+// The first such place replaced: the pieces' words after it (null when
+// there's none). The replacement is shared out as the phrase was when it
+// has as many words (each piece keeps its count: "due within" + "thirty
+// days" → "expected in" + "sixty days", the bold words still bold); else
+// it all goes in the first piece and the rest give up their part.
+export function replaceAlong(parts, query, replacement, opts, seps) {
+  const { joined, starts, pieceOf } = along(parts, seps);
+  const hit = findIn(joined, query, opts).find(([s, e]) => pieceOf(s) !== pieceOf(e - 1));
+  if (!hit) return null;
+  const [s, e] = hit;
+  const i = pieceOf(s);
+  const j = pieceOf(e - 1);
+  const words = (t) => t.trim().split(/\s+/).filter(Boolean);
+  const counts = [];
+  for (let k = i; k <= j; k++) counts.push(words(joined.slice(Math.max(s, starts[k]), Math.min(e, starts[k] + parts[k].length))).length);
+  const put = words(cased(replacement, joined.slice(s, e)));
+  const shared = put.length === counts.reduce((a, b) => a + b, 0) && counts.every(c => c > 0);
+  const out = parts.slice();
+  for (let k = i; k <= j; k++) {
+    const head = k === i ? parts[k].slice(0, s - starts[k]) : '';
+    const tail = k === j ? parts[k].slice(e - starts[k]) : '';
+    const mid = shared ? put.splice(0, counts[k - i]).join(' ') : k === i ? put.join(' ') : '';
+    out[k] = mid ? head + mid + tail : (head.trimEnd() + (head.trim() && tail.trim() && !/^[\s.,;:!?)\]]/.test(tail) ? ' ' : '') + tail.trimStart());
+    if (k === i && !tail) out[k] = out[k].trimEnd();
+  }
+  return { parts: out, from: i, to: j };
+}

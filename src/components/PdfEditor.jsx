@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { ArrowDown, CopyPlus, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, ScanSearch, Search, Sparkles, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress, readingIn } from '../ocr';
-import { BREAK, fold, findIn, replaceIn, replaceAcross } from '../findText';
+import { BREAK, alongHits, fold, replaceAlong, findIn, replaceIn, replaceAcross } from '../findText';
 import { removeText } from '../pdfText';
 import { baseName, canvasToBlob, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
 import { MOTION, MOTION_MS, canAnimate, motionEase, prefersReducedMotion } from '../motion';
@@ -341,6 +341,30 @@ function itemsOf(page, content, viewport, n, fonts) {
 // new words keep that right end (shorter, they'd otherwise hang left of
 // the column). Straight lines only.
 const NUMBER_LIKE = /^[\s$€£¥+\-−(]*\d[\d\s.,:%/()\-−]*[A-Za-z$€£¥%]{0,3}$/;
+// The pieces of each row of a page, left to right (two and more: a
+// sentence's plain and bold words, a table's cells), and what lies between
+// each two — a space, or nothing where one starts as the other ends. Kept
+// per list of items (worked out on every draw while find is open).
+const ROWS = new WeakMap();
+function rowsOf(items) {
+  if (ROWS.has(items)) return ROWS.get(items);
+  const lines = items
+    .filter(q => q.pdf && q.box && !q.added && !q.pdf.angle && q.pdf.width > 0 && (!q.picture || q.read))
+    .sort((a, b) => (Math.abs(a.pdf.y - b.pdf.y) > 0.5 ? b.pdf.y - a.pdf.y : a.pdf.x - b.pdf.x));
+  const rows = [];
+  lines.forEach((q) => {
+    const row = rows[rows.length - 1];
+    const before = row?.items[row.items.length - 1];
+    if (before && Math.abs(before.pdf.y - q.pdf.y) <= 0.5) {
+      row.seps.push(q.pdf.x - (before.pdf.x + before.pdf.width) < 0.1 * Math.max(q.pdf.size, before.pdf.size) ? '' : ' ');
+      row.items.push(q);
+    } else rows.push({ items: [q], seps: [] });
+  });
+  const out = rows.filter(r => r.items.length > 1);
+  ROWS.set(items, out);
+  return out;
+}
+
 function markAligned(items, pageMid) {
   const lines = items.filter(it => it.pdf && !it.picture && !it.added && Math.abs(it.pdf.angle || 0) < 0.01 && it.pdf.width > 0);
   lines.forEach((a) => {
@@ -3706,6 +3730,36 @@ export default function PdfEditor({ active }) {
       });
     });
   }
+  // A phrase that runs along a row over several pieces (a sentence's plain
+  // words and its bold ones, a table's label and its value): each piece
+  // holding part of it is marked, and it's replaced across them
+  const rowSpans = [];
+  if (findKey.trim()) {
+    const seen = asked.current.rows || (asked.current.rows = new Map());
+    doc.pages.forEach(p => rowsOf(p.items).forEach((row) => {
+      const parts = row.items.map(textOf);
+      const key = parts.join('\u0001');
+      let hits = seen.get(key);
+      if (hits === undefined) {
+        hits = alongHits(parts, findKey, { ocr: row.items.some(ocrRead), whole: wholeWords }, row.seps);
+        seen.set(key, hits);
+      }
+      if (!hits.length) return;
+      rowSpans.push({ ...row, hits: hits.length });
+      hits.forEach(([i, j]) => { for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
+    }));
+  }
+  const putRow = (next, row) => {
+    const now = (q) => next[q.id]?.text ?? q.str;
+    // (once for each place it crossed: a replacement holding the words
+    // looked for would be found there again, for good)
+    for (let n = 0; n < row.hits; n++) {
+      const parts = row.items.map(now);
+      const done = replaceAlong(parts, findText, replaceText, { ocr: row.items.some(ocrRead), whole: wholeWords }, row.seps);
+      if (!done) return;
+      done.parts.forEach((t, i) => { if (t !== parts[i]) putText(next, row.items[i], t); });
+    }
+  };
   // (a line's words set in `next`, as a replace sets them: its look kept)
   const putText = (next, item, text) => {
     const colors = next[item.id] || colorsFor(item);
@@ -3792,12 +3846,15 @@ export default function PdfEditor({ active }) {
     putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords }));
     const mine = spans.filter(sp => sp.a.id === item.id || sp.b.id === item.id);
     mine.forEach(sp => putSpan(next, sp));
+    // (and one running along its row, over the pieces beside it)
+    const along = rowSpans.filter(row => row.items.some(q => q.id === item.id));
+    along.forEach(row => putRow(next, row));
     const ids = new Set([...Object.keys(edits), ...Object.keys(next)]);
     if (![...ids].every(id => (edits[id]?.text ?? null) === (next[id]?.text ?? null))) changeEdits(next);
-    if (!mine.length) { findNext(); return; }
+    if (!mine.length && !along.length) { findNext(); return; }
     // (on past both lines of the phrase: the second no longer holds it, and
     // the next press went back to the PDF's first match)
-    const done = new Set(mine.flatMap(sp => [sp.a.id, sp.b.id]));
+    const done = new Set([...mine.flatMap(sp => [sp.a.id, sp.b.id]), ...along.flatMap(row => row.items.map(q => q.id))]);
     const list = doc.pages.flatMap(p => readingOrder(p.items)).filter(q => matches.has(q.id));
     const last = list.reduce((k, q, i) => (done.has(q.id) ? i : k), -1);
     const onward = list.slice(last + 1).concat(list.slice(0, last + 1)).find(q => !done.has(q.id));
@@ -3851,6 +3908,7 @@ export default function PdfEditor({ active }) {
         }
       }
       spans.forEach(sp => putSpan(next, sp));
+      rowSpans.forEach(row => putRow(next, row));
     } finally {
       if (slow) setReplacing(false);
     }

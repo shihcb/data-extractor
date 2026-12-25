@@ -184,6 +184,18 @@ Editing in the PDF editor:
   Left: a longer cell in a table still runs over the next cell, a line at
   the right margin off the page; a link in another colour inside a line
   of one font is one line, and changed, is all one ink.
+- A phrase that runs along a row over several pieces is found and
+  replaced across them (`rowsOf`, `rowSpans` / `putRow` in PdfEditor.jsx;
+  `alongHits`, `replaceAlong` in findText.js): a sentence's plain words
+  and its bold ones ("due within" + "thirty days": nothing was found at
+  all), a table's label and its value ("Total" + "11,345.49"). Every
+  piece holding part of it is marked. The replacement is shared out as
+  the phrase was when it has as many words, each piece keeping its count
+  ("expected in" + "sixty days", the bold words still bold); else it all
+  goes in the first piece and the others give up their part (the pieces
+  after close up: words that run on). Between two pieces a space, or
+  nothing where one starts as the other ends (under 0.1em). In replace
+  all: each line's own matches, then phrases down two lines, then these.
 - A word the page broke with a hyphen at a line's end ("…the infor-" /
   "mation architecture") is found whole ("information", alone or in a
   phrase; both lines marked) and replaced across the two (`brokenWord` in
