@@ -1789,7 +1789,10 @@ html.page-fits body {
 }
 /* (four of them — the PDF editor's open · add text · find · smart read —
    are 34px each: at 40 the fourth went onto a second line on a phone) */
-.box-row-mid .tool-actions:has(> :nth-child(4)) .btn-icon {
+/* (not the input button: it's as wide as its word while the box is empty —
+   held to 34px with the rest, "open PDF" was crushed to a speck of its
+   icon and a sliver of its word) */
+.box-row-mid .tool-actions:has(> :nth-child(4)) .btn-icon:not(.btn-grow) {
   width: 34px;
 }
 

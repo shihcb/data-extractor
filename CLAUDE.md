@@ -162,6 +162,15 @@ Editing in the PDF editor:
   other way round), and "replace" goes on past both lines of a phrase.
   Two columns, "New" / "York…" wrapped in the left one and "New" ending a
   line of the right: only the left pair is found and replaced.
+- While a PDF opens (every page is drawn first: 6.5s for 120 pages), the
+  open button is at work (the button at work, `openingN`): the box stayed
+  as it was with no sign anything had been picked. In the row of four
+  icons only the plain icon buttons are held to 34px, not the input
+  button (`:not(.btn-grow)`): with smart read's icon added, the empty
+  editor's "open PDF" was crushed to a 34px speck. A spinner's room that
+  shuts between renders tells its row (`row-resized`, FlipRow's `look`),
+  so the button isn't eased again from its at-work width at the next
+  render (it hopped 10px wider as the pages came in).
 - Replace all over more than 200 lines is done in turns (a frame's worth
   of lines, then the page gets its frame), "replace all" at work meanwhile
   (the button at work) and still one undo step, made once it's all done: a

@@ -1482,6 +1482,7 @@ export default function PdfEditor({ active }) {
   const [dragMove, setDragMove] = useState(null); // { id, right, up }
   const panelPress = useRef(0); // (when the panel was last pressed: a new line's box losing focus to it isn't the end of it)
   const [busy, setBusy] = useState(false);
+  const [openingN, setOpeningN] = useState(0); // PDFs being opened (the open button at work)
   const [dragging, setDragging] = useState(false);
   const [done, flagDone] = useDoneFlags();
   const inputRef = useRef(null);
@@ -1728,6 +1729,10 @@ export default function PdfEditor({ active }) {
     let ticket = null;
     let view = null;
     let made = [];
+    // (its button at work until the pages are in: every page is drawn first,
+    // and a long PDF left the box as it was for seconds — 6.5s for 120
+    // pages — with no sign anything had been picked)
+    setOpeningN(n => n + 1);
     try {
       // A picture (a photo, a screenshot): made a one-page PDF, then read
       // like a scanned page
@@ -1898,6 +1903,7 @@ export default function PdfEditor({ active }) {
       toast(`${shortName(file.name)} ${refusedWords(isPasswordError(err) ? 'password' : err?.message)}`, { warn: true });
     } finally {
       closePdf(view);
+      setOpeningN(n => n - 1);
     }
   }, [toast]);
 
@@ -4330,11 +4336,12 @@ export default function PdfEditor({ active }) {
         empty={!doc}
         actions={(
           <>
-            <button className="btn btn-icon btn-grow" onClick={(e) => { if (e.detail) e.currentTarget.blur(); inputRef.current?.click(); }} title="Open a PDF" aria-label="Open a PDF">
+            <button className={`btn btn-icon btn-grow ${openingN > 0 ? 'at-work' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); inputRef.current?.click(); }} title="Open a PDF" aria-label="Open a PDF" aria-busy={openingN > 0 || undefined}>
               <FileUp size={14} />
               {/* (its word with it while the box is empty; shut to the icon once
                   there's something: the word slide) */}
               <SlideText show={!doc}><span className="btn-grow-word">open PDF</span></SlideText>
+              <WorkSpin on={openingN > 0} />
             </button>
             <SlideText show={!!doc}>
               <button

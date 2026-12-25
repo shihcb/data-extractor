@@ -122,6 +122,47 @@ export default function FlipRow({ className = 'tool-actions', children }) {
     watching.current.ro.disconnect();
   }, []);
 
+  // A button that changes size between renders (its spinner's room shutting
+  // a moment after the work is done, with nothing drawn again meanwhile) is
+  // remembered as it ends up: remembered as it was, the next render eased it
+  // from that stale width — the PDF editor's open button hopped 10px wider
+  // as the pages came in, then eased back
+  const fresh = useRef(null);
+  useLayoutEffect(() => {
+    if (typeof ResizeObserver !== 'function') return undefined;
+    const row = ref.current;
+    let later = null;
+    const look = () => {
+      later = null;
+      if (!row.isConnected || watching.current) return;
+      if (!row.getClientRects().length || !row.offsetWidth) return;
+      // (each button by itself: one still easing — the last frame of an
+      // ease changes no size, so nothing reports its end — is looked at
+      // again in a moment; the others don't wait for it)
+      let moving = false;
+      [...row.children].forEach((el) => {
+        const was = last.current.get(el);
+        if (!was) return;
+        if (el.style.width || widthMovingIn(el, true)) { moving = true; return; }
+        last.current.set(el, { ...was, width: el.offsetWidth });
+      });
+      if (moving) later = setTimeout(look, 80);
+    };
+    const ro = new ResizeObserver(() => { if (later === null) look(); });
+    // (and at once when something inside says its size has settled: the
+    // next render can come before the moment's wait is over)
+    const told = () => { clearTimeout(later); look(); };
+    row.addEventListener('row-resized', told);
+    fresh.current = ro;
+    return () => { ro.disconnect(); clearTimeout(later); row.removeEventListener('row-resized', told); fresh.current = null; };
+  }, []);
+  useLayoutEffect(() => {
+    const ro = fresh.current;
+    if (!ro) return;
+    ro.disconnect();
+    [...ref.current.children].forEach(el => ro.observe(el));
+  });
+
   // Positioned, so its children measure their spots against the row itself:
   // the row moving with the boxes above it (a file row deleted) must not
   // look like them moving, or they get pushed away on top of that movement

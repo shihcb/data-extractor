@@ -48,7 +48,9 @@ export default function WorkSpin({ on }) {
       // Done before it was all there (a save in a blink): its room shuts now,
       // turning round where it's drawn — after the usual pause it kept
       // opening, and the button swelled 17px once it was already green
-      const shut = () => { if (!prev.current) animateTo(el, 'width', 0, { from: el.getBoundingClientRect().width, keep: true }); };
+      // (its row is told once the room has shut: FlipRow remembers the
+      // button at the width it ends up, not the one it had while at work)
+      const shut = () => { if (!prev.current) animateTo(el, 'width', 0, { from: el.getBoundingClientRect().width, keep: true, onSettle: () => el.dispatchEvent(new CustomEvent('row-resized', { bubbles: true })) }); };
       if (drawn) shut();
       else setTimeout(shut, MOTION_MS * 0.35);
     }
