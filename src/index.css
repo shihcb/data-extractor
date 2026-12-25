@@ -878,6 +878,15 @@ kbd {
   }
 }
 
+/* Nor where it would lie on the tab itself: the tab is 820px wide at most,
+   and in a window under 904px the button covered what's at its right edge
+   (a metadata row's remove button, a card). "?" still opens them. */
+@media (max-width: 904px) {
+  .shortcuts-btn {
+    display: none;
+  }
+}
+
 /* Read out, not shown */
 .sr-only {
   position: absolute;
