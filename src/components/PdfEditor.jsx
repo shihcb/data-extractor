@@ -3150,7 +3150,16 @@ export default function PdfEditor({ active }) {
   setStyleRef.current = setStyle;
   const setLook = async (patch) => {
     const key = 'font' in patch ? patch.font : styleOfTarget?.font;
-    if (fontOf(key)?.file) await loadTextFont(key, patch.bold ?? shown.bold, patch.italic ?? shown.italic);
+    if (fontOf(key)?.file) {
+      const got = await loadTextFont(key, patch.bold ?? shown.bold, patch.italic ?? shown.italic);
+      // (a font picked that can't be had — offline before its first use —
+      // isn't taken: the button said "Roboto" over words still drawn, and
+      // saved, in the stand-in)
+      if (!got && 'font' in patch) {
+        toast(`couldn't load ${fontOf(key).label} — it needs a connection the first time`, { warn: true });
+        return;
+      }
+    }
     setStyleRef.current(patch);
   };
   const pickFont = (key) => setLook({ font: key === 'auto' ? undefined : key });

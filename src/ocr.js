@@ -90,7 +90,16 @@ function ocrWorker() {
       }))
       .catch((err) => {
         workerPromise = null;
-        throw err;
+        // (its own files — fetched at the first read, never before — not
+        // to be had: said as it is. Offline before a first read, a scan
+        // answered "couldn't find words to change on this scan")
+        if (err?.code === 'library') throw err;
+        const e = new Error(typeof navigator !== 'undefined' && navigator.onLine === false
+          ? 'reading a scan needs a connection the first time — after that it works offline'
+          : "couldn't load the scan reader — check your connection");
+        e.code = 'library';
+        e.cause = err;
+        throw e;
       });
   }
   return workerPromise;

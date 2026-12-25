@@ -54,7 +54,7 @@ self.addEventListener('fetch', (event) => {
   // reloaded drew in the stand-in font, then swapped: a flash), refreshed
   // in the background
   if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
-    event.respondWith(caches.open(RUNTIME).then(cache => cache.match(req).then((hit) => {
+    event.respondWith(caches.open(RUNTIME).then(cache => cache.match(req, { ignoreVary: true }).then((hit) => {
       const fresh = fetch(req).then((res) => {
         if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
         return res;
@@ -65,7 +65,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   if (url.origin !== self.location.origin) return;
-  const saved = () => caches.match(req, { ignoreSearch: true });
+  // (whatever the host says the answer varies by: a copy saved at install
+  // was asked for without the page's Origin header, and behind a host that
+  // answers "Vary: Origin" it was never found again — offline, the app's own
+  // script and styles failed and nothing came up but the opening spinner)
+  const saved = () => caches.match(req, { ignoreSearch: true, ignoreVary: true });
 
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(saved().then(hit => hit || fetch(req).then((res) => {
@@ -88,7 +92,7 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() =>
         saved().then(hit =>
-          hit || (req.mode === 'navigate' ? caches.match('/') : Response.error())
+          hit || (req.mode === 'navigate' ? caches.match('/', { ignoreVary: true }) : Response.error())
         )
       )
   );
