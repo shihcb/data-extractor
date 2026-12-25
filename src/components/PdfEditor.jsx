@@ -787,6 +787,15 @@ function styled(item, style) {
   if (own && !moved && !restyled) return item;
   return { ...item, pdf, font, fontKey, box: boxFor(pdf, item.view), ...(own ? { moved, restyled } : {}) };
 }
+// How wide pdf-lib writes `text`: letter after letter. Its own measure of a
+// standard font takes the font's kerning pairs off, but it writes the
+// letters unkerned — words came out some 2% wider than reckoned (the
+// space after a changed piece a third short, a link met the words after
+// it, and another reader found no space there at all).
+const drawnWidth = (font, text, size) => (font?.embedder?.font?.getXAxisKerningForPair
+  ? [...text].reduce((n, ch) => n + font.widthOfTextAtSize(ch, size), 0)
+  : font.widthOfTextAtSize(text, size));
+
 // (empty parts dropped, so "nothing set" is null and compares equal)
 function cleanStyle(style) {
   if (!style) return null;
@@ -2763,11 +2772,11 @@ export default function PdfEditor({ active }) {
           // (the old words measured in the stand-in too: any letter it can't
           // write, a minus sign say, threw and the whole save failed)
           const was = item.str ? encodable(font, item.str).text : '';
-          const fit = was && !item.restyled ? fitWidth(width, font.widthOfTextAtSize(was, size), [...was].length) : { squeeze: 1, track: 0 };
+          const fit = was && !item.restyled ? fitWidth(width, drawnWidth(font, was, size), [...was].length) : { squeeze: 1, track: 0 };
           squeeze = fit.squeeze;
           track = fit.track;
           if (safe.text) runs = [{ text: safe.text, along: 0 }];
-          newWidth = safe.text ? font.widthOfTextAtSize(safe.text, size) * squeeze + track * Math.max(0, [...safe.text].length - 1) : 0;
+          newWidth = safe.text ? drawnWidth(font, safe.text, size) * squeeze + track * Math.max(0, [...safe.text].length - 1) : 0;
         }
 
         // (fitted to the room it has: its letters narrowed)

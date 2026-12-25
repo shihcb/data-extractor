@@ -307,6 +307,17 @@ Editing in the PDF editor:
   in the PDF's own font and saved with `ySkew` 12°.
   `window.__pdfEditorLines()` gives each line as read (words, font,
   place, ink, rules) for the checks, beside `__pdfEditorText()`.
+- pdf-lib measures a standard font's words with the font's kerning pairs
+  taken off (`widthOfTextAtSize`) but writes the letters unkerned: what
+  the save wrote came out some 2% wider than it reckoned. So the space
+  after a changed or pushed piece was a third short, a link met the words
+  after it — and `pdftotext` read "www.example.comfor details." from the
+  saved file, no space there at all. `drawnWidth` adds the letters up
+  one by one for a standard font (as they're written); the gap after a
+  changed piece is now the original's to the hundredth of a point.
+  A saved PDF is read back with `pdftotext -layout` in the checks (on
+  the build machine): words in order, spaces between pieces, on PDFs
+  from pdf-lib, Chromium, LibreOffice and ReportLab.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
