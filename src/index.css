@@ -589,7 +589,7 @@ button:disabled {
    copy) is as tall as the buttons of words around it: 32px over the 38px
    saves, it was the one short button on the page */
 .button-rows .btn-icon,
-.qr-result .btn-icon {
+.qr-result-box .btn-icon {
   min-height: calc(1.5em + 18px);
 }
 

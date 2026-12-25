@@ -139,13 +139,22 @@ export default function FlipRow({ className = 'tool-actions', children }) {
       // (each button by itself: one still easing — the last frame of an
       // ease changes no size, so nothing reports its end — is looked at
       // again in a moment; the others don't wait for it)
-      let moving = false;
-      [...row.children].forEach((el) => {
-        const was = last.current.get(el);
-        if (!was) return;
-        if (el.style.width || widthMovingIn(el, true)) { moving = true; return; }
-        last.current.set(el, { ...was, width: el.offsetWidth });
-      });
+      // (their spots too, when nothing in the row is easing its width: the
+      // row made narrower or wider from outside — the metadata editor's
+      // reset sliding in beside the trash — moves them a little, and slid
+      // "from where they were" at the next render they hopped 6px. Measured
+      // as a render measures them: the engine's held widths off for a moment)
+      const els = [...row.children];
+      const moving = els.some(el => widthMovingIn(el, true));
+      if (!moving && !widthMovingIn(row)) {
+        const saved = els.map(el => el.style.width);
+        const held = saved.some(Boolean);
+        if (held) els.forEach((el) => { el.style.width = ''; });
+        els.forEach((el) => {
+          if (last.current.has(el)) last.current.set(el, { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth });
+        });
+        if (held) els.forEach((el, i) => { el.style.width = saved[i]; });
+      }
       if (moving) later = setTimeout(look, 80);
     };
     const ro = new ResizeObserver(() => { if (later === null) look(); });
@@ -160,6 +169,7 @@ export default function FlipRow({ className = 'tool-actions', children }) {
     const ro = fresh.current;
     if (!ro) return;
     ro.disconnect();
+    ro.observe(ref.current);
     [...ref.current.children].forEach(el => ro.observe(el));
   });
 
