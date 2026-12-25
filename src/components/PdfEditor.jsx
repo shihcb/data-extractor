@@ -2246,6 +2246,27 @@ export default function PdfEditor({ active }) {
       // The stand-in faces picked for its fonts (pdfFonts.js's closestFace):
       // each loaded before a line is shown in it; one that can't be had
       // (offline, never fetched) gives way to the standard font
+      // (a family's bold and italic take its regular's stand-in — or none,
+      // when the regular keeps the standard font: each picked alone, DejaVu
+      // Serif got Merriweather and its bold Gelasio, two designs in one
+      // sentence)
+      const familyOf = (name) => String(name || '').replace(/^[A-Z]{6}\+/, '').replace(/[-_ ,]?(bold|italic|oblique|regular|roman|medium|semibold|black|heavy|light|bd|it)+/gi, '').replace(/[-_\d]+$/, '').toLowerCase();
+      const regular = new Map();
+      Object.values(fonts).forEach((info) => { if (info?.style && !info.style.bold && !info.style.italic && info.name) regular.set(familyOf(info.name), info.style.face || null); });
+      const follow = (info) => {
+        const fam = info?.name ? familyOf(info.name) : '';
+        return info?.style && (info.style.bold || info.style.italic) && regular.has(fam) ? regular.get(fam) : undefined;
+      };
+      Object.values(fonts).forEach((info) => {
+        const face = follow(info);
+        if (face === undefined) return;
+        if (face) info.style.face = face; else delete info.style.face;
+      });
+      pages.forEach(pg => pg.items.forEach((it) => {
+        const face = it.fontKey ? follow(fonts[it.fontKey]) : undefined;
+        if (face === undefined || !it.font) return;
+        if (face) it.font.face = face; else delete it.font.face;
+      }));
       const wanted = new Map();
       pages.forEach(pg => pg.items.forEach((it) => { if (it.font?.face) wanted.set(`${it.font.face}|${it.font.bold ? 1 : 0}|${it.font.italic ? 1 : 0}`, it.font); }));
       await Promise.all([...wanted.values()].map(async (f) => {

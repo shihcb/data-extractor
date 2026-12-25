@@ -371,6 +371,13 @@ Editing in the PDF editor:
   one that can't be had (offline, never fetched) gives way to the
   standard font. Written justified in one of these faces, the words are
   placed apart (`Tw` only widens a one-byte font's space).
+  A family's bold and italic take its regular's stand-in (or none, when
+  the regular keeps the standard font) — the fonts' names with their
+  subset tag and "Bold" / "Italic" off (`familyOf`, as a PDF opens):
+  each picked alone, DejaVu Serif got Merriweather and its bold Gelasio,
+  two designs in one sentence. Offline, or with /fonts/ out of reach,
+  the PDF opens as fast (0.27s for the test page either way) with the
+  standard fonts (scratch `e14.mjs`).
   Words known to be letter-spaced (`tracked`: read back by `respaced`)
   are spaced out to their old width whatever the stand-in's
   (`fitWidth`'s `tracked`).
