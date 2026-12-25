@@ -1,6 +1,6 @@
 // Find and replace's matching (the PDF editor): what counts as the same
 // words. Always regardless of case, and of what doesn't change a word:
-// accents ("cafe" finds "café"), ligatures (ﬁ), curly quotes, the many
+// accents ("cafe" finds "café", "strasse" "Straße"), ligatures (ﬁ), curly quotes, the many
 // dashes, odd spaces (no-break, thin) and how many there are. Words that
 // were read off a picture (OCR) also forgive what Tesseract mixes up: 0 / O,
 // 1 / l / I / |, "rn" for "m", "vv" for "w", and spaces it dropped or added
@@ -22,8 +22,12 @@ function plain(ch) {
     .replace(QUOTE1, "'")
     .replace(QUOTE2, '"')
     .replace(DASH, '-')
-    .toLowerCase();
+    .toLowerCase()
+    // (letters that don't come apart into a plain one and its accent:
+    // "strasse" finds "Straße", "oresund" "Øresund", "lodz" "Łódź")
+    .replace(/[ßæœøđł]/g, (c) => SPREAD[c]);
 }
+const SPREAD = { 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'ø': 'o', 'đ': 'd', 'ł': 'l' };
 
 // What an OCR'd letter is taken as: the ones Tesseract mixes up, as one
 const ocrLetter = (c) => (c === '0' ? 'o' : '1il|!'.includes(c) ? 'l' : c);
@@ -49,35 +53,21 @@ export function fold(text, { ocr = false } = {}) {
     }
     for (const c of plain(ch)) {
       if (GONE.test(c)) continue;
-      s += ocr ? ocrLetter(c) : c;
+      // In OCR'd words a letter read for a pair (and the other way round)
+      // is spread into the pair: "m" as "rn", "w" as "vv" — both sides fold
+      // the same way, so either reading matches. (The pair made one letter,
+      // "order number" became "ordemumber" with its space gone, and
+      // "number" wasn't found in it; nor "name" in "your name".)
+      const l = ocr ? ocrLetter(c) : c;
+      const put = ocr && l === 'm' ? 'rn' : ocr && l === 'w' ? 'vv' : l;
+      s += put;
       // (one entry per unit of the folded string: an emoji takes two)
-      for (let u = 0; u < c.length; u++) { from.push(i); to.push(end); }
+      for (let u = 0; u < put.length; u++) { from.push(i); to.push(end); }
     }
     lastSpace = false;
     i = end;
   }
   if (s.endsWith(' ')) { s = s.slice(0, -1); from.pop(); to.pop(); }
-  if (ocr) {
-    // Pairs read as one letter (and the other way round): "rn" ↔ "m",
-    // "vv" ↔ "w"; both sides fold the same way, so either reading matches
-    let out = '';
-    const f2 = [];
-    const t2 = [];
-    for (let k = 0; k < s.length; k++) {
-      const pair = s[k] + (s[k + 1] || '');
-      if (pair === 'rn' || pair === 'vv') {
-        out += pair === 'rn' ? 'm' : 'w';
-        f2.push(from[k]);
-        t2.push(to[k + 1]);
-        k++;
-      } else {
-        out += s[k];
-        f2.push(from[k]);
-        t2.push(to[k]);
-      }
-    }
-    return { s: out, from: f2, to: t2 };
-  }
   return { s, from, to };
 }
 
@@ -98,7 +88,13 @@ export function findIn(text, query, { ocr = false, whole = false } = {}) {
     const b = t.to[k + q.length - 1];
     const inside = whole && ((a > 0 && WORD_CHAR.test(text[a - 1]) && WORD_CHAR.test(q[0]))
       || (b < text.length && WORD_CHAR.test(text[b]) && WORD_CHAR.test(q[q.length - 1])));
-    if (inside) { k = t.s.indexOf(q, k + 1); continue; }
+    // (nor, in OCR'd words, from half-way through a letter spread in two:
+    // "no" isn't in "more" for the "rn" its "m" is compared as)
+    const split = ocr && (t.from[k - 1] === a || t.from[k + q.length] === t.from[k + q.length - 1]);
+    // (nor twice in one letter that's compared as two: "f" in "ﬀ", "s" in
+    // "ß" — replaced, the letter was swapped for the new words twice)
+    const again = out.length > 0 && a < out[out.length - 1][1];
+    if (inside || split || again) { k = t.s.indexOf(q, k + 1); continue; }
     out.push([a, b]);
     k = t.s.indexOf(q, k + q.length);
   }
