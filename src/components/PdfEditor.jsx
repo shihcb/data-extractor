@@ -1713,7 +1713,11 @@ export default function PdfEditor({ active }) {
   const opening = useRef(0); // the latest file being opened (an older one finishing later is dropped)
   const openFile = useCallback(async (files) => {
     const file = [...files].find(f => isPdfFile(f) || isPicture(f));
-    if (!file) return;
+    if (!file) {
+      // (said, as the other tabs do: a text file dropped here did nothing at all)
+      if (files.length) toast("that isn't a PDF or a picture", { warn: true });
+      return;
+    }
     // (the ticket is taken once it's known to be a PDF: a bad file picked
     // just after a good one threw the good one away)
     let ticket = null;

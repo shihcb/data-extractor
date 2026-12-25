@@ -271,7 +271,11 @@ function ScanQr({ active }) {
 
   const scanFiles = useCallback(async (files) => {
     const file = [...files].find(isImageFile);
-    if (!file) return;
+    if (!file) {
+      // (said, as the other tabs do: a PDF dropped here did nothing at all)
+      if (files.length) toast("that isn't an image", { warn: true });
+      return;
+    }
     const url = URL.createObjectURL(file);
     try {
       const img = await loadImage(url);
