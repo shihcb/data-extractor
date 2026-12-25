@@ -1344,6 +1344,15 @@ kbd {
 }
 
 /* Covers a picture of text whole while its words are changed */
+/* Covers lie under every line's words (a moved piece's old spot was
+   drawn over the words of the piece before it on its line) */
+.pdf-text-layer > * {
+  z-index: 1;
+}
+.pdf-text-layer > .pdf-pic-cover {
+  z-index: 0;
+}
+
 .pdf-pic-cover {
   position: absolute;
   pointer-events: none;

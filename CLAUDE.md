@@ -162,6 +162,28 @@ Editing in the PDF editor:
   other way round), and "replace" goes on past both lines of a phrase.
   Two columns, "New" / "York…" wrapped in the left one and "New" ending a
   line of the right: only the left pair is found and replaced.
+- Words that run on (`pushes` in PdfEditor.jsx): a sentence with a bold,
+  italic or coloured word in it is several pieces to pdf.js (each font its
+  own), so several lines to change. One of them changed, longer or
+  shorter, the pieces after it on its line move along by the difference —
+  longer, it was written over the next piece ("expected inside" over the
+  start of the bold words after it, a replace all's work); shorter, a gap
+  was left. A piece follows the one before when it starts where that one
+  ends (under 0.6em on, the same baseline; not turned lines): a table's
+  next cell doesn't. Worked out from the changes (`useMemo` on them),
+  never kept in them: a pushed piece is drawn and saved as one moved
+  (`pushStyle` adds to its `style.move`, `pushedEdit` stands in when it
+  has no change of its own) and goes back when the change does; "changes
+  N" counts only the person's own. A piece moved or resized by hand, or
+  held by its right end / middle, pushes nothing. Such a piece is never
+  taken for flush right or centred (`markAligned`: a sentence's last
+  piece, ending at the margin, grew leftwards over the bold word before
+  it). Covers lie under every line's words on screen (`z-index`), and in
+  the save every patch is drawn before any words (two passes): a moved
+  piece's old spot was drawn over the words of the piece before it.
+  Left: a longer cell in a table still runs over the next cell, a line at
+  the right margin off the page; a link in another colour inside a line
+  of one font is one line, and changed, is all one ink.
 - A word the page broke with a hyphen at a line's end ("…the infor-" /
   "mation architecture") is found whole ("information", alone or in a
   phrase; both lines marked) and replaced across the two (`brokenWord` in

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, CopyPlus, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, ScanSearch, Search, Sparkles, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress, readingIn } from '../ocr';
@@ -344,6 +344,11 @@ const NUMBER_LIKE = /^[\s$€£¥+\-−(]*\d[\d\s.,:%/()\-−]*[A-Za-z$€£¥%]
 function markAligned(items, pageMid) {
   const lines = items.filter(it => it.pdf && !it.picture && !it.added && Math.abs(it.pdf.angle || 0) < 0.01 && it.pdf.width > 0);
   lines.forEach((a) => {
+    // (a piece that runs on from the one before it on its line — a
+    // sentence after its bold word — is held by its start, wherever its
+    // end lines up: grown leftwards, it was written over that word)
+    const em = a.pdf.size;
+    if (lines.some((b) => { const gap = a.pdf.x - (b.pdf.x + b.pdf.width); return b !== a && Math.abs(b.pdf.y - a.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em; })) return;
     let lefts = 0;
     let rights = 0;
     let mids = 0;
@@ -2369,7 +2374,7 @@ export default function PdfEditor({ active }) {
       // (with the standard fonts' widths, which files using them leave out)
       const textLib = { ...lib, standardFonts: await import('@pdf-lib/standard-fonts').catch(() => null) };
       doc.pages.forEach((p) => {
-        const boxes = p.items.filter(item => edits[item.id] && !item.picture && !item.added && !item.scan && !item.annot).map(item => ({ id: item.id, ...item.pdf }));
+        const boxes = p.items.filter(item => (edits[item.id] || pushes.has(item.id)) && !item.picture && !item.added && !item.scan && !item.annot).map(item => ({ id: item.id, ...item.pdf }));
         if (!boxes.length) return;
         try {
           removeText(textLib, pdf.getPage(p.num - 1), boxes).forEach(id => gone.add(id));
@@ -2390,19 +2395,24 @@ export default function PdfEditor({ active }) {
           all.forEach((q) => { if (q.annot?.id === item.annot.id && q.page === item.page) gone.add(q.id); });
         }
       });
-      for (const raw of all) {
+      // Every patch first, then every line's words: a patch (a moved piece's
+      // old spot, a longer line's own) drawn after the words of the piece
+      // before it on the line was drawn over them
+      for (const pass of [0, 1]) for (const raw of all) {
         // (an unchanged line of an annotation taken off: written back as it was)
         const kept = !edits[raw.id] && raw.annot && dropped.has(`${raw.page}:${raw.annot.id}`);
-        const edit = edits[raw.id] || (kept ? { text: raw.str, ink: raw.annot.ink || [0, 0, 0], bg: [255, 255, 255] } : null);
+        // (or a piece pushed along its line by a longer one before it)
+        const edit = edits[raw.id] || (kept ? { text: raw.str, ink: raw.annot.ink || [0, 0, 0], bg: [255, 255, 255] } : null) || pushedEdit(raw);
         if (!edit) continue;
         // (a new line as its panel set it: font, size, place)
-        const item = styled(raw, edit.style);
+        const item = styled(raw, pushStyle(raw.id, edit.style));
         const page = pdf.getPage(item.page);
         const { x, y, size, width, ascent, descent, angle = 0 } = item.pdf;
         const cos = Math.cos(angle);
         const sin = Math.sin(angle);
         const turn = degrees((angle * 180) / Math.PI);
         const at = (along) => ({ x: x + along * cos, y: y + along * sin });
+        const patch = (o) => { if (pass === 0) page.drawRectangle(o); };
 
         // Best: the PDF's own font (its real-letter copy), when it has every letter
         const info = doc.fonts?.[item.fontKey];
@@ -2464,7 +2474,7 @@ export default function PdfEditor({ active }) {
           const hi = [Math.max(x1, endX), Math.max(y1, endY)];
           // (only along the words: across them it keeps the picture's band)
           if (Math.abs(cos) > Math.abs(sin)) { lo[1] = y0; hi[1] = y1; } else { lo[0] = x0; hi[0] = x1; }
-          page.drawRectangle({
+          patch({
             x: lo[0] - 0.5,
             y: lo[1] - 0.5,
             width: hi[0] - lo[0] + 1,
@@ -2478,7 +2488,7 @@ export default function PdfEditor({ active }) {
         const b = raw.pdf;
         const bp = b.size * PAD;
         const up = b.descent * b.size - bp;
-        page.drawRectangle({
+        patch({
           x: b.x - bp * cos - up * sin,
           y: b.y - bp * sin + up * cos,
           width: b.width + bp * 2,
@@ -2491,7 +2501,7 @@ export default function PdfEditor({ active }) {
         // The patch's corner: back along the baseline and down from it, turned with the text
         const along = Math.min(0, shift) - pad;
         const up = descent * size - pad;
-        page.drawRectangle({
+        patch({
           x: x + along * cos - up * sin,
           y: y + along * sin + up * cos,
           width: Math.max(width, newWidth) + pad * 2,
@@ -2501,6 +2511,7 @@ export default function PdfEditor({ active }) {
           borderWidth: 0,
         });
         }
+        if (pass === 0) continue;
         // Highlighted: its box filled, as long as its words
         if (edit.style?.mark && !item.picture) {
           const along = Math.min(0, shift) - pad;
@@ -2566,6 +2577,70 @@ export default function PdfEditor({ active }) {
     const fit = item.restyled ? { squeeze: 1, track: 0 } : fitWidth(item.pdf.width / item.pdf.size, cssWidthEm(stand, item.str), [...item.str].length);
     // (spaced out like the original: letter-spaced print stays letter-spaced)
     return { css: fit.track ? { ...stand, letterSpacing: `${fit.track.toFixed(4)}em` } : stand, text, squeeze: fit.squeeze, track: fit.track };
+  };
+
+  // ── Words that run on ──
+  // A sentence with a bold, italic or coloured word in it is several
+  // pieces to pdf.js (each font its own), so several lines to change here.
+  // One of them changed, longer or shorter, the pieces after it on its
+  // line move along by the difference (`pushes`: id → PDF units to the
+  // right) — longer, it was written over the next piece ("expected inside"
+  // over the start of the bold words after it); shorter, a gap was left.
+  // A piece follows the one before when it starts where that one ends
+  // (less than 0.6em on, the same baseline): a table's next cell doesn't.
+  // Worked out from the changes, never kept in them: a pushed piece is
+  // drawn (and saved) as one moved — its old words covered, itself drawn
+  // apart — and goes back by itself when the change does.
+  const pushes = useMemo(() => {
+    const out = new Map();
+    if (!doc) return out;
+    const widthOf = (item, text) => {
+      const look = lookOf(item, text);
+      const n = [...text].length;
+      return (cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, n - 1)) * item.pdf.size;
+    };
+    doc.pages.forEach((p) => {
+      if (!p.items.some(q => edits[q.id])) return;
+      const row = p.items
+        .filter(q => q.pdf && !q.added && !q.picture && !q.scan && !q.annot && !q.pdf.angle && q.pdf.width > 0)
+        .sort((a, b) => (Math.abs(a.pdf.y - b.pdf.y) > 0.5 ? b.pdf.y - a.pdf.y : a.pdf.x - b.pdf.x));
+      let by = 0;
+      row.forEach((q, i) => {
+        const before = row[i - 1];
+        const gap = before ? q.pdf.x - (before.pdf.x + before.pdf.width) : Infinity;
+        const em = before ? Math.max(q.pdf.size, before.pdf.size) : 0;
+        const runsOn = before && Math.abs(q.pdf.y - before.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em;
+        if (!runsOn) by = 0;
+        if (Math.abs(by) > 0.01) out.set(q.id, by);
+        const edit = edits[q.id];
+        // (its own change moves what's after it — unless it was moved or
+        // resized by hand, or is held by its right end or its middle)
+        if (!edit || edit.text === q.str || edit.style?.move || edit.style?.size || (q.align && q.align !== 'left')) return;
+        try {
+          by += widthOf(styled(q, edit.style), edit.text) - widthOf(q, q.str);
+        } catch {
+          // (not measured: nothing moves)
+        }
+      });
+    });
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc, edits]);
+  const pushStyle = (id, st) => {
+    const by = pushes.get(id);
+    if (!by) return st;
+    const [r = 0, u = 0] = st?.move || [];
+    return { ...st, move: [r + by, u] };
+  };
+  // (a pushed piece with no change of its own: its words as they are, in
+  // its own colours — read from the page once)
+  const pushedColors = useRef(new Map());
+  const pushedEdit = (item) => {
+    if (!pushes.has(item.id)) return undefined;
+    const key = `${doc.id}:${item.id}`;
+    if (!pushedColors.current.has(key)) pushedColors.current.set(key, colorsFor(item));
+    const c = pushedColors.current.get(key);
+    return { text: item.str, bg: c.bg, ink: c.ink };
   };
 
   // Each changed line's baseline, measured where it's actually drawn, is
@@ -3694,7 +3769,7 @@ export default function PdfEditor({ active }) {
     if (!sc || !page) return;
     const box = sc.getBoundingClientRect();
     const r = page.getBoundingClientRect();
-    const at = styled(item, edits[item.id]?.style).box;
+    const at = styled(item, pushStyle(item.id, edits[item.id]?.style)).box;
     const x = r.left + (at.left / 100) * r.width;
     const y = r.top + ((at.top + (at.height || 0) / 2) / 100) * r.height;
     // (where the glide under way will have left it)
@@ -3736,7 +3811,7 @@ export default function PdfEditor({ active }) {
     readingOrder(p.items).forEach((item) => {
       const text = textOf(item).trim();
       if (!text) return;
-      const b = styled(item, edits[item.id]?.style).box;
+      const b = styled(item, pushStyle(item.id, edits[item.id]?.style)).box;
       if (last && Math.abs(b.top - last.top) <= Math.min(b.height || 1, last.height || 1) * 0.5) rows[rows.length - 1] += `\t${text}`;
       else rows.push(text);
       last = b;
@@ -4133,10 +4208,12 @@ export default function PdfEditor({ active }) {
                     // (a page on its way out shows its own document's changes)
                     const gone = leaving ? leavingDoc.current : null;
                     const edit = (gone ? gone.edits : edits)[raw.id]
-                      || (!gone && dragMove?.id === raw.id && dragGhost.current?.id === raw.id ? dragGhost.current.edit : undefined);
+                      || (!gone && dragMove?.id === raw.id && dragGhost.current?.id === raw.id ? dragGhost.current.edit : undefined)
+                      // (pushed along by a longer piece before it on its line)
+                      || (!gone ? pushedEdit(raw) : undefined);
                     const typing = !gone && editing === raw.id && draftColors;
                     // (a new line as its panel set it: font, size, place, a drag included)
-                    const item = gone ? styled(raw, edit?.style) : styled(raw, styleOf(raw, edit, !!typing));
+                    const item = gone ? styled(raw, edit?.style) : styled(raw, pushStyle(raw.id, styleOf(raw, edit, !!typing)));
                     // (to move: a new line, or the PDF's line the panel is on)
                     const movable = !gone && adding && (raw.added || (raw.id === targetId && !raw.picture));
                     // (A new line with nothing in it, undone, stays drawn — empty, so
@@ -4372,7 +4449,7 @@ export default function PdfEditor({ active }) {
                   {(() => {
                     // The delete button over the selected line, on its page
                     const raw = !leaving && selectedItem && selectedItem.page === p.num - 1 && !dragMove ? selectedItem : null;
-                    const box = raw ? styled(raw, styleOf(raw, edits[raw.id], editing === raw.id)).box : null;
+                    const box = raw ? styled(raw, pushStyle(raw.id, styleOf(raw, edits[raw.id], editing === raw.id))).box : null;
                     return <LineDelete box={box} show={!!raw} lineId={raw?.id} glide={undone} onDelete={deleteSelected} onCopy={duplicateSelected} onNext={lineBelowSelected} />;
                   })()}
                 </div>
