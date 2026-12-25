@@ -155,11 +155,12 @@ export function cased(replacement, was) {
   if (!letters.length) return replacement;
   const upper = letters.filter(ch => ch !== ch.toLowerCase()).length;
   if (letters.length >= 2 && upper === letters.length) return replacement.toUpperCase();
-  if (letters[0] !== letters[0].toLowerCase() && upper === 1) return replacement.replace(/\p{L}/u, ch => ch.toUpperCase());
+  // (a word's first letter, when the word starts with it: "2nd" isn't "2Nd")
+  if (letters[0] !== letters[0].toLowerCase() && upper === 1) return replacement.replace(/^([^\p{L}\p{N}]*)(\p{L})/u, (m, pre, ch) => pre + ch.toUpperCase());
   // (each word with its capital: "Queen Street" → "King Avenue")
   const words = was.split(/\s+/).filter(w => /\p{L}/u.test(w));
   const titled = (w) => { const l = w.match(/\p{L}/gu); return l[0] !== l[0].toLowerCase() && l.slice(1).every(ch => ch === ch.toLowerCase()); };
-  if (words.length >= 2 && words.every(titled)) return replacement.replace(/(^|\s)(\P{L}*)(\p{L})/gu, (m, sp, pre, ch) => sp + pre + ch.toUpperCase());
+  if (words.length >= 2 && words.every(titled)) return replacement.replace(/(^|\s)([^\p{L}\p{N}]*)(\p{L})/gu, (m, sp, pre, ch) => sp + pre + ch.toUpperCase());
   return replacement;
 }
 

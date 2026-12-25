@@ -403,6 +403,12 @@ Editing in the PDF editor:
   form made for that one use and drawn in its place — the form itself may
   be drawn elsewhere. Left in, the old words stayed under their patch,
   and copy and search still found "PAID IN FULL" beside "PART PAID".
+  Checked (scratch `mkrl3.py`, `e16.mjs`, read back with `pdftotext`): a
+  stamp drawn twice with one of the two changed (the other keeps its
+  words), a form inside a form, a page wrapped whole in a form.
+- A replacement typed in small letters takes a capital only where a word
+  starts with its letter (`cased`): "Second line" → "2nd line" came out
+  "2Nd line".
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
