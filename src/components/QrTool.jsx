@@ -410,30 +410,38 @@ function ScanQr({ active }) {
       {/* Grows in from nothing; keeps showing the last result while it closes */}
       <Collapse open={!!result} className="qr-result-collapse">
         <AutoHeight boxRef={resultRef} className="tool-box qr-result-box" innerClassName="qr-result">
-          {!shown ? null : shown.none ? (
-            <FadeText as="p" k="none" className="tool-hint">no QR code found — try a sharper or closer picture</FadeText>
-          ) : (
+          {!shown ? null : (
             <>
-              <FadeText as="p" k={shown.text} className="qr-result-text selectable">{shown.text}</FadeText>
-              <FlipRow>
-                <button
-                  className={`btn btn-icon ${done.copy ? 'btn-done' : ''}`}
-                  title="Copy the text"
-                  aria-label="Copy the text"
-                  onClick={async (e) => {
-                    if (e.detail) e.currentTarget.blur();
-                    if (await copyText(shown.text)) flagDone('copy');
-                    else toast("couldn't copy — select the text and copy it", { warn: true });
-                  }}
-                >
-                  <Copy size={14} />
-                </button>
-                {link && (
-                  <a className="btn" href={link} target="_blank" rel="noopener noreferrer">
-                    open link
-                  </a>
+              {/* One line that swaps its words (the text swap): a code's text, or that none was found */}
+              <FadeText as="p" k={shown.none ? 'none' : shown.text} className={shown.none ? 'tool-hint' : 'qr-result-text selectable'}>
+                {shown.none ? 'no QR code found — try a sharper or closer picture' : shown.text}
+              </FadeText>
+              {/* Its buttons come and go the same way (they popped in and out
+                  at once while the box eased around them); "open link" too,
+                  from one code to the next */}
+              <FadeText as="div" k={shown.none ? '' : link ? 'link' : 'copy'} className="qr-result-actions">
+                {shown.none ? null : (
+                  <FlipRow>
+                    <button
+                      className={`btn btn-icon ${done.copy ? 'btn-done' : ''}`}
+                      title="Copy the text"
+                      aria-label="Copy the text"
+                      onClick={async (e) => {
+                        if (e.detail) e.currentTarget.blur();
+                        if (await copyText(shown.text)) flagDone('copy');
+                        else toast("couldn't copy — select the text and copy it", { warn: true });
+                      }}
+                    >
+                      <Copy size={14} />
+                    </button>
+                    {link && (
+                      <a className="btn" href={link} target="_blank" rel="noopener noreferrer">
+                        open link
+                      </a>
+                    )}
+                  </FlipRow>
                 )}
-              </FlipRow>
+              </FadeText>
             </>
           )}
         </AutoHeight>

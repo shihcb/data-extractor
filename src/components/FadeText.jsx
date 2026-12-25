@@ -9,7 +9,8 @@ import { MOTION, canAnimate, fadeIn } from '../motion';
 // `quiet`: the old text just goes, no fading copy (when something else is
 // coming in where it was drawn).
 function captureGhost(el) {
-  if (!el || !el.getClientRects().length || !el.textContent.trim() || !canAnimate(el)) return null;
+  // (words, or things: a row of icon buttons has no text)
+  if (!el || !el.getClientRects().length || !(el.textContent.trim() || el.firstElementChild) || !canAnimate(el)) return null;
   // Fades out from how strong it's drawn now: changed again while still
   // fading in, its copy jumped to full strength and flashed
   const shown = +getComputedStyle(el).opacity;
@@ -57,7 +58,7 @@ export default class FadeText extends React.Component {
     if (prev.k === this.props.k) return;
     playGhost?.();
     const el = this.ref.current;
-    if (el && el.textContent.trim()) fadeIn(el);
+    if (el && (el.textContent.trim() || el.firstElementChild)) fadeIn(el);
   }
 
   render() {

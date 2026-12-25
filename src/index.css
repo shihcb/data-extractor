@@ -1614,6 +1614,11 @@ select.meta-input {
   white-space: pre-wrap;
 }
 
+/* (no buttons: no gap kept for them) */
+.qr-result-actions:empty {
+  display: none;
+}
+
 a.btn {
   text-decoration: none;
 }
