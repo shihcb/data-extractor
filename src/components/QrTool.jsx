@@ -15,7 +15,7 @@ import FlipRow from './FlipRow';
 import SlideText from './SlideText';
 import usePop from './usePop';
 import BoxRow from './BoxRow';
-import useHistory, { useUndoKeys } from '../useHistory';
+import useHistory, { useCaretOnUndo, useUndoKeys } from '../useHistory';
 
 const MODES = [
   { key: 'make', label: 'make' },
@@ -67,7 +67,10 @@ const asWebLink = (text) => {
 
 function MakeQr({ active }) {
   // Undo / redo, as in every tab: typing is a step per burst
-  const [text, setText, history] = useHistory('');
+  const [text, setText, steps] = useHistory('');
+  const textRef = useRef(null);
+  // (the cursor left where the change was, not thrown to the end)
+  const history = useCaretOnUndo(textRef, text, steps);
   useUndoKeys(active, history, { inFields: true });
   const [level, setLevel] = useState('M');
   const [error, setError] = useState('');
@@ -97,7 +100,6 @@ function MakeQr({ active }) {
     return () => { cancelled = true; };
   }, [text, level]);
 
-  const textRef = useRef(null);
   const paste = async (e) => {
     if (e.detail) e.currentTarget.blur();
     const got = await readClipboard();

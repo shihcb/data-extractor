@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 // Undo and redo for a tab, the same everywhere: the tab's state kept as
 // whole snapshots (each change makes a new one, nothing is changed in
@@ -55,4 +55,34 @@ export function useUndoKeys(active, history, { inFields = false } = {}) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [active, inFields]);
+}
+
+// A text box under the tab's history: after an undo or a redo the cursor
+// is put where the change was (the end of what differs), as a box's own
+// undo does. The new text set from outside, it was thrown to the very end:
+// a word put right in the middle of a paragraph and undone, the cursor was
+// at the bottom of the page. Returns the history to use in its place.
+export function useCaretOnUndo(ref, value, history) {
+  const was = useRef(value);
+  const stepped = useRef(false);
+  useLayoutEffect(() => {
+    const before = was.current;
+    was.current = value;
+    if (!stepped.current) return;
+    stepped.current = false;
+    const el = ref.current;
+    if (!el || before === value) return;
+    // (what's the same at the end counted first: " big" typed after "hello"
+    // and undone leaves the cursor after "hello", not after its space)
+    const max = Math.min(before.length, value.length);
+    let z = 0;
+    while (z < max && before[before.length - 1 - z] === value[value.length - 1 - z]) z++;
+    const at = value.length - z;
+    try { el.setSelectionRange(at, at); } catch { /* (not a box that takes one) */ }
+  }, [value, ref]);
+  return {
+    ...history,
+    undo: () => { stepped.current = history.canUndo; history.undo(); },
+    redo: () => { stepped.current = history.canRedo; history.redo(); },
+  };
 }

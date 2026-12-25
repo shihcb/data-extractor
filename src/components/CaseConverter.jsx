@@ -7,7 +7,7 @@ import Count from './Count';
 import AutoHeight from './AutoHeight';
 import FlipRow from './FlipRow';
 import BoxRow from './BoxRow';
-import useHistory, { useUndoKeys } from '../useHistory';
+import useHistory, { useCaretOnUndo, useUndoKeys } from '../useHistory';
 
 // The case buttons in their rows (see .button-rows)
 const ROWS = [['lower', 'upper'], ['title', 'sentence'], ['camel', 'snake'], ['kebab', 'tidy']]
@@ -16,11 +16,13 @@ const ROWS = [['lower', 'upper'], ['title', 'sentence'], ['camel', 'snake'], ['k
 export default function CaseConverter({ active }) {
   // Every change can be undone (the bottom bar, Ctrl + Z): typing is a step
   // per burst; a paste or a conversion is a step of its own
-  const [text, setTextStep, history] = useHistory('');
+  const [text, setTextStep, steps] = useHistory('');
   const setText = (v, group) => setTextStep(v, group);
+  const textareaRef = useRef(null);
+  // (the cursor left where the change was, not thrown to the end)
+  const history = useCaretOnUndo(textareaRef, text, steps);
   useUndoKeys(active, history, { inFields: true });
   const [done, flagDone] = useDoneFlags();
-  const textareaRef = useRef(null);
   const toast = useToast();
   // (counted a beat behind on huge text: every key waited on the count)
   const counted = useDeferredValue(text);
