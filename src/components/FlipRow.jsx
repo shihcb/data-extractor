@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { MOTION_MS, canAnimate } from '../motion';
-import { animateTo, shift, widthMovingIn } from '../engine';
+import { animateTo, isMoving, shift, widthMovingIn } from '../engine';
 
 // A row of buttons that never snaps. When a button's label changes, its
 // width eases to the new one (like the source repo's next button widening
@@ -11,6 +11,7 @@ import { animateTo, shift, widthMovingIn } from '../engine';
 export default function FlipRow({ className = 'tool-actions', children }) {
   const ref = useRef(null);
   const last = useRef(new Map()); // element -> { left, top, width } (natural layout)
+  const eased = useRef(new WeakSet()); // the buttons whose width this row has eased itself
 
   useLayoutEffect(() => {
     const row = ref.current;
@@ -35,6 +36,16 @@ export default function FlipRow({ className = 'tool-actions', children }) {
       els.forEach((el) => {
         const before = last.current.get(el);
         const n = now.get(el);
+        // Its words changed again while it was still easing to the last
+        // ones' width ("stop camera" pressed half a second after "use
+        // camera"): nothing's remembered mid-ease, so the ease just went on
+        // to the old width and the button snapped 7px at its end. It's
+        // turned towards the new width where it is (a piece added on top).
+        if (eased.current.has(el) && isMoving(el, 'width') && (!before || Math.abs(before.width - n.width) >= 0.5)) {
+          widened = true;
+          animateTo(el, 'width', n.width);
+          return;
+        }
         if (!before || !before.width || Math.abs(before.width - n.width) < 0.5) return;
         // Something inside is already easing its width (the word slide in the
         // resize field, a counting number): that drives this one through
@@ -44,13 +55,14 @@ export default function FlipRow({ className = 'tool-actions', children }) {
           return;
         }
         widened = true;
+        eased.current.add(el);
         animateTo(el, 'width', n.width, { from: before.width });
       });
       // No width change: something else moved them — slide from where they were
       if (!widened) {
         els.forEach((el) => {
           const before = last.current.get(el);
-          if (!before) return;
+          if (!before || before.left === null) return;
           const n = now.get(el);
           shift(el, 'tx', before.left - n.left);
           shift(el, 'ty', before.top - n.top);
@@ -63,7 +75,14 @@ export default function FlipRow({ className = 'tool-actions', children }) {
     // …and while any control is still changing width, the others' spots are
     // partway too (the row re-centres as it eases), so nothing is remembered
     const settling = widthMovingIn(row);
-    last.current = settling ? new Map() : now;
+    // (…but a button with nothing easing inside it is as wide as its words
+    // make it, whatever's moving around it: its width is kept, its spot
+    // not. With nothing kept, words changed just as the ease ended — "stop
+    // camera" pressed half a second after "use camera" — had no width to
+    // ease from, and the button snapped 7px)
+    last.current = settling
+      ? new Map(els.filter(el => !widthMovingIn(el)).map(el => [el, { left: null, top: null, width: now.get(el).width }]))
+      : now;
     if (settling) watchRewrap();
   });
 
