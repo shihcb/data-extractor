@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FilePlus, RotateCcw, RotateCw, Scissors, X } from 'lucide-react';
 import { closePdf, loadPdfLib, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
-import { baseName, canvasToBlob, isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, dragLeft, saveFiles, shortName, uniqueNamer, workShown, useDoneFlags, usePastedFiles } from '../utils';
+import { baseName, canvasToBlob, isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, dragLeft, saveFiles, shortName, uniqueNamer, workShown, useDoneFlags, useLate, usePastedFiles } from '../utils';
 import { MOTION_MS, fadeInOnLoad } from '../motion';
 import { useToast } from '../toastContext';
 import MotionList from './MotionList';
@@ -384,6 +384,7 @@ export default function PdfTools({ active }) {
 
   const fileCount = new Set(pages.map(p => p.srcId)).size;
   const none = !pages.length || !!loading;
+  const loadingLate = useLate(!!loading);
 
   return (
     <div className="tool">
@@ -462,11 +463,12 @@ export default function PdfTools({ active }) {
         empty={!pages.length}
         actions={(
           <>
-            <button className="btn btn-icon btn-grow" onClick={(e) => { if (e.detail) e.currentTarget.blur(); inputRef.current?.click(); }} title="Add PDFs" aria-label="Add PDFs">
+            <button className={`btn btn-icon btn-grow ${loadingLate ? 'at-work' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); inputRef.current?.click(); }} title="Add PDFs" aria-label="Add PDFs" aria-busy={loadingLate || undefined}>
               <FilePlus size={14} />
               {/* (its word with it while the box is empty; shut to the icon once
                   there's something: the word slide) */}
               <SlideText show={!pages.length}><span className="btn-grow-word">add PDFs</span></SlideText>
+              <WorkSpin on={loadingLate} />
             </button>
             <SlideText show={pages.length > 0}>
               <button className={`btn btn-icon ${done.split ? 'btn-done' : ''}`} onClick={split} disabled={none || !!busy} title="Split into one PDF a page" aria-label="Split into one PDF a page">

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Copy, ImageUp, X } from 'lucide-react';
 import { IMAGE_FORMATS, encodeImage, estimateImage, jpegsToPdf, loadImage, makeThumb, targetSize } from '../imageConvert';
-import { baseName, copyImageBlob, isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, dragLeft, saveFiles, shortName, uniqueNamer, workShown, useDoneFlags, usePastedFiles } from '../utils';
+import { baseName, copyImageBlob, isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, dragLeft, saveFiles, shortName, uniqueNamer, workShown, useDoneFlags, useLate, usePastedFiles } from '../utils';
 import { carryOver, readMeta, writeMeta } from '../exif';
 import { MOTION_MS, fadeInOnLoad } from '../motion';
 import { useToast } from '../toastContext';
@@ -132,6 +132,10 @@ function ConvertImages({ active }) {
 
   const settings = useMemo(() => ({ format, resize, quality }), [format, resize, quality]);
 
+  // Photos being read in (the add button at work: a camera roll's worth
+  // took seconds, the box as it was with no sign anything was picked)
+  const [adding, setAdding] = useState(0);
+  const addingLate = useLate(adding > 0);
   const addFiles = useCallback(async (fileList) => {
     const files = [...fileList].filter(isImageFile);
     if (!files.length) {
@@ -140,11 +144,12 @@ function ConvertImages({ active }) {
       return;
     }
     const failed = [];
+    setAdding(n => n + 1);
     const loaded = await Promise.all(files.map(async (file) => {
       const url = URL.createObjectURL(file);
       try {
         const img = await loadImage(url);
-        const thumb = await makeThumb(img);
+        const thumb = await makeThumb(img, file);
         const details = await readDetails(file);
         return { id: nextId++, file, url, thumb, img, w: img.naturalWidth, h: img.naturalHeight, ...details };
       } catch {
@@ -153,6 +158,7 @@ function ConvertImages({ active }) {
         return null;
       }
     }));
+    setAdding(n => n - 1);
     // Said once for all that failed (one after another, only the last showed)
     if (failed.length) toast(failed.length === 1 ? `couldn't open ${shortName(failed[0].name) || 'that image'}` : `couldn't open ${failed.length} images`, { warn: true });
     const ok = loaded.filter(Boolean);
@@ -408,15 +414,17 @@ function ConvertImages({ active }) {
         actions={(
           <>
             <button
-              className="btn btn-icon btn-grow"
+              className={`btn btn-icon btn-grow ${addingLate ? 'at-work' : ''}`}
               onClick={(e) => { if (e.detail) e.currentTarget.blur(); inputRef.current?.click(); }}
               title="Add images"
               aria-label="Add images"
+              aria-busy={addingLate || undefined}
             >
               <ImageUp size={14} />
               {/* (its word with it while the box is empty; shut to the icon once
                   there's something: the word slide) */}
               <SlideText show={!items.length}><span className="btn-grow-word">add images</span></SlideText>
+              <WorkSpin on={addingLate} />
             </button>
             <SlideText show={items.length > 0}>
               <button

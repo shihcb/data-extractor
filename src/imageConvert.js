@@ -31,7 +31,7 @@ export function loadImage(url) {
 
 // A small copy for the file row (80px, sharp on 2x screens): drawing the
 // full image at 40px on every frame of the row's slide made it stutter
-export async function makeThumb(img) {
+export async function makeThumb(img, file) {
   const s = Math.min(1, 320 / Math.max(img.naturalWidth, img.naturalHeight)); // a card's picture, sharp at 2×
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(img.naturalWidth * s));
@@ -41,10 +41,25 @@ export async function makeThumb(img) {
   // Scaled down by the browser off the page's thread where it can (a big
   // photo shrunk on it took ~25ms each, as other cards popped in)
   let small = null;
-  try {
-    small = await createImageBitmap(img, { resizeWidth: canvas.width, resizeHeight: canvas.height, resizeQuality: 'high' });
-  } catch {
-    small = null;
+  // From the file itself where there is one: read and shrunk wholly off the
+  // page's thread. From the picture, a big photo was decoded again on it —
+  // a camera roll's worth (16 photos of 12MP) held the page still for 0.7s
+  // as they came in. (Only the width is asked for: a browser that doesn't
+  // turn the file as the photo says gives the other shape, and isn't used.)
+  if (file) {
+    try {
+      small = await createImageBitmap(file, { resizeWidth: canvas.width, resizeQuality: 'high' });
+      if (Math.abs(small.height - canvas.height) > 2) { small.close(); small = null; }
+    } catch {
+      small = null;
+    }
+  }
+  if (!small) {
+    try {
+      small = await createImageBitmap(img, { resizeWidth: canvas.width, resizeHeight: canvas.height, resizeQuality: 'high' });
+    } catch {
+      small = null;
+    }
   }
   ctx.drawImage(small || img, 0, 0, canvas.width, canvas.height);
   small?.close();

@@ -969,6 +969,16 @@ Rules that keep it smooth (each was a real bug):
   everything before it moves anything. The PDF editor decodes its first
   pages' pictures before showing them (decoded at first paint, that frame
   took ~100ms as its buttons and stats came in).
+- Photos coming in (the image converter, the metadata editor): a card's
+  small picture is made from the file itself (`makeThumb(img, file)`:
+  `createImageBitmap(file, …)`, read and shrunk off the page's thread;
+  only the width asked for, so a browser that doesn't turn the file as the
+  photo says is told by the shape and the picture is used instead). From
+  the picture, each big photo was decoded again on the page's thread: 16
+  photos of 12MP held it still for 0.7s (now two 70ms pieces). And the
+  add button is at work meanwhile, in PDF tools too (the button at work,
+  `useLate`: only once the reading has lasted 250ms — a spinner for work
+  done at once flickered in and out).
 - Opacity-only fades that need no following (the box row's sides, the
   stats, the font menu's pop) stay CSS transitions: the phone's compositor runs them through a
   busy page thread, where an engine fade would stall.

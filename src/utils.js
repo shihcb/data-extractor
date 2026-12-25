@@ -244,6 +244,18 @@ export function useDoneFlags(ms = 1800) {
   return [flags, flag];
 }
 
+// True once `on` has lasted `ms`: a spinner for work that takes a moment,
+// none for work done before it could be seen (it flickered in and out)
+export function useLate(on, ms = 250) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!on) { setLate(false); return undefined; }
+    const t = setTimeout(() => setLate(true), ms);
+    return () => clearTimeout(t);
+  }, [on, ms]);
+  return on && late;
+}
+
 // Window-wide paste / drop of files while a tab is open
 export function usePastedFiles(active, accept, onFiles) {
   const handler = useRef(onFiles);

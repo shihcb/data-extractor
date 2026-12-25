@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { ChevronLeft, ChevronRight, ImageUp, X } from 'lucide-react';
 import { GROUPS, applyFields, readFields, readMeta, sizeText, writeMeta, writeTiff } from '../exif';
 import { loadImage, makeThumb } from '../imageConvert';
-import { isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, dragLeft, saveFiles, shortName, uniqueNamer, workShown, useDoneFlags, usePastedFiles } from '../utils';
+import { isImageFile, isPdfFile, keepFocusAfterMove, keepFocusAfterRemove, dragLeft, saveFiles, shortName, uniqueNamer, workShown, useDoneFlags, useLate, usePastedFiles } from '../utils';
 import { MOTION_MS, fadeInOnLoad } from '../motion';
 import { whenStill } from '../engine';
 import { useToast } from '../toastContext';
@@ -158,6 +158,10 @@ export default function MetaEditor({ active }) {
     setPickedId(id);
   };
 
+  // Photos being read in (the add button at work: a camera roll's worth
+  // took seconds, the box as it was with no sign anything was picked)
+  const [adding, setAdding] = useState(0);
+  const addingLate = useLate(adding > 0);
   const addFiles = useCallback(async (fileList) => {
     const files = [...fileList].filter(isImageFile);
     if (!files.length) {
@@ -165,6 +169,7 @@ export default function MetaEditor({ active }) {
       return;
     }
     const failed = [];
+    setAdding(n => n + 1);
     let wrongKind = 0;
     const loaded = await Promise.all(files.map(async (file) => {
       const url = URL.createObjectURL(file);
@@ -183,7 +188,7 @@ export default function MetaEditor({ active }) {
         const img = await loadImage(url);
         // Drawn small once nothing's moving (heavy work on the page's thread)
         await whenStill();
-        const thumb = await makeThumb(img);
+        const thumb = await makeThumb(img, file);
         const fields = [...readFields(meta.tiff), ...extraFields(meta)];
         return { id: nextId++, file, bytes, meta, fields, values: startValues(fields), thumb, w: img.naturalWidth, h: img.naturalHeight };
       } catch {
@@ -193,6 +198,7 @@ export default function MetaEditor({ active }) {
         URL.revokeObjectURL(url);
       }
     }));
+    setAdding(n => n - 1);
     // Said once for all that couldn't be used
     if (wrongKind) toast('only JPG, PNG and WEBP details can be changed here', { warn: true });
     else if (failed.length) toast(failed.length === 1 ? `couldn't open ${shortName(failed[0].name) || 'that image'}` : `couldn't open ${failed.length} images`, { warn: true });
@@ -407,11 +413,12 @@ export default function MetaEditor({ active }) {
         empty={!items.length}
         actions={(
           <>
-            <button className="btn btn-icon btn-grow" onClick={(e) => { if (e.detail) e.currentTarget.blur(); inputRef.current?.click(); }} title="Add photos" aria-label="Add photos">
+            <button className={`btn btn-icon btn-grow ${addingLate ? 'at-work' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); inputRef.current?.click(); }} title="Add photos" aria-label="Add photos" aria-busy={addingLate || undefined}>
               <ImageUp size={14} />
               {/* (its word with it while the box is empty; shut to the icon once
                   there's something: the word slide) */}
               <SlideText show={!items.length}><span className="btn-grow-word">add photos</span></SlideText>
+              <WorkSpin on={addingLate} />
             </button>
           </>
         )}
