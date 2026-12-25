@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { MOTION_MS } from '../motion';
 
 // A pop-up (the source repo's .modal-overlay + card): the backdrop fades,
@@ -9,19 +9,30 @@ export default function Modal({ open, onClose, title, children }) {
   const [shown, setShown] = useState(false);
   const cardRef = useRef(null);
 
+  const overlayRef = useRef(null);
+
   useEffect(() => {
     if (open) {
       setMounted(true);
-      // Hidden state drawn first, then shown (Safari otherwise skips the
-      // fade): two frames on, as the toast does (a 20ms timer could land
-      // before the hidden frame was drawn)
-      let f = requestAnimationFrame(() => { f = requestAnimationFrame(() => setShown(true)); });
-      return () => cancelAnimationFrame(f);
+      return undefined;
     }
     setShown(false);
     const t = setTimeout(() => setMounted(false), MOTION_MS + 50);
     return () => clearTimeout(t);
   }, [open]);
+
+  // Shown once it's in the page with its hidden state worked out (Safari
+  // otherwise skips the fade): two frames on, as the toast does (a 20ms
+  // timer could land before the hidden frame was drawn). Counted from when
+  // it's really there, not from the ask: on a busy page the two frames
+  // passed before it was put in, it went in already shown, and it was there
+  // at once with no pop at all.
+  useLayoutEffect(() => {
+    if (!open || !mounted) return undefined;
+    void overlayRef.current?.offsetWidth;
+    let f = requestAnimationFrame(() => { f = requestAnimationFrame(() => setShown(true)); });
+    return () => cancelAnimationFrame(f);
+  }, [open, mounted]);
 
   // While it's open: Escape closes it, Tab stays inside it, the page's own
   // shortcuts wait (body.modal-open), and focus goes back where it was after
@@ -65,6 +76,7 @@ export default function Modal({ open, onClose, title, children }) {
           colour at 10% opacity, so on the page it's barely there) */}
       {shown && <div className="modal-edge" aria-hidden="true" onClick={onClose} />}
       <div
+        ref={overlayRef}
         className={`modal-overlay ${shown ? 'show' : ''}`}
         onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
       >

@@ -948,11 +948,20 @@ function FontMenu({ value, onPick, ready }) {
   }, [ready, laid]);
   // (opened before that: laid out first, then opened a frame on, so the
   // pop still runs from its start)
+  // (counted from when the card is really in the page: on a busy page the
+  // frames passed before it was, and it went in already open, with no pop)
+  const [wanted, setWanted] = useState(false);
   const toggle = () => {
     if (open || laid) { setOpen(o => !o); return; }
     setLaid(true);
-    requestAnimationFrame(() => requestAnimationFrame(() => setOpen(true)));
+    setWanted(true);
   };
+  useLayoutEffect(() => {
+    if (!laid || !wanted) return undefined;
+    void menuRef.current?.offsetWidth;
+    const f = requestAnimationFrame(() => { setWanted(false); setOpen(true); });
+    return () => cancelAnimationFrame(f);
+  }, [laid, wanted]);
   useEffect(() => {
     if (!ready || names) return undefined;
     let off = false;
