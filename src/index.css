@@ -2038,6 +2038,13 @@ html.page-fits body {
   position: relative;
   padding: 8px 10px;
 }
+/* (a small phone: the eight of them were wider than a 320px screen, the
+   first and last cut off at its edges) */
+@media (max-width: 374px) {
+  .ink-btn {
+    padding: 8px 6px;
+  }
+}
 .ink-dot {
   display: block;
   width: 14px;
