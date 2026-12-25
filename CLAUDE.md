@@ -247,9 +247,26 @@ Editing in the PDF editor:
   piece that starts right where the one before ends keeps the space its
   own words began with when a replacement takes its first part ("CO2"
   met the "and" after it).
-  Left on that PDF: a link's underline is a drawn rule, and stays where
-  the link was when the words before it grow; `allText` still reads a
-  superscript a row off (rows there go by box top).
+  A link's underline, and underlined words', is a rule drawn on the page
+  (a thin filled bar from Chromium, a stroked line from LibreOffice and
+  ReportLab), not part of the text: the link pushed on by longer words
+  before it stood beside its own underline. `picturesOf` notes the
+  page's thin level rules (`rules`: paths under 2pt thick, 3pt long and
+  more, with their fill or stroke colour); one just under a line's words
+  (0.01–0.3em below the baseline), about as long as they are and in
+  their ink, is that line's (`item.rule`). Changed or moved along, the
+  old rule is covered (a `PicCover` on screen, a bar in the paper's
+  colour in the save's first pass) and the words are underlined as the
+  add text panel's underline does it, as long as they are now.
+  And LibreOffice (scratch `lo.html` → `soffice --convert-to pdf`) and
+  ReportLab (`mkrl.py`) PDFs go through the same changes, saved and
+  opened again (`g9.mjs all <file>`): the words after a LibreOffice link
+  start a space into their run and had joined the link (`inkAt` takes
+  the last run starting before a piece, not only one starting at it).
+  A piece parted from a run covers its old words by the run's reach
+  (`runBox`; by its own width a sliver of its last letter showed).
+  Left: `allText` still reads a superscript a row off (rows there go by
+  box top).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

@@ -243,10 +243,17 @@ function visualOrder(text) {
 // one line, it came out all one ink once changed)
 function linesOf(content, inks, runs) {
   const lines = [];
+  // (the run it's in: the one starting at it, else the last one starting
+  // before it on its baseline — LibreOffice's words after a link start a
+  // space into their run, and with no ink of their own joined the link)
   const inkAt = (e, f) => {
     if (!inks) return null;
-    const r = inks.find(q => Math.abs(q.y - f) < 0.5 && Math.abs(q.x - e) < 0.5);
-    return r ? r.ink : null;
+    let best = null;
+    inks.forEach((q) => {
+      if (Math.abs(q.y - f) >= 0.5 || q.x > e + 0.5) return;
+      if (!best || q.x > best.x) best = q;
+    });
+    return best ? best.ink : null;
   };
   const sameInk = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 12;
   // pdf.js hands a line of one font over whole, whatever its colours: it's
@@ -436,7 +443,12 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs) {
       // In PDF units, for writing
       pdf: { x: e, y: f, size, width, ascent, descent, angle },
       // (a piece parted from a longer run: the run's own reach, for the save)
-      ...(item.pad && (item.pad[0] || item.pad[1]) ? { run: { x: e - item.pad[0], width: width + item.pad[0] + item.pad[1] } } : null),
+      // (and its box: what covers its old words when it's moved — by its own
+      // width, cut a little short, a sliver of its last letter showed)
+      ...(item.pad && (item.pad[0] || item.pad[1]) ? {
+        run: { x: e - item.pad[0], width: width + item.pad[0] + item.pad[1] },
+        runBox: boxFor({ x: e - item.pad[0], y: f, size, width: width + item.pad[0] + item.pad[1], ascent, descent, angle }, { transform: viewport.transform, width: viewport.width, height: viewport.height }),
+      } : null),
       // In % of the drawn page, for showing (turned about its top-left corner)
       box: {
         left: (tl[0] / viewport.width) * 100,
@@ -572,6 +584,28 @@ async function picturesOf(page, OPS) {
   out.inks = inks;
   const runs = [];
   out.runs = runs;
+  // Thin rules drawn along the page (an underline under a link or under
+  // underlined words is one: a filled bar or a stroked line, not part of
+  // the text): where each is, how thick, and its colour
+  const rules = [];
+  out.rules = rules;
+  let stroke = [0, 0, 0];
+  let lineW = 1;
+  const ruled = (op, box) => {
+    if (!box || !OPS) return;
+    const filled = op === OPS.fill || op === OPS.eoFill || op === OPS.fillStroke || op === OPS.eoFillStroke;
+    const stroked = op === OPS.stroke || op === OPS.closeStroke;
+    if (!filled && !stroked) return;
+    if (Math.abs(ctm[1]) > 0.001 || Math.abs(ctm[2]) > 0.001) return;
+    const a = applyM(ctm, box[0], box[1]);
+    const b = applyM(ctm, box[2], box[3]);
+    const x0 = Math.min(a[0], b[0]);
+    const x1 = Math.max(a[0], b[0]);
+    const thick = Math.abs(b[1] - a[1]) + (stroked ? lineW * Math.abs(ctm[3]) : 0);
+    const colour = stroked ? stroke : fill;
+    if (!colour || thick > 2 || thick <= 0 || x1 - x0 < 3) return;
+    rules.push({ x0, x1, y: (a[1] + b[1]) / 2, h: thick, ink: colour });
+  };
   let ctm = [1, 0, 0, 1, 0, 0];
   let fill = [0, 0, 0];
   let mode = 0; // text drawn (3, 7: invisible — a searchable scan's words)
@@ -614,12 +648,16 @@ async function picturesOf(page, OPS) {
   };
   list.fnArray.forEach((fn, i) => {
     const args = list.argsArray[i];
-    if (fn === OPS.save) stack.push({ ctm, fill, mode });
-    else if (fn === OPS.restore) ({ ctm, fill, mode } = stack.pop() || { ctm, fill, mode });
+    if (fn === OPS.save) stack.push({ ctm, fill, mode, stroke, lineW });
+    else if (fn === OPS.restore) ({ ctm, fill, mode, stroke = stroke, lineW = lineW } = stack.pop() || { ctm, fill, mode });
     else if (fn === OPS.transform) ctm = compose(ctm, args);
     else if (fn === OPS.paintFormXObjectBegin) { stack.push({ ctm, fill, mode }); if (args?.[0]) ctm = compose(ctm, args[0]); }
     else if (fn === OPS.paintFormXObjectEnd) ({ ctm, fill, mode } = stack.pop() || { ctm, fill, mode });
     else if (fn === OPS.setFillRGBColor) fill = hex(args?.[0]);
+    else if (fn === OPS.setStrokeRGBColor) stroke = hex(args?.[0]);
+    else if (fn === OPS.setStrokeColorN || fn === OPS.setStrokeColor) stroke = null;
+    else if (fn === OPS.setLineWidth) lineW = args?.[0] ?? 1;
+    else if (fn === OPS.constructPath) ruled(args?.[0], args?.[2]);
     else if (fn === OPS.setFillColorN || fn === OPS.setFillColor) fill = null; // (a pattern: no one colour)
     else if (fn === OPS.setTextRenderingMode) mode = args?.[0] ?? 0;
     else if (fn === OPS.beginText) { tm = [1, 0, 0, 1, 0, 0]; tlm = tm; }
@@ -2002,6 +2040,21 @@ export default function PdfEditor({ active }) {
             });
             if (best) it.ink = best.ink;
           });
+          // A rule drawn just under a line's words, about as long as they are
+          // and in their ink, is their underline (`item.rule`): it goes
+          // with them when they're changed or moved along — left where it
+          // was, a link pushed on by longer words before it stood beside
+          // its own underline
+          (pictures.rules || []).forEach((r) => {
+            const it = items.find((q) => {
+              if (!q.pdf || q.pdf.angle || q.rule) return false;
+              const { x, y, size, width } = q.pdf;
+              const ink = q.ink || [0, 0, 0];
+              return r.y < y - 0.01 * size && r.y > y - 0.3 * size && r.x0 > x - 0.3 * size && r.x1 < x + width + 0.5 * size
+                && r.x1 - r.x0 > 0.6 * width && Math.abs(r.ink[0] - ink[0]) + Math.abs(r.ink[1] - ink[1]) + Math.abs(r.ink[2] - ink[2]) < 90;
+            });
+            if (it) it.rule = { ...r, box: rectFor({ x0: r.x0 - 0.4, y0: r.y - r.h / 2 - 0.4, x1: r.x1 + 0.4, y1: r.y + r.h / 2 + 0.4 }, pageView) };
+          });
           items.push(...pictureItems(pictures, items, pageView, n));
           // A scan or photo of a page: one picture over most of it, and no
           // text of its own (a searchable scan has its words as text already)
@@ -2676,6 +2729,11 @@ export default function PdfEditor({ active }) {
           runs.forEach((r) => { r.along *= fit.squeeze; });
         }
         if (pass === 0) written.set(raw.id, newWidth);
+        // (its drawn underline: painted over where it was; a new one goes
+        // under the words as they are now)
+        if (pass === 0 && raw.rule) {
+          page.drawRectangle({ x: raw.rule.x0 - 0.4, y: raw.rule.y - raw.rule.h / 2 - 0.4, width: raw.rule.x1 - raw.rule.x0 + 0.8, height: raw.rule.h + 0.8, color: color(edit.bg), borderWidth: 0 });
+        }
 
         // A right-to-left line keeps its right end where it was
         // (and so does one set flush right)
@@ -2705,7 +2763,7 @@ export default function PdfEditor({ active }) {
         } else if (!gone.has(item.id) && item.moved) {
         // One of the PDF's lines moved or resized: its old words covered
         // where they were
-        const b = raw.pdf;
+        const b = { ...raw.pdf, ...raw.run };
         const bp = b.size * PAD;
         const up = b.descent * b.size - bp;
         patch({
@@ -2765,7 +2823,7 @@ export default function PdfEditor({ active }) {
             color: color(inkOf(edit, edit.style)),
             borderWidth: 0,
           });
-          if (edit.style?.underline) bar(-(UNDER + RULE) * size);
+          if (edit.style?.underline || raw.rule) bar(-(UNDER + RULE) * size);
           if (edit.style?.strike) bar((STRIKE - RULE / 2) * size);
         }
       }
@@ -4595,11 +4653,17 @@ export default function PdfEditor({ active }) {
                     // A picture of text being changed: covered whole on screen too
                     // One of the PDF's lines moved or resized: its old words
                     // covered where they were
+                    // (its drawn underline goes with it: the old one covered,
+                    // a new one under the words as they are now)
+                    const ruledStyle = raw.rule && edit ? { ...edit.style, underline: true } : edit?.style;
+                    const ruleCover = raw.rule && (typing || edit) ? (
+                      <PicCover key={`${item.id}-rule`} show rect={raw.rule.box} bg={(typing ? draftColors : edit).bg} />
+                    ) : null;
                     const under = item.moved && (typing || edit) ? (
                       <PicCover
                         key={`${item.id}-under`}
                         show
-                        rect={raw.box}
+                        rect={raw.runBox || raw.box}
                         bg={(typing ? draftColors : edit).bg}
                         extra={{
                           '--fs': raw.box.fontSize,
@@ -4620,7 +4684,7 @@ export default function PdfEditor({ active }) {
                     ) : null;
                     if (typing) {
                       const colors = draftColors;
-                      return [cover, under, (
+                      return [cover, under, ruleCover, (
                         <LineInput
                           key={item.id}
                           itemId={item.id}
@@ -4733,7 +4797,7 @@ export default function PdfEditor({ active }) {
                     }
                     const bare = !edit?.style?.mark && ((raw.added && !edit?.style?.match) || item.moved);
                     const patch = edit?.style?.mark ? MARK : edit?.bg;
-                    return [cover, under, (
+                    return [cover, under, ruleCover, (
                       <TextItem
                         key={item.id}
                         data-item={item.id}
@@ -4782,7 +4846,7 @@ export default function PdfEditor({ active }) {
                           // The words, squeezed to the original's room, and a mark on
                           // their baseline: measured once drawn, they're nudged so it
                           // lands exactly on the PDF's (whatever the font's proportions)
-                          <span className="pdf-run" style={flushRight || centred ? { ...ruleCss(edit.style), transformOrigin: flushRight ? '100% 0' : '50% 0' } : ruleCss(edit.style) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
+                          <span className="pdf-run" style={flushRight || centred ? { ...ruleCss(ruledStyle), transformOrigin: flushRight ? '100% 0' : '50% 0' } : ruleCss(ruledStyle) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
                             {look.text}<span className="pdf-base" />
                           </span>
                         ) : null}
