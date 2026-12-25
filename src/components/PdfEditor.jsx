@@ -646,6 +646,18 @@ function markAligned(items, pageMid) {
     // end does with theirs — or, on its own, with the page's middle
     else if (!lefts && !rights && (mids || (pageMid !== undefined && Math.abs(mid - pageMid) < 1))) a.align = 'center';
   });
+  // A number ending within 8pt of where a column of right-held lines ends
+  // (a boxed total, set in from the amounts over it) is held by its right
+  // end too: grown rightwards, "1,345.49" went through its box's side
+  const ends = lines.filter(l => l.align === 'right').map(l => l.pdf.x + l.pdf.width);
+  lines.forEach((a) => {
+    if (a.align || a.str.length > 16 || !NUMBER_LIKE.test(a.str)) return;
+    const end = a.pdf.x + a.pdf.width;
+    const em = a.pdf.size;
+    if (ends.filter(x => Math.abs(x - end) < 8).length < 2) return;
+    if (lines.some((b) => { const gap = a.pdf.x - (b.pdf.x + b.pdf.width); return b !== a && Math.abs(b.pdf.y - a.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em; })) return;
+    a.align = 'right';
+  });
 }
 
 // ── Pictures of text ──────────────────────────────────────────────────
@@ -824,7 +836,14 @@ function styled(item, style) {
   const pdf = { ...item.pdf };
   let moved = false;
   if (place && style.size > 0 && style.size !== pdf.size) {
-    if (own) { pdf.width *= style.size / pdf.size; moved = true; }
+    if (own) {
+      const was = pdf.width;
+      pdf.width *= style.size / pdf.size;
+      moved = true;
+      // (held by its right end or its middle: that stays where it was)
+      const shift = item.align === 'right' ? was - pdf.width : item.align === 'center' ? (was - pdf.width) / 2 : 0;
+      if (shift) { pdf.x += shift * Math.cos(pdf.angle || 0); pdf.y += shift * Math.sin(pdf.angle || 0); }
+    }
     pdf.size = style.size;
   }
   const [right = 0, up = 0] = (place && style.move) || [];
@@ -3172,7 +3191,33 @@ export default function PdfEditor({ active }) {
         const edit = edits[q.id];
         // (its own change moves what's after it — unless it was moved or
         // resized by hand, or is held by its right end or its middle)
-        if (!edit || edit.text === q.str || edit.style?.move || edit.style?.size || (q.align && q.align !== 'left')) return;
+        if (!edit || edit.text === q.str || edit.style?.move || edit.style?.size) return;
+        // (held by its right end — an amount in its column: it grows
+        // leftwards, and is fitted to the room it has that way, up to the
+        // piece before it on its row or the page's left edge. "625.00" and
+        // "1,250.00" both made longer ran into each other.)
+        if (q.align === 'right') {
+          try {
+            const before = row[i - 1] && Math.abs(base(row[i - 1]) - base(q)) <= 0.5 ? row[i - 1] : null;
+            const bEdit = before && edits[before.id];
+            // (a left-held piece before it, grown longer, reaches further)
+            const bEnd = before ? before.pdf.x + Math.max(before.pdf.width, bEdit && before.align !== 'right' && bEdit.text !== before.str ? widthOf(styled(before, bEdit.style), bEdit.text) : 0) : 0;
+            const leftEdge = t && !t[1] && t[0] > 0 ? -t[4] / t[0] : 0;
+            const room = q.pdf.x + q.pdf.width - (before ? bEnd + 0.3 * q.pdf.size : leftEdge + 0.5 * q.pdf.size);
+            const was = widthOf(q, q.str);
+            const now = widthOf(styled(q, edit.style), edit.text);
+            if (now > was && now > Math.max(room, was) + 0.5) {
+              const need = Math.max(room, was) / now;
+              const squeeze = Math.max(0.75, need);
+              const smaller = need < 0.75 ? Math.max(0.7, need / 0.75) : 1;
+              fitMap.set(q.id, { squeeze, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0 });
+            }
+          } catch {
+            // (not measured: as it is)
+          }
+          return;
+        }
+        if (q.align && q.align !== 'left') return;
         try {
           const was = widthOf(q, q.str);
           let now = widthOf(styled(q, edit.style), edit.text);
@@ -4875,7 +4920,11 @@ export default function PdfEditor({ active }) {
                     const look0 = lookOf(item, typing ? draft : (edit ? edit.text : item.str), !!typing, gone ? gone.fonts : doc?.fonts);
                     // (fitted to the room it has: its letters narrowed)
                     const fit = !gone && !typing && edit && !edit.style?.move && !edit.style?.size ? fits.current.get(raw.id) : null;
-                    const look = fit && fit.squeeze < 1 ? { ...look0, squeeze: (look0.squeeze || 1) * fit.squeeze } : look0;
+                    // (the whole box with them — its patch too: narrowed inside a
+                    // box left as wide, a right-held amount's patch lay over
+                    // the end of the amount beside it)
+                    const look = look0;
+                    const narrowed = fit && fit.squeeze < 1 ? fit.squeeze : 1;
                     // The box runs from the PDF font's ascent to its descent; the
                     // text sits with its baseline on the PDF's (ascent below the
                     // top), however the stand-in font is proportioned
@@ -4902,7 +4951,7 @@ export default function PdfEditor({ active }) {
                       // Turned with the text (about its top-left corner)
                       // (the shift up goes along the text's own up, so after the turn)
                       // (and squeezed to the original's room, when it's a stand-in)
-                      transform: `${centred ? 'translateX(-50%) ' : ''}${item.box.turn ? `rotate(${item.box.turn}deg) ` : ''}translateY(${Math.min(0, shift)}em)${typing && look.squeeze !== 1 ? ` scaleX(${look.squeeze})` : ''}`,
+                      transform: `${centred ? 'translateX(-50%) ' : ''}${item.box.turn ? `rotate(${item.box.turn}deg) ` : ''}translateY(${Math.min(0, shift)}em)${typing && look.squeeze !== 1 ? ` scaleX(${look.squeeze})` : narrowed !== 1 ? ` scaleX(${narrowed})` : ''}`,
                       ...look.css,
                     };
                     // A picture of text being changed: covered whole on screen too

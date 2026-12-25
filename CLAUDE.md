@@ -381,6 +381,23 @@ Editing in the PDF editor:
   Words known to be letter-spaced (`tracked`: read back by `respaced`)
   are spaced out to their old width whatever the stand-in's
   (`fitWidth`'s `tracked`).
+- Room, for a line held by its right end (an amount in its column): it
+  grows leftwards, and is fitted — narrowed, then set smaller, as a
+  left-held one — to the room it has that way: up to the piece before it
+  on its row (as long as that one is now, if it was changed too), or the
+  page's left edge. "625.00" and "1,250.00" both made longer ran into
+  each other. Set smaller, a right-held line keeps its right end and a
+  centred one its middle (`styled`). On screen the narrowing is the
+  whole box's (`scaleX` on the line, about the end it's held by), not
+  only its words': a right-held amount's patch lay over the end of the
+  amount beside it.
+  A number ending within 8pt of where a column of right-held lines ends
+  (a boxed total, set in from the amounts over it) is held by its right
+  end too (`markAligned`): grown rightwards, "1,345.49" went through its
+  box's side. A ReportLab canvas-drawn form (scratch `mkrl2.py`,
+  `e15.mjs`): its stamp is text in a form (`doForm`) — changed, it's
+  patched and written right, but the old words stay in the file under
+  the patch (`pdftotext` still finds "PAID IN FULL"): left.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
