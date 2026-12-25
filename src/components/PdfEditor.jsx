@@ -165,6 +165,10 @@ const alphaOf = (c) => {
   return parts.length > 3 ? parseFloat(parts[3]) : 1;
 };
 
+// What the stand-in fonts write: Western European letters and the usual
+// signs (WinAnsi)
+const WRITABLE = /[\u0020-\u007e\u00a0-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/;
+
 // Characters the standard fonts can't write become "?" (they only cover
 // Western European letters and common symbols).
 function encodable(font, text) {
@@ -4679,6 +4683,38 @@ export default function PdfEditor({ active }) {
   editsRef.current = edits;
   const editCount = Object.keys(edits).length;
   const unsureCount = doc ? doc.pages.reduce((n, p) => n + p.items.filter(item => item.unsure && !edits[item.id]).length, 0) : 0;
+  // Letters a changed line can't be saved with: not in the PDF's own font
+  // and outside what the stand-in writes (Western European) — another
+  // script's. On screen the browser draws them in a font of the device's,
+  // so nothing showed until the save, which wrote them as "?": the line is
+  // marked as it's changed, and it's said once, naming them.
+  const lossy = useMemo(() => {
+    const out = new Map();
+    if (!doc) return out;
+    const ids = Object.keys(edits);
+    if (!ids.length) return out;
+    const byId = new Map();
+    doc.pages.forEach(p => p.items.forEach((q) => { if (edits[q.id]) byId.set(q.id, q); }));
+    ids.forEach((id) => {
+      const q = byId.get(id);
+      const text = edits[id]?.text;
+      if (!q || !text || text === q.str) return;
+      const own = doc.fonts?.[q.fontKey]?.unicode?.letters;
+      let bad = '';
+      for (const ch of text) {
+        if (!ch.trim() || WRITABLE.test(ch) || own?.has(ch.codePointAt(0)) || bad.includes(ch)) continue;
+        bad += ch;
+      }
+      if (bad) out.set(id, bad);
+    });
+    return out;
+  }, [doc, edits]);
+  const lossySaid = useRef('');
+  useEffect(() => {
+    const all = [...new Set([...lossy.values()].join(''))].join(' ');
+    if (all && all !== lossySaid.current) toast(`this PDF's fonts can't write ${all.length > 23 ? `${all.slice(0, 23)}…` : all}: saved as "?"`, { warn: true });
+    lossySaid.current = all;
+  }, [lossy]);
   const panelShown = doc ? (findOpen ? 'find' : adding ? 'add' : null) : null;
   useEffect(() => {
     if (!panelShown) return;
@@ -5176,7 +5212,7 @@ export default function PdfEditor({ active }) {
                       <TextItem
                         key={item.id}
                         data-item={item.id}
-                        className={`pdf-text-item ${!gone && matches.has(item.id) ? 'match' : ''} ${!gone && item.id === currentMatch ? 'current' : ''} ${!gone && raw.unsure && !edit ? 'unsure' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
+                        className={`pdf-text-item ${!gone && matches.has(item.id) ? 'match' : ''} ${!gone && item.id === currentMatch ? 'current' : ''} ${!gone && ((raw.unsure && !edit) || lossy.has(raw.id)) ? 'unsure' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
                         edited={!!edit}
                         // (its words as they were, in a new look or place: nothing to blank)
                         instant={!!edit && !raw.added && edit.text === raw.str}
@@ -5213,7 +5249,7 @@ export default function PdfEditor({ active }) {
                           setPicked(raw.id);
                           nudge(raw, by[0] * k, by[1] * k);
                         } : undefined}
-                        title={edit ? `was: ${item.str || 'a picture of text'}` : item.picture ? 'Change the words in this picture' : raw.unsure ? 'May be misread: tap to check' : 'Change this text'}
+                        title={lossy.has(raw.id) ? `can't be written into this PDF: ${[...lossy.get(raw.id)].join(' ')} (saved as "?")` : edit ? `was: ${item.str || 'a picture of text'}` : item.picture ? 'Change the words in this picture' : raw.unsure ? 'May be misread: tap to check' : 'Change this text'}
                         // (a screen reader hears the line's words: every line
                         // on the page said "Change this text")
                         aria-label={(edit ? edit.text : item.str) ? `Change: ${edit ? edit.text : item.str}${raw.unsure && !edit ? ' (may be misread)' : ''}` : undefined}

@@ -435,6 +435,12 @@ Editing in the PDF editor:
   "Official" in the PDF's own font: written and read back right
   (scratch `e18.mjs`). "replace" changes every match on the line it's
   on (the line is what's marked), not one of two.
+- Letters a changed line can't be saved with (`lossy`: not in the PDF's
+  own font, and outside what the stand-ins write — `WRITABLE`, Western
+  European): the line is underlined in amber as it's changed, its title
+  names them, and it's said once ("this PDF's fonts can't write ח ב ר י:
+  saved as "?""). On screen the browser draws them in a font of the
+  device's, so nothing showed until the save's toast.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
