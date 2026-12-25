@@ -162,6 +162,12 @@ Editing in the PDF editor:
   other way round), and "replace" goes on past both lines of a phrase.
   Two columns, "New" / "York…" wrapped in the left one and "New" ending a
   line of the right: only the left pair is found and replaced.
+- Replace all over more than 200 lines is done in turns (a frame's worth
+  of lines, then the page gets its frame), "replace all" at work meanwhile
+  (the button at work) and still one undo step, made once it's all done: a
+  line's colours are read from its page's picture, and 3,600 lines over
+  120 pages held the page still for 8s. A change made by hand meanwhile
+  is kept.
 - "replace" (beside "replace all"; Enter in the replace box): the words in
   the line Enter went to are replaced and it goes on to the next; with
   none picked yet, the first press only goes to the first (shown before

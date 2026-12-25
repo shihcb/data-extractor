@@ -74,6 +74,10 @@ function sampleColors(img, box) {
 }
 
 // The same, from a region of any picture or canvas, in its pixels
+// (the counting arrays are kept and wiped, not made anew for every line)
+const COUNTS = new Uint32Array(32768);
+const FIRST_AT = new Int32Array(32768);
+
 function colorsIn(source, x, y, w, h) {
   if (w <= 0 || h <= 0) return { bg: [255, 255, 255], ink: [0, 0, 0] };
   const canvas = document.createElement('canvas');
@@ -83,17 +87,18 @@ function colorsIn(source, x, y, w, h) {
   ctx.drawImage(source, x, y, w, h, 0, 0, w, h);
   const { data } = ctx.getImageData(0, 0, w, h);
   canvas.width = canvas.height = 0;
+  const at4 = (i, j) => (j * w + i) * 4;
   // (counted in typed arrays: a string and an array made for every pixel
   // took most of a second on a long header, on the page's thread)
   // Every pixel votes (every other one on a big region): letters cover far
   // less of their box than the paper does (its edge alone was a table
   // cell's border, and a grey patch)
   const step = w * h > 250000 ? 2 : 1;
-  const counts = new Uint32Array(32768);
-  const firstAt = new Int32Array(32768).fill(-1);
+  const counts = COUNTS.fill(0);
+  const firstAt = FIRST_AT.fill(-1);
   for (let j = 0; j < h; j += step) {
     for (let i = 0; i < w; i += step) {
-      const k = (j * w + i) * 4;
+      const k = at4(i, j);
       const key = ((data[k] >> 3) << 10) | ((data[k + 1] >> 3) << 5) | (data[k + 2] >> 3);
       if (firstAt[key] < 0) firstAt[key] = k;
       counts[key]++;
@@ -111,7 +116,7 @@ function colorsIn(source, x, y, w, h) {
   let far = -1;
   for (let j = 0; j < ih; j++) {
     for (let i = 0; i < iw; i++) {
-      const k = ((j + 2) * w + i + 2) * 4;
+      const k = at4(i + 2, j + 2);
       const d = (data[k] - bg[0]) ** 2 + (data[k + 1] - bg[1]) ** 2 + (data[k + 2] - bg[2]) ** 2;
       dist[j * iw + i] = d;
       if (d > far) far = d;
@@ -125,7 +130,7 @@ function colorsIn(source, x, y, w, h) {
   for (let n = 0; n < dist.length; n++) if (dist[n] >= far * 0.5) inked.push(n);
   inked.sort((p, q) => dist[p] - dist[q]);
   const n = inked[Math.floor((inked.length - 1) * 0.75)];
-  const k = ((Math.floor(n / iw) + 2) * w + (n % iw) + 2) * 4;
+  const k = at4((n % iw) + 2, Math.floor(n / iw) + 2);
   ink = [data[k], data[k + 1], data[k + 2]];
   return { bg, ink };
 }
@@ -3674,19 +3679,52 @@ export default function PdfEditor({ active }) {
   useEffect(() => { window.__pdfEditorText = () => (docRef.current ? allTextRef.current() : ''); return () => { delete window.__pdfEditorText; }; }, []);
   const allTextRef = useRef(allText);
   allTextRef.current = allText;
-  const replaceAll = () => {
-    if (!matches.size) return;
+  // (a long PDF's: every changed line reads its page's picture for its
+  // colours — 3,600 lines over 120 pages held the page still for 8s. Past
+  // 200 lines it's done in turns, a frame's worth at a time, the button at
+  // work meanwhile; still one undo step, made once it's all done)
+  const [replacing, setReplacing] = useState(false);
+  const replaceAll = async () => {
+    if (!matches.size || replacing) return;
+    const from = edits;
+    const at = doc;
     const next = { ...edits };
     // (each line's own matches first, then phrases running over two lines)
-    doc.pages.forEach(p => p.items.forEach((item) => {
-      if (!matches.has(item.id)) return;
-      putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords }));
-    }));
-    spans.forEach(sp => putSpan(next, sp));
+    const todo = doc.pages.flatMap(p => p.items.filter(item => matches.has(item.id)));
+    const slow = todo.length > 200;
+    if (slow) {
+      setReplacing(true);
+      await workShown();
+    }
+    try {
+      let since = performance.now();
+      for (const item of todo) {
+        putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords }));
+        if (slow && performance.now() - since > 30) {
+          await new Promise((r) => { setTimeout(r); });
+          if (docRef.current !== at) return; // (its PDF closed meanwhile)
+          since = performance.now();
+        }
+      }
+      spans.forEach(sp => putSpan(next, sp));
+    } finally {
+      if (slow) setReplacing(false);
+    }
+    // (what was changed by hand meanwhile stays: only the lines replaced go in)
+    const now = editsRef.current;
+    let all = next;
+    if (now !== from) {
+      all = { ...now };
+      new Set([...Object.keys(from), ...Object.keys(next)]).forEach((id) => {
+        if (next[id] === from[id]) return;
+        if (next[id]) all[id] = next[id];
+        else delete all[id];
+      });
+    }
     // Only a real change is a step to undo
-    const ids = new Set([...Object.keys(edits), ...Object.keys(next)]);
-    if ([...ids].every(id => (edits[id]?.text ?? null) === (next[id]?.text ?? null))) return;
-    changeEdits(next);
+    const ids = new Set([...Object.keys(now), ...Object.keys(all)]);
+    if ([...ids].every(id => (now[id]?.text ?? null) === (all[id]?.text ?? null))) return;
+    changeEdits(all);
   };
   const pictureIds = doc ? doc.pages.flatMap(p => p.items.filter(item => item.picture && !item.read).map(item => item.id)).join(',') : '';
   useEffect(() => {
@@ -4406,8 +4444,9 @@ export default function PdfEditor({ active }) {
             <button className="btn" onClick={(e) => { if (e.detail) e.currentTarget.blur(); replaceOne(); }} disabled={!matches.size}>
               replace
             </button>
-            <button className="btn" onClick={(e) => { if (e.detail) e.currentTarget.blur(); replaceAll(); }} disabled={!matches.size}>
+            <button className={`btn ${replacing ? 'at-work' : ''}`} onClick={(e) => { if (e.detail) e.currentTarget.blur(); replaceAll(); }} disabled={!matches.size || replacing}>
               replace all
+              <WorkSpin on={replacing} />
             </button>
           </div>
         </div>
