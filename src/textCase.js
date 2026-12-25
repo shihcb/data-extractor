@@ -23,8 +23,12 @@ export const toUpper = (text) => text.toUpperCase();
 
 // Every word capitalized ("well-known" → "Well-Known"); not after an
 // apostrophe ("don't" → "Don't").
+// After an underscore too ("hello_world" → "Hello_World"), and initials
+// keep every letter up ("u.s.a." → "U.S.A.", not "U.s.a."; "E.g." stays).
 export const toTitle = (text) =>
-  text.toLowerCase().replace(/(^|[\s\-–—/([{"“‘«])(\p{L})/gu, (_, before, letter) => before + titleLetter(letter));
+  text.toLowerCase()
+    .replace(/(^|[\s\-–—/([{"“‘«_])(\p{L})/gu, (_, before, letter) => before + titleLetter(letter))
+    .replace(/(?<![\p{L}\p{M}\p{N}.])\p{L}(?:\.\p{L})+(?![\p{L}\p{M}\p{N}])/gu, (initials) => (/^(e\.g|i\.e)$/i.test(initials) ? initials : initials.toUpperCase()));
 
 // A word's first letter in title case: a ligature or ß whose capital is two
 // letters keeps the second small ("ﬁle" → "File", not "FIle"); the
@@ -40,11 +44,12 @@ function titleLetter(letter) {
 export const toSentence = (text) =>
   text
     .toLowerCase()
-    // (after leading spaces and opening quotes or brackets too: '"hello"')
+    // (after leading spaces and opening quotes or brackets too: '"hello"';
+    // a list's bullet or an emoji: "- milk" → "- Milk")
     // (not after an abbreviation: "i.e. this", "e.g. that", "Dr. Smith"; "etc." often ends one)
-    .replace(/(^|(?<!\b(?:i\.e|e\.g|vs|mr|mrs|ms|dr))[.!?]\s+|\n)([\s"“‘'«([¿¡]*)(\p{L})/gu, (_, before, open, letter) => before + open + titleLetter(letter))
-    // (not "i.e.", but "so do i." yes)
-    .replace(/(^|[^\p{L}\p{N}'’.])i(?=$|[^\p{L}\p{N}.]|\.(?!\p{L}))/gu, '$1I');
+    .replace(/(^|(?<!\b(?:i\.e|e\.g|vs|mr|mrs|ms|dr))[.!?]\s+|\n)([\s"“‘'«([¿¡\-–—*•·>#\p{Extended_Pictographic}\uFE0F]*)(\p{L})/gu, (_, before, open, letter) => before + open + titleLetter(letter))
+    // (not "i.e.", but "so do i." yes; nor an i with its own dot: Turkish "i̇stanbul")
+    .replace(/(^|[^\p{L}\p{N}'’.])i(?=$|[^\p{L}\p{M}\p{N}.]|\.(?!\p{L}))/gu, '$1I');
 
 export const toCamel = perLine((line) => {
   const words = splitWords(line).map(w => w.toLowerCase());
