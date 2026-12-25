@@ -830,10 +830,17 @@ function byRows(items) {
   // tilted table each "on the row" of the next had no one order
   const sorted = items.slice().sort((a, b) => (a.box?.top ?? 0) - (b.box?.top ?? 0));
   const rows = [];
+  // (or on the row's baseline, whatever its height: small capitals after a
+  // big one, a superscript, start higher or lower than the words they
+  // stand among — by their tops "Small Caps Heading" read "S C H MALL APS
+  // EADING", and Tab went through it in that order)
+  const bases = basesOf(items);
+  const onLine = (a, b) => bases.has(a.id) && bases.has(b.id) && Math.abs(bases.get(a.id) - bases.get(b.id)) <= 0.5;
   sorted.forEach((it) => {
     const row = rows[rows.length - 1];
     const first = row?.[row.length - 1].box || {};
     const box = it.box || {};
+    if (row && row.some(r => onLine(r, it))) { row.push(it); return; }
     // (not one that lies under a line of the row: on a tilted, tightly set
     // table the next row's first cell came within reach of this row's
     // last, and so on down the page — the table read column by column)
@@ -4236,13 +4243,18 @@ export default function PdfEditor({ active }) {
   const allText = () => doc.pages.map((p) => {
     const rows = [];
     let last = null;
+    const bases = basesOf(p.items);
+    let lastId = null;
     readingOrder(p.items).forEach((item) => {
       const text = textOf(item).trim();
       if (!text) return;
       const b = styled(item, pushStyle(item.id, edits[item.id]?.style)).box;
-      if (last && Math.abs(b.top - last.top) <= Math.min(b.height || 1, last.height || 1) * 0.5) rows[rows.length - 1] += `\t${text}`;
+      // (on one row: tops close, or the same line's baseline)
+      const onLine = lastId !== null && bases.has(item.id) && bases.has(lastId) && Math.abs(bases.get(item.id) - bases.get(lastId)) <= 0.5;
+      if (last && (onLine || Math.abs(b.top - last.top) <= Math.min(b.height || 1, last.height || 1) * 0.5)) rows[rows.length - 1] += `\t${text}`;
       else rows.push(text);
       last = b;
+      lastId = item.id;
     });
     return rows.join('\n');
   }).filter(Boolean).join('\n\n');

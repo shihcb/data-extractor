@@ -277,9 +277,15 @@ Editing in the PDF editor:
   save, between the patches and the words); with the line's words
   changed there's no telling where they belong, and they stay. (A
   second LibreOffice document, scratch `lo2.html`, `e11.mjs`.)
-  Left: `allText` still reads a superscript a row off, and small caps
-  out of order (rows there go by box top); two short columns beside each
-  other read row by row (four lines a side are needed to tell columns).
+  Reading order goes by a line's baseline as well as its top (`byRows`,
+  `allText`, through `basesOf`): small capitals after a big one and
+  superscripts start higher or lower than the words they stand among —
+  "Small Caps Heading Here" read "S C H H MALL APS EADING ERE", "mc2"'s
+  2 a row off, and Tab went through them in that order. Eight other test
+  PDFs read as before.
+  Left: two short columns beside each other read row by row (four lines
+  a side are needed to tell columns); new words put into a small-caps
+  heading go in at the big capital's size.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
