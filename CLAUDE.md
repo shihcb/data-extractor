@@ -409,6 +409,14 @@ Editing in the PDF editor:
 - A replacement typed in small letters takes a capital only where a word
   starts with its letter (`cased`): "Second line" → "2nd line" came out
   "2Nd line".
+- Room, to the right: words may reach the page's own right margin — as
+  far as its longest line does, or as far in from the right as its lines
+  start from the left, whichever is further (plus half an em) — and for
+  that a changed piece's letters are narrowed (to 75%); only to keep it
+  off the next thing on its row, or on the paper at all (half an em from
+  its edge), is it set smaller as well (`roomFor`'s `soft` / `hard`). A
+  sentence made longer ran on through the margin to the paper's edge;
+  held to the margin by size too, a short label near it came out tiny.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

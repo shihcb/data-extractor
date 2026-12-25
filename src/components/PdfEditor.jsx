@@ -3173,7 +3173,15 @@ export default function PdfEditor({ active }) {
         return Math.abs(base(q) - base(before)) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em;
       };
       const t = p.view?.transform;
-      const edge = t && !t[1] && t[0] > 0 ? (p.width - t[4]) / t[0] : Infinity;
+      const sheet = t && !t[1] && t[0] > 0 ? (p.width - t[4]) / t[0] : Infinity;
+      // (how far right words may reach: the page's own right margin — as far
+      // as its longest line does, or as far in from the right as the lines
+      // start from the left, whichever is further — not its very edge: a
+      // sentence made longer ran on through the margin to the paper's end)
+      const starts = Math.min(...row.map(q => q.pdf.x));
+      const reach = Math.max(...row.map(q => q.pdf.x + q.pdf.width));
+      const leftEdge0 = t && !t[1] && t[0] > 0 ? -t[4] / t[0] : 0;
+      const edge = Number.isFinite(sheet) ? Math.min(sheet, Math.max(reach, sheet - (starts - leftEdge0)) + 0.5 * (row[0]?.pdf.size || 10)) : Infinity;
       // (how far `row[i]`'s new words may reach: see Room, above)
       const roomFor = (i) => {
         const q = row[i];
@@ -3181,8 +3189,14 @@ export default function PdfEditor({ active }) {
         while (follows(j + 1)) j++;
         const last = row[j];
         const next = row[j + 1] && Math.abs(base(row[j + 1]) - base(q)) <= 0.5 ? row[j + 1] : null;
-        const limit = next ? next.pdf.x - 0.3 * q.pdf.size : edge - 0.5 * q.pdf.size;
-        return limit - q.pdf.x - (last.pdf.x + last.pdf.width - q.pdf.x - q.pdf.width);
+        const tail = last.pdf.x + last.pdf.width - q.pdf.x - q.pdf.width;
+        // (`soft`: to the page's margin — the letters are narrowed for it;
+        // `hard`: to the next thing on the row, or the paper's edge — only
+        // for that are they set smaller as well: a short label near the
+        // margin, made longer, came out tiny to stay inside it)
+        const hard = (next ? next.pdf.x - 0.3 * q.pdf.size : sheet - 0.5 * q.pdf.size) - q.pdf.x - tail;
+        const soft = next ? hard : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail);
+        return { soft, hard };
       };
       row.forEach((q, i) => {
         const runsOn = follows(i);
@@ -3221,11 +3235,12 @@ export default function PdfEditor({ active }) {
         try {
           const was = widthOf(q, q.str);
           let now = widthOf(styled(q, edit.style), edit.text);
-          const room = Math.max(was, roomFor(i) - by);
+          const rooms = roomFor(i);
+          const room = Math.max(was, rooms.soft - by);
           if (now > was && now > room + 0.5) {
-            const need = room / now;
-            const squeeze = Math.max(0.75, need);
-            const smaller = need < 0.75 ? Math.max(0.7, need / 0.75) : 1;
+            const squeeze = Math.max(0.75, room / now);
+            const most = Math.max(was, rooms.hard - by);
+            const smaller = now * squeeze > most + 0.5 ? Math.max(0.7, most / (now * squeeze)) : 1;
             fitMap.set(q.id, { squeeze, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0 });
             now *= squeeze * (smaller < 1 ? (Math.round(q.pdf.size * smaller * 2) / 2) / q.pdf.size : 1);
           }
