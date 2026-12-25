@@ -18,6 +18,11 @@ export default function WorkSpin({ on }) {
   const prev = useRef(on);
   // React's only on the first render; after that the motion owns it
   const initialStyle = useRef(on ? undefined : { width: '0px' }).current;
+  // Its spinner turns only while it's there (`data-spin`: on with the work,
+  // off once it has swooped away). Turning for good out of sight in every
+  // save button's shut room, it kept the browser animating a page with
+  // nothing happening on it: an idle app should ask for no frames at all.
+  const initialSpin = useRef(on ? '' : undefined).current;
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -33,9 +38,11 @@ export default function WorkSpin({ on }) {
       drawn = { opacity: +cs.opacity, transform: cs.transform === 'none' ? 'scale(1)' : cs.transform, filter: cs.filter === 'none' ? 'blur(0)' : cs.filter };
     }
     anims.forEach(a => a.cancel());
+    if (on) el.setAttribute('data-spin', '');
     if (!canAnimate(el)) {
       stop(el);
       el.style.width = on ? '' : '0px';
+      if (!on) el.removeAttribute('data-spin');
       return;
     }
     const from = el.getBoundingClientRect().width;
@@ -44,7 +51,9 @@ export default function WorkSpin({ on }) {
       spin.animate(drawn ? [drawn, SWOOP_IN[1]] : SWOOP_IN, { ...MOTION });
     } else {
       // (it goes a little quicker than it came, its room shutting just after)
-      spin.animate(drawn ? [drawn, SWOOP_IN[0]] : [...SWOOP_IN].reverse(), { duration: MOTION_MS * 0.6, easing: 'cubic-bezier(0.5, 0, 0.9, 0.4)', fill: 'forwards' });
+      const away = spin.animate(drawn ? [drawn, SWOOP_IN[0]] : [...SWOOP_IN].reverse(), { duration: MOTION_MS * 0.6, easing: 'cubic-bezier(0.5, 0, 0.9, 0.4)', fill: 'forwards' });
+      const rest = () => { if (!prev.current) el.removeAttribute('data-spin'); };
+      away.finished.then(rest, rest);
       // Done before it was all there (a save in a blink): its room shuts now,
       // turning round where it's drawn — after the usual pause it kept
       // opening, and the button swelled 17px once it was already green
@@ -59,7 +68,7 @@ export default function WorkSpin({ on }) {
   useLayoutEffect(() => () => stop(ref.current), []);
 
   return (
-    <span ref={ref} className="work-spin" style={initialStyle} aria-hidden="true">
+    <span ref={ref} className="work-spin" style={initialStyle} data-spin={initialSpin} aria-hidden="true">
       <span className="work-spin-swoop"><span className="spinner" /></span>
     </span>
   );

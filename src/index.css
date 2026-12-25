@@ -981,6 +981,10 @@ kbd {
   margin-top: -6px;
 }
 
+/* (still unless its button is at work: see WorkSpin) */
+.work-spin:not([data-spin]) .spinner {
+  animation-play-state: paused;
+}
 .work-spin .spinner {
   display: block;
   width: 12px;

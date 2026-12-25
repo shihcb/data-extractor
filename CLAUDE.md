@@ -872,6 +872,10 @@ side still scrolls to reach the buttons); its text scrolls inside its box,
 which goes down to 120px to fit.
 
 Rules that keep it smooth (each was a real bug):
+- Idle, the app asks for no frames and runs no timers or animations, in
+  any tab (checked in 20 states). The spinners in the save buttons' shut
+  rooms turned for good out of sight; they turn only while their button is
+  at work (`data-spin` on `.work-spin`, off once it has swooped away).
 - A motion's clock starts on the first frame it's drawn in (the engine's
   pieces start at `null`, set by its next frame), not when it's asked for:
   the change that asks for it (cards added, a tab's buttons coming in) makes
