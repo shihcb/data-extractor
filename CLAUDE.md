@@ -839,6 +839,12 @@ The selected outline is the instagram repo's selected row: 1px border and
 a 1px ring in the text colour (pure white in the dark), easing in and out
 over 450ms.
 
+A screen reader hears a stats line once per change: `Count`'s counting
+number is `aria-hidden`, and the number it lands on is beside it, unseen
+(`.sr-only`) — counting inside a live region, it changed the line's words
+some 27 times a change. (So a stats line's `textContent` holds each number
+twice.)
+
 Every stats line in the app is label first ("characters 3 · words 1", "pages 0 ·
 files 0") so only the numbers change, counting.
 

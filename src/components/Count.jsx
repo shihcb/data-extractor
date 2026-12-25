@@ -81,5 +81,13 @@ export default function Count({ value, format = (n) => n.toLocaleString() }) {
     if (shown === m.target && !m.pieces.length && boxRef.current) stop(boxRef.current);
   }, [shown]);
 
-  return <span ref={(el) => { boxRef.current = el; if (el) el._noClip = true; }} className="count-num">{format(shown)}</span>;
+  // A screen reader hears the number it lands on, once: the stats lines
+  // are live regions, and the number counting there changed their words
+  // some 27 times a change — each one a thing to read out
+  return (
+    <>
+      <span ref={(el) => { boxRef.current = el; if (el) el._noClip = true; }} className="count-num" aria-hidden="true">{format(shown)}</span>
+      <span className="sr-only">{format(value)}</span>
+    </>
+  );
 }
