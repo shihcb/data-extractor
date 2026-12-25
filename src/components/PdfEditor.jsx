@@ -422,7 +422,9 @@ function justified(lines) {
     if (run.length >= 3) {
       const first = run[0];
       const last = run[run.length - 1];
-      out.push({ ...first, str: run.map(l => l.str).join(' '), width: last.e + last.width - first.e, pad: [first.pad?.[0] || 0, last.pad?.[1] || 0] });
+      // (`just`: its words' own widths and the gaps between them — changed,
+      // it's spread out to its width again)
+      out.push({ ...first, str: run.map(l => l.str).join(' '), width: last.e + last.width - first.e, pad: [first.pad?.[0] || 0, last.pad?.[1] || 0], just: { words: run.reduce((n, l) => n + l.width, 0), gaps: run.length - 1 } });
     } else out.push(...run);
     run = [];
   };
@@ -456,7 +458,7 @@ function justified(lines) {
     const pair = b && !a.angle && !b.angle && a.fontName === b.fontName && Math.abs(a.size - b.size) < a.size * 0.02 && Math.abs(a.f - b.f) < a.size * 0.1
       && !!a.slant === !!b.slant && gapTo(a, b) > 0.6 * a.size && gapTo(a, b) < 12 * a.size;
     if (pair && edges.some(([font, x0, x1, y]) => font === a.fontName && Math.abs(y - a.f) > 0.5 && Math.abs(y - a.f) < 3.2 * a.size && Math.abs(x0 - a.e) < 1 && Math.abs(x1 - (b.e + b.width)) < 1.5 && x1 - x0 > (a.width + b.width) * 1.02)) {
-      done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0] });
+      done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0], just: { words: a.width + b.width, gaps: 1 } });
       i++;
     } else done.push(a);
   }
@@ -538,7 +540,19 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs) {
       fontKey: item.fontName,
       font: item.slant ? { ...(info?.style || { base: 'Helvetica', bold: false }), italic: true } : info?.style || { base: 'Helvetica', bold: false, italic: false },
       ...(item.slant ? { slant: true } : null),
+      ...(item.just ? { just: { ...item.just, width } } : null),
     });
+  });
+  // A line the page gave whole is justified too when it starts and ends
+  // where another line of its font does within three lines of it — both
+  // of three words or more, their words not the same (a table's repeated
+  // rows aren't a column's edges): changed, it's spread to its width again
+  items.forEach((a) => {
+    if (a.just || !a.pdf || a.pdf.angle || a.str.trim().split(/\s+/).length < 3) return;
+    const flush = items.some(b => b !== a && b.pdf && !b.pdf.angle && b.fontKey === a.fontKey && b.str !== a.str && b.str.trim().split(/\s+/).length >= 3
+      && Math.abs(b.pdf.size - a.pdf.size) < 0.02 * a.pdf.size && Math.abs(b.pdf.y - a.pdf.y) > 0.5 && Math.abs(b.pdf.y - a.pdf.y) < 3.2 * a.pdf.size
+      && Math.abs(b.pdf.x - a.pdf.x) < 1 && Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 1.5);
+    if (flush) a.just = { width: a.pdf.width, whole: true };
   });
   return items;
 }
@@ -2698,7 +2712,7 @@ export default function PdfEditor({ active }) {
     try {
       await workShown();
       const lib = await loadPdfLib();
-      const { PDFDocument, StandardFonts, rgb, degrees, pushGraphicsState, popGraphicsState, setCharacterSqueeze, setCharacterSpacing } = lib;
+      const { PDFDocument, StandardFonts, rgb, degrees, pushGraphicsState, popGraphicsState, setCharacterSqueeze, setCharacterSpacing, setWordSpacing } = lib;
       const pdf = await PDFDocument.load(doc.bytes);
       // Standard fonts, and the PDF's own fonts (written with fontkit), once each
       const fonts = new Map();
@@ -2815,21 +2829,32 @@ export default function PdfEditor({ active }) {
         const { text: drawnText, rtl } = visualOrder(edit.text);
         let squeeze = 1;
         let track = 0; // space after each letter (letter-spaced print)
+        // (a justified line's words spread over its width again: see lookOf)
+        const justTo = raw.just && !item.moved && !item.restyled ? raw.just.width : 0;
+        const gapsIn = (t) => (t.trim().match(/ +/g) || []).length;
+        let wordGap = 0; // (added to each space: `Tw`, or the words placed apart)
         if (original) {
           // Word by word, in the font's own codes; the spaces are the PDF's own width
           font = original;
-          const space = (info.spaceWidth || 0.278) * size;
-          let word = '';
-          const flush = () => {
-            if (!word) return;
-            runs.push({ text: word, along: newWidth });
-            newWidth += original.widthOfTextAtSize(word, size);
-            word = '';
+          const lay = (extra) => {
+            runs = [];
+            newWidth = 0;
+            const space = (info.spaceWidth || 0.278) * size + extra;
+            let word = '';
+            const flush = () => {
+              if (!word) return;
+              runs.push({ text: word, along: newWidth });
+              newWidth += original.widthOfTextAtSize(word, size);
+              word = '';
+            };
+            for (const ch of drawnText) {
+              if (ch === ' ' || ch === '\u00a0') { flush(); newWidth += space; } else word += ch;
+            }
+            flush();
           };
-          for (const ch of drawnText) {
-            if (ch === ' ' || ch === '\u00a0') { flush(); newWidth += space; } else word += ch;
-          }
-          flush();
+          lay(0);
+          const gaps = gapsIn(drawnText);
+          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * 0.6) lay((justTo - newWidth) / gaps);
         } else {
           // Else the closest standard font, squeezed to the original's room
           font = (item.font.face && await getFace(item.font)) || await getFont(standardFontKey(item.font));
@@ -2838,11 +2863,18 @@ export default function PdfEditor({ active }) {
           // (the old words measured in the stand-in too: any letter it can't
           // write, a minus sign say, threw and the whole save failed)
           const was = item.str ? encodable(font, item.str).text : '';
-          const fit = was && !item.restyled ? fitWidth(width, drawnWidth(font, was, size), [...was].length) : { squeeze: 1, track: 0 };
+          const fitTo = raw.just && !raw.just.whole && !item.moved ? raw.just.words + raw.just.gaps * drawnWidth(font, ' ', size) : width;
+          const fit = was && !item.restyled ? fitWidth(fitTo, drawnWidth(font, was, size), [...was].length) : { squeeze: 1, track: 0 };
           squeeze = fit.squeeze;
           track = fit.track;
           if (safe.text) runs = [{ text: safe.text, along: 0 }];
           newWidth = safe.text ? drawnWidth(font, safe.text, size) * squeeze + track * Math.max(0, [...safe.text].length - 1) : 0;
+          const gaps = gapsIn(safe.text || '');
+          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * 0.6) {
+            // (`Tw` is scaled with the letters: asked for less by as much)
+            wordGap = (justTo - newWidth) / gaps / squeeze;
+            newWidth = justTo;
+          }
         }
 
         // (fitted to the room it has: its letters narrowed)
@@ -2938,11 +2970,12 @@ export default function PdfEditor({ active }) {
             borderWidth: 0,
           });
         }
-        const spaced = squeeze !== 1 || track;
+        const spaced = squeeze !== 1 || track || wordGap;
         if (spaced) {
           page.pushOperators(pushGraphicsState());
           if (squeeze !== 1) page.pushOperators(setCharacterSqueeze(squeeze * 100));
           if (track) page.pushOperators(setCharacterSpacing(track));
+          if (wordGap) page.pushOperators(setWordSpacing(wordGap));
         }
         // (the PDF's own upright letters, slanted as the page had them)
         const sheared = original && item.slant ? { ySkew: degrees(12) } : null;
@@ -2985,13 +3018,31 @@ export default function PdfEditor({ active }) {
     const info = fonts?.[item.fontKey];
     // The PDF's own font (its real-letter copy): when it has every letter, or
     // while typing (any letter it lacks shows in the stand-in meanwhile)
+    // A justified line stays justified: the room its new words leave is
+    // spread over its spaces (`word`, in ems, as the look's squeeze scales
+    // it) — when they take 60% of its width or more, and no more than all
+    // of it. Not while it's typed in (the caret would jump about).
+    const spread = (css, squeeze, track) => {
+      if (!item.just || typing || item.moved || item.restyled) return 0;
+      const gaps = (text.trim().match(/ +/g) || []).length;
+      const room = item.just.width / item.pdf.size;
+      const natural = cssWidthEm(css, text) * squeeze + (track || 0) * Math.max(0, [...text].length - 1);
+      return gaps && natural < room && natural >= room * 0.6 ? (room - natural) / gaps / squeeze : 0;
+    };
+    const spaced = (look) => {
+      const word = spread(look.css, look.squeeze, look.track);
+      return word ? { ...look, css: { ...look.css, wordSpacing: `${word.toFixed(4)}em` }, word } : look;
+    };
     if (info?.family && (typing || originalCanWrite(info, text))) {
       // (slanted by the page: its upright letters, slanted here too)
-      return { css: { fontFamily: `"${info.family}", ${stand.fontFamily}`, fontWeight: 400, fontStyle: item.slant ? 'oblique' : 'normal' }, text, squeeze: 1 };
+      return spaced({ css: { fontFamily: `"${info.family}", ${stand.fontFamily}`, fontWeight: 400, fontStyle: item.slant ? 'oblique' : 'normal' }, text, squeeze: 1 });
     }
-    const fit = item.restyled ? { squeeze: 1, track: 0 } : fitWidth(item.pdf.width / item.pdf.size, cssWidthEm(stand, item.str), [...item.str].length);
+    // (a justified line's stand-in is fitted to its words, not to the line
+    // with its stretched spaces: it was stretched an eighth to fill them)
+    const room = item.just && !item.just.whole ? (item.just.words + item.just.gaps * cssWidthEm(stand, ' ') * item.pdf.size) / item.pdf.size : item.pdf.width / item.pdf.size;
+    const fit = item.restyled ? { squeeze: 1, track: 0 } : fitWidth(room, cssWidthEm(stand, item.str), [...item.str].length);
     // (spaced out like the original: letter-spaced print stays letter-spaced)
-    return { css: fit.track ? { ...stand, letterSpacing: `${fit.track.toFixed(4)}em` } : stand, text, squeeze: fit.squeeze, track: fit.track };
+    return spaced({ css: fit.track ? { ...stand, letterSpacing: `${fit.track.toFixed(4)}em` } : stand, text, squeeze: fit.squeeze, track: fit.track });
   };
 
   // ── Words that run on ──
@@ -3030,7 +3081,8 @@ export default function PdfEditor({ active }) {
     const widthOf = (item, text) => {
       const look = lookOf(item, text);
       const n = [...text].length;
-      return (cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, n - 1)) * item.pdf.size;
+      const gaps = look.word ? (text.trim().match(/ +/g) || []).length : 0;
+      return (cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, n - 1) + (look.word || 0) * (look.squeeze || 1) * gaps) * item.pdf.size;
     };
     doc.pages.forEach((p) => {
       if (!p.items.some(q => edits[q.id])) return;

@@ -340,6 +340,19 @@ Editing in the PDF editor:
   pdf.js's width for words written in the PDF's own font is ~8% short of
   what's drawn, but the file itself is right: `pdftotext -bbox` gives
   the drawn width.
+- A justified line stays justified once changed (`item.just`): written
+  with ordinary spaces it ended short of the column's edge, ragged among
+  flush neighbours. The room its new words leave is spread over its
+  spaces — `word-spacing` on screen (`lookOf`'s `word`), `Tw` for a
+  standard font and the words placed further apart for the PDF's own in
+  the save — when they take 60% of its width or more, and no more than
+  all of it; not while it's typed in, nor moved or restyled. A line is
+  justified when `justified` joined it from words set apart (its
+  stand-in is then fitted to its words, not to the line with its
+  stretched spaces), or when the page gave it whole and it starts and
+  ends where another line of its font does within three lines (both of
+  three words or more, their words not the same: `itemsOf`). The pushes
+  reckon with it (a justified line's width doesn't change).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
