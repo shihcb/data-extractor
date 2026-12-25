@@ -181,8 +181,17 @@ Editing in the PDF editor:
   it). Covers lie under every line's words on screen (`z-index`), and in
   the save every patch is drawn before any words (two passes): a moved
   piece's old spot was drawn over the words of the piece before it.
-  Left: a longer cell in a table still runs over the next cell, a line at
-  the right margin off the page.
+  Room (`fits`, worked out with the pushes): a changed piece grown longer
+  than the room it has — up to the next thing on its row that isn't part
+  of its sentence (a table's next cell), or half an em short of the
+  page's edge, less what follows it in its sentence — is fitted to it: its
+  letters narrowed, to 75% at most (the look's `squeeze`, on screen and
+  in the save), then set smaller, to 70% at most (through `pushStyle`, as
+  a size of its own would be); longer still, it runs over as it did.
+  "Extra large widget assembly" for "Widget" lay over the quantity and
+  the price beside it; a longer line at the margin ran off the page. Not
+  a piece moved or resized by hand, nor one held by its right end or its
+  middle (an amount grown leftwards into the cell before it: left).
   In the save the push is worked out again from the widths it writes, in
   the PDF's own font (`pushFrom`, `written`): by the browser's, the space
   after a changed piece came out short.

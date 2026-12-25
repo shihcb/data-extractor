@@ -2532,7 +2532,8 @@ export default function PdfEditor({ active }) {
         const pushed = pass === 1 && movers && movers.every(m => written.has(m.id))
           ? movers.reduce((t, m) => t + written.get(m.id) - m.pdf.width, 0) : null;
         const [mr = 0, mu = 0] = edit.style?.move || [];
-        const item = styled(raw, pushed === null ? pushStyle(raw.id, edit.style) : { ...edit.style, move: [mr + pushed, mu] });
+        const fitted = pushStyle(raw.id, edit.style);
+        const item = styled(raw, pushed === null ? fitted : { ...fitted, move: [mr + pushed, mu] });
         const page = pdf.getPage(item.page);
         const { x, y, size, width, ascent, descent, angle = 0 } = item.pdf;
         const cos = Math.cos(angle);
@@ -2584,6 +2585,13 @@ export default function PdfEditor({ active }) {
           newWidth = safe.text ? font.widthOfTextAtSize(safe.text, size) * squeeze + track * Math.max(0, [...safe.text].length - 1) : 0;
         }
 
+        // (fitted to the room it has: its letters narrowed)
+        const fit = fits.current.get(raw.id);
+        if (fit && fit.squeeze < 1 && !edit.style?.move && !edit.style?.size) {
+          squeeze *= fit.squeeze;
+          newWidth *= fit.squeeze;
+          runs.forEach((r) => { r.along *= fit.squeeze; });
+        }
         if (pass === 0) written.set(raw.id, newWidth);
 
         // A right-to-left line keeps its right end where it was
@@ -2724,11 +2732,22 @@ export default function PdfEditor({ active }) {
   // the push out again from the widths it writes, in the PDF's own font:
   // by the browser's, a space after a changed piece came out a point
   // short, and the saved line read back with its words run together)
+  // Room: a changed piece grown longer than the room it has — up to the
+  // next thing on its row that isn't part of its sentence (a table's next
+  // cell), or half an em short of the page's edge, less what follows it in
+  // its sentence — is fitted to it (`fits`: id → { squeeze, size }): its
+  // letters narrowed, to 75% at most, then set smaller, to 70% at most
+  // (together about half the width); longer still, it runs over as it
+  // did. "Extra large widget" for "Widget" lay over the quantity and the
+  // price beside it; a longer line at the margin ran off the page.
   const pushFrom = useRef(new Map());
+  const fits = useRef(new Map());
   const pushes = useMemo(() => {
     const out = new Map();
     const fromMap = new Map();
+    const fitMap = new Map();
     pushFrom.current = fromMap;
+    fits.current = fitMap;
     if (!doc) return out;
     const widthOf = (item, text) => {
       const look = lookOf(item, text);
@@ -2742,11 +2761,28 @@ export default function PdfEditor({ active }) {
         .sort((a, b) => (Math.abs(a.pdf.y - b.pdf.y) > 0.5 ? b.pdf.y - a.pdf.y : a.pdf.x - b.pdf.x));
       let by = 0;
       let movers = [];
-      row.forEach((q, i) => {
+      const follows = (i) => {
+        const q = row[i];
         const before = row[i - 1];
-        const gap = before ? q.pdf.x - (before.pdf.x + before.pdf.width) : Infinity;
-        const em = before ? Math.max(q.pdf.size, before.pdf.size) : 0;
-        const runsOn = before && Math.abs(q.pdf.y - before.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em;
+        if (!q || !before) return false;
+        const gap = q.pdf.x - (before.pdf.x + before.pdf.width);
+        const em = Math.max(q.pdf.size, before.pdf.size);
+        return Math.abs(q.pdf.y - before.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em;
+      };
+      const t = p.view?.transform;
+      const edge = t && !t[1] && t[0] > 0 ? (p.width - t[4]) / t[0] : Infinity;
+      // (how far `row[i]`'s new words may reach: see Room, above)
+      const roomFor = (i) => {
+        const q = row[i];
+        let j = i;
+        while (follows(j + 1)) j++;
+        const last = row[j];
+        const next = row[j + 1] && Math.abs(row[j + 1].pdf.y - q.pdf.y) <= 0.5 ? row[j + 1] : null;
+        const limit = next ? next.pdf.x - 0.3 * q.pdf.size : edge - 0.5 * q.pdf.size;
+        return limit - q.pdf.x - (last.pdf.x + last.pdf.width - q.pdf.x - q.pdf.width);
+      };
+      row.forEach((q, i) => {
+        const runsOn = follows(i);
         if (!runsOn) { by = 0; movers = []; }
         if (Math.abs(by) > 0.01) { out.set(q.id, by); fromMap.set(q.id, movers.slice()); }
         const edit = edits[q.id];
@@ -2754,7 +2790,17 @@ export default function PdfEditor({ active }) {
         // resized by hand, or is held by its right end or its middle)
         if (!edit || edit.text === q.str || edit.style?.move || edit.style?.size || (q.align && q.align !== 'left')) return;
         try {
-          by += widthOf(styled(q, edit.style), edit.text) - widthOf(q, q.str);
+          const was = widthOf(q, q.str);
+          let now = widthOf(styled(q, edit.style), edit.text);
+          const room = Math.max(was, roomFor(i) - by);
+          if (now > was && now > room + 0.5) {
+            const need = room / now;
+            const squeeze = Math.max(0.75, need);
+            const smaller = need < 0.75 ? Math.max(0.7, need / 0.75) : 1;
+            fitMap.set(q.id, { squeeze, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0 });
+            now *= squeeze * (smaller < 1 ? (Math.round(q.pdf.size * smaller * 2) / 2) / q.pdf.size : 1);
+          }
+          by += now - was;
           movers.push(q);
         } catch {
           // (not measured: nothing moves)
@@ -2764,7 +2810,10 @@ export default function PdfEditor({ active }) {
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc, edits]);
-  const pushStyle = (id, st) => {
+  const pushStyle = (id, st0) => {
+    // (fitted to its room: set smaller, when narrowing alone wasn't enough)
+    const fit = fits.current.get(id);
+    const st = fit?.size && !st0?.size ? { ...st0, size: fit.size } : st0;
     const by = pushes.get(id);
     if (!by) return st;
     const [r = 0, u = 0] = st?.move || [];
@@ -4391,7 +4440,10 @@ export default function PdfEditor({ active }) {
                     // (A new line with nothing in it, undone, stays drawn — empty, so
                     // nothing shows and nothing's there to tap — so its words fade
                     // out on undo and back in on redo, like any line's)
-                    const look = lookOf(item, typing ? draft : (edit ? edit.text : item.str), !!typing, gone ? gone.fonts : doc?.fonts);
+                    const look0 = lookOf(item, typing ? draft : (edit ? edit.text : item.str), !!typing, gone ? gone.fonts : doc?.fonts);
+                    // (fitted to the room it has: its letters narrowed)
+                    const fit = !gone && !typing && edit && !edit.style?.move && !edit.style?.size ? fits.current.get(raw.id) : null;
+                    const look = fit && fit.squeeze < 1 ? { ...look0, squeeze: (look0.squeeze || 1) * fit.squeeze } : look0;
                     // The box runs from the PDF font's ascent to its descent; the
                     // text sits with its baseline on the PDF's (ascent below the
                     // top), however the stand-in font is proportioned
