@@ -747,7 +747,10 @@ Editing in the PDF editor:
   api.anthropic.com (the SDK's `dangerouslyAllowBrowser`; the SDK is its
   own file, fetched at the first check). Refused, smart read goes off and
   the pop-up opens; no way through, the page is tried again once back
-  online. Model `claude-opus-5-6`, effort low, its answer held to a
+  online — or, while the device says it's online (wifi with no internet,
+  the API blocked), after 4s and 8s more, then left with a word said
+  (`offTries`: tried again at once each time, it sent a request every
+  0.7s for as long as the PDF was open). Model `claude-opus-5-6`, effort low, its answer held to a
   schema, the API's own fallback on. Four icons in the row are 34px each
   (at 40 the fourth wrapped at 375 and 390 wide). Checked against a
   stand-in for the API only (scratch `t/smart.mjs`: the request's shape,

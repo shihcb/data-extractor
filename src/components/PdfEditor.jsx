@@ -1885,6 +1885,7 @@ export default function PdfEditor({ active }) {
         return { id, name: file.name, bytes, pages, fonts };
       });
       resetEdits();
+      offTries.current = 0; // (smart read tries a new PDF afresh)
       setEditing(null);
       // (nothing selected in the new one: the last PDF's selected line's
       // name is a line's here too, and its trash showed over it)
@@ -2853,8 +2854,16 @@ export default function PdfEditor({ active }) {
   smartRef.current = smart;
   const checked = useRef(new Set()); // `${doc id}:${page}` checked, or being
   const checking = useRef(false);
+  // No way through while the device says it's online (wifi with no
+  // internet, the API blocked): tried again after a pause, three times,
+  // then left until the device is back online, smart read is switched on
+  // again or another PDF opens. Tried again at once each time, it sent a
+  // request every 0.7s for as long as the PDF was open.
+  const offTries = useRef(0);
+  const offTimer = useRef(null);
+  useEffect(() => () => clearTimeout(offTimer.current), []);
   const closeKey = useCallback(() => setKeyOpen(false), []);
-  const switchSmart = (value) => { setSmart(value); setSmartShown(smartOn()); };
+  const switchSmart = (value) => { offTries.current = 0; setSmart(value); setSmartShown(smartOn()); };
   const saveKey = () => {
     if (!keyDraft.trim()) return;
     setCloudKey(keyDraft);
@@ -2864,7 +2873,8 @@ export default function PdfEditor({ active }) {
   };
   const forgetKey = () => { setCloudKey(''); setHasKey(false); setSmartShown(false); };
   useEffect(() => {
-    const on = () => setOnline(true);
+    // (back online: what couldn't get through is tried afresh)
+    const on = () => { offTries.current = 0; setOnline(true); setCheckKick(k => k + 1); };
     const off = () => setOnline(false);
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
@@ -2979,6 +2989,7 @@ export default function PdfEditor({ active }) {
   useEffect(() => {
     const open = viewRef.current;
     if (!doc || !smart || !online || checking.current || !open || open.id !== doc.id) return;
+    if (offTries.current >= 3) return;
     const docId = doc.id;
     const waiting = () => {
       const now = docRef.current;
@@ -2989,6 +3000,7 @@ export default function PdfEditor({ active }) {
     checking.current = true;
     (async () => {
       let said = false;
+      let noWay = false;
       try {
         for (;;) {
           const todo = waiting();
@@ -2998,10 +3010,11 @@ export default function PdfEditor({ active }) {
           checked.current.add(tag);
           try {
             await checkOne(open, docId, todo[0].num);
+            offTries.current = 0;
           } catch (err) {
             if (viewRef.current !== open) break;
             // (no way through: tried again once the device is back online)
-            if (err?.code === 'offline') { checked.current.delete(tag); break; }
+            if (err?.code === 'offline') { checked.current.delete(tag); noWay = true; break; }
             if (err?.code === 'key') {
               checked.current.delete(tag);
               switchSmart(false);
@@ -3017,8 +3030,15 @@ export default function PdfEditor({ active }) {
       } finally {
         checking.current = false;
         setCheckLeft(0);
-        // (a PDF opened meanwhile: its pages looked at now)
-        setCheckKick(k => k + 1);
+        clearTimeout(offTimer.current);
+        if (noWay && navigator.onLine !== false) {
+          offTries.current += 1;
+          if (offTries.current < 3) offTimer.current = setTimeout(() => setCheckKick(k => k + 1), 4000 * offTries.current);
+          else toast("smart read can't reach Claude — the app's own reading stands", { warn: true });
+        } else {
+          // (a PDF opened meanwhile: its pages looked at now)
+          setCheckKick(k => k + 1);
+        }
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
