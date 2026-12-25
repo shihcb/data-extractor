@@ -224,11 +224,15 @@ export function uniqueNamer() {
   };
 }
 
-// A short-lived "done" flag per key (the green flash on a button)
+// A short-lived "done" flag per key (the green flash on a button). A screen
+// reader is told too (`said`: "copied", "pasted", else "saved"; the toast's
+// unseen status line says it): the button going green was all there was
+const SAID = { copy: 'copied', paste: 'pasted' };
 export function useDoneFlags(ms = 1800) {
   const [flags, setFlags] = useState({});
   const timers = useRef({});
-  const flag = useCallback((key) => {
+  const flag = useCallback((key, said = SAID[key] || 'saved') => {
+    window.dispatchEvent(new CustomEvent('toolbox:say', { detail: said }));
     clearTimeout(timers.current[key]);
     setFlags(f => ({ ...f, [key]: true }));
     timers.current[key] = setTimeout(() => setFlags(f => ({ ...f, [key]: false })), ms);

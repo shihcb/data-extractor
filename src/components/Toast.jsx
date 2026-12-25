@@ -38,6 +38,18 @@ export function ToastProvider({ children }) {
     hideTimer.current = setTimeout(() => { goneAt.current = performance.now(); setVisible(false); }, SHOW_MS);
   }, []);
 
+  // Said without a toast (a button gone green: "copied", "saved")
+  useEffect(() => {
+    let frame = null;
+    const onSay = (e) => {
+      cancelAnimationFrame(frame);
+      setSaid('');
+      frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => setSaid(e.detail)); });
+    };
+    window.addEventListener('toolbox:say', onSay);
+    return () => { window.removeEventListener('toolbox:say', onSay); cancelAnimationFrame(frame); };
+  }, []);
+
   useEffect(() => () => {
     clearTimeout(hideTimer.current);
     cancelAnimationFrame(showFrame.current);

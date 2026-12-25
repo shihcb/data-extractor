@@ -52,7 +52,7 @@ export default function CaseConverter({ active }) {
     const converted = c.fn(text);
     setText(converted);
     if (await copyText(converted)) {
-      flagDone(c.key);
+      flagDone(c.key, 'converted and copied');
     } else {
       toast("couldn't copy — select the text and copy it", { warn: true });
     }
