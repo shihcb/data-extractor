@@ -227,8 +227,9 @@ export function removeText(lib, page, boxes) {
   parts.forEach((p) => { bytes.set(p, at); at += p.length; bytes[at++] = 10; });
 
   const resources = node.Resources();
-  const fontsDict = resources ? context.lookup(resources.get(PDFName.of('Font'))) : null;
-  const metrics = new Map();
+  // (the fonts of whatever is being gone through: the page's, or a form's)
+  let fontsDict = resources ? context.lookup(resources.get(PDFName.of('Font'))) : null;
+  let metrics = new Map();
   const metricsFor = (name) => {
     if (!metrics.has(name)) {
       const ref = fontsDict instanceof PDFDict ? fontsDict.get(PDFName.of(name)) : null;
@@ -266,7 +267,8 @@ export function removeText(lib, page, boxes) {
   const saved = [];
   let tm = [1, 0, 0, 1, 0, 0];
   let tlm = [1, 0, 0, 1, 0, 0];
-  const cuts = []; // { start, end, text }
+  let cuts = []; // { start, end, text }
+  let made = 0;
 
   const nextLine = (tx, ty) => { tlm = mul([1, 0, 0, 1, tx, ty], tlm); tm = tlm; lost = false; };
 
@@ -343,9 +345,67 @@ export function removeText(lib, page, boxes) {
     cuts.push({ start: o.start, end: o.end, text: `${lead}${move}` });
   };
 
-  for (const o of parseContent(bytes)) {
+  // One stream of commands with its cuts made
+  const cutOut = (source, list) => {
+    const enc = new TextEncoder();
+    const out = [];
+    let from = 0;
+    list.sort((p, q) => p.start - q.start).forEach((c) => {
+      out.push(source.subarray(from, c.start), enc.encode(` ${c.text} `));
+      from = c.end;
+    });
+    out.push(source.subarray(from));
+    const size = out.reduce((t, p) => t + p.length, 0);
+    const joined = new Uint8Array(size);
+    let k = 0;
+    out.forEach((p) => { joined.set(p, k); k += p.length; });
+    return joined;
+  };
+
+  // Words in a form (a stamp, a letterhead, a page wrapped whole in one:
+  // commands of their own, drawn with `Do`) come out too — of a copy of the
+  // form made for this one use, drawn in its place: the form itself may be
+  // drawn elsewhere, on this page or another. Left in, the old words stayed
+  // under their patch, and copy and search still found them.
+  const form = (o, name, xobjects, depth) => {
+    if (depth > 3 || !(xobjects instanceof PDFDict)) return;
+    const ref = xobjects.get(PDFName.of(name));
+    const xo = ref ? context.lookup(ref) : null;
+    if (!(xo instanceof PDFRawStream) || xo.dict.get(PDFName.of('Subtype')) !== PDFName.of('Form')) return;
+    let inner;
+    try { inner = decodePDFRawStream(xo).decode(); } catch { return; }
+    const mx = context.lookup(xo.dict.get(PDFName.of('Matrix')));
+    const matrix = mx instanceof PDFArray && mx.size() === 6 ? mx.asArray().map(v => (typeof v?.asNumber === 'function' ? v.asNumber() : NaN)) : [1, 0, 0, 1, 0, 0];
+    if (matrix.some(v => !Number.isFinite(v))) return;
+    const res = context.lookup(xo.dict.get(PDFName.of('Resources')));
+    const keep = { ctm, ts: { ...ts }, tm, tlm, lost, fontsDict, metrics, cuts };
+    ctm = mul(matrix, ctm);
+    if (res instanceof PDFDict) { fontsDict = context.lookup(res.get(PDFName.of('Font'))); metrics = new Map(); }
+    cuts = [];
+    try {
+      walk(inner, res instanceof PDFDict ? context.lookup(res.get(PDFName.of('XObject'))) : xobjects, depth + 1);
+    } catch {
+      cuts = [];
+    }
+    const mine = cuts;
+    ({ ctm, ts, tm, tlm, lost, fontsDict, metrics, cuts } = keep);
+    if (!mine.length) return;
+    const entries = {};
+    xo.dict.entries().forEach(([k, v]) => {
+      const key = k.asString().replace(/^\//, '');
+      if (key !== 'Length' && key !== 'Filter' && key !== 'DecodeParms') entries[key] = v;
+    });
+    const copy = context.register(context.flateStream(cutOut(inner, mine), entries));
+    const as = `${name}x${++made}`;
+    xobjects.set(PDFName.of(as), copy);
+    cuts.push({ start: o.start, end: o.end, text: `/${as} Do` });
+  };
+
+  function walk(source, xobjects, depth) {
+  for (const o of parseContent(source)) {
     const a = o.args;
     switch (o.op) {
+      case 'Do': if (a[0]?.name) form(o, a[0].name, xobjects, depth); break;
       case 'q': saved.push({ ctm, ts: { ...ts } }); break;
       case 'Q': { const s = saved.pop(); if (s) { ctm = s.ctm; ts = s.ts; } break; }
       case 'cm': if (a.length === 6 && a.every(v => typeof v === 'number')) ctm = mul(a, ctm); break;
@@ -373,6 +433,8 @@ export function removeText(lib, page, boxes) {
       default: break;
     }
   }
+  }
+  walk(bytes, resources ? context.lookup(resources.get(PDFName.of('XObject'))) : null, 0);
 
   // Which boxes came out whole: their runs cover the baseline, nothing stayed
   frames.forEach((f) => {
@@ -390,19 +452,7 @@ export function removeText(lib, page, boxes) {
   if (!cuts.length) return clean;
 
   // The page's commands again, with those runs swapped for their blank moves
-  const enc = new TextEncoder();
-  const out = [];
-  let from = 0;
-  cuts.sort((p, q) => p.start - q.start).forEach((c) => {
-    out.push(bytes.subarray(from, c.start), enc.encode(` ${c.text} `));
-    from = c.end;
-  });
-  out.push(bytes.subarray(from));
-  const size = out.reduce((t, p) => t + p.length, 0);
-  const joined = new Uint8Array(size);
-  let k = 0;
-  out.forEach((p) => { joined.set(p, k); k += p.length; });
-  const stream = context.flateStream(joined);
+  const stream = context.flateStream(cutOut(bytes, cuts));
   node.set(PDFName.of('Contents'), context.register(stream));
   return clean;
 }

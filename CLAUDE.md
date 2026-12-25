@@ -394,10 +394,15 @@ Editing in the PDF editor:
   A number ending within 8pt of where a column of right-held lines ends
   (a boxed total, set in from the amounts over it) is held by its right
   end too (`markAligned`): grown rightwards, "1,345.49" went through its
-  box's side. A ReportLab canvas-drawn form (scratch `mkrl2.py`,
-  `e15.mjs`): its stamp is text in a form (`doForm`) — changed, it's
-  patched and written right, but the old words stay in the file under
-  the patch (`pdftotext` still finds "PAID IN FULL"): left.
+  box's side. (A ReportLab canvas-drawn form, scratch `mkrl2.py`,
+  `e15.mjs`.)
+- Words in a form (a stamp, a letterhead, a page wrapped whole in one:
+  commands of their own, drawn with `Do`) come out of the file too
+  (`removeText` in pdfText.js follows `Do` into a form's commands, with
+  the form's matrix and fonts, three deep at most): out of a copy of the
+  form made for that one use and drawn in its place — the form itself may
+  be drawn elsewhere. Left in, the old words stayed under their patch,
+  and copy and search still found "PAID IN FULL" beside "PART PAID".
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
