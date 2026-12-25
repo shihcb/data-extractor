@@ -182,8 +182,25 @@ Editing in the PDF editor:
   the save every patch is drawn before any words (two passes): a moved
   piece's old spot was drawn over the words of the piece before it.
   Left: a longer cell in a table still runs over the next cell, a line at
-  the right margin off the page; a link in another colour inside a line
-  of one font is one line, and changed, is all one ink.
+  the right margin off the page.
+  In the save the push is worked out again from the widths it writes, in
+  the PDF's own font (`pushFrom`, `written`): by the browser's, the space
+  after a changed piece came out short.
+- A word in another colour inside a line of one font (a blue link in a
+  sentence) is a piece of its own, as a bold word is (`parted` in
+  `linesOf`): pdf.js hands such a line over whole, and changed, it came
+  out all one ink — the link black. It's parted where a run in another
+  colour starts inside it (`picturesOf`'s `inks`, read before the lines
+  now, each with its letter count `n`): between the two runs by counting
+  letters, spaces apart — exact; only when the counts don't add up to the
+  line's, at the letter nearest that spot as measured, moved to a word's
+  edge within two letters. A piece is its words: as wide as its share of
+  the line's letters, the spaces at its ends left out (with them "Visit"
+  was spaced out to fill the room and met the link); `run` keeps the
+  whole run's reach, for the save to take the old words out by. A run
+  with no letters in it notes no ink: one this editor blanked on an
+  earlier save still stood for its old colour and parted the new words
+  at the old spots.
 - A phrase that runs along a row over several pieces is found and
   replaced across them (`rowsOf`, `rowSpans` / `putRow` in PdfEditor.jsx;
   `alongHits`, `replaceAlong` in findText.js): a sentence's plain words

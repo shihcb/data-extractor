@@ -216,9 +216,86 @@ function visualOrder(text) {
   return { text: (rtl ? flip(chars.reverse()) : flip(chars)).join(''), rtl };
 }
 
-function linesOf(content) {
+// (`inks`: where each run of the page's text starts and the colour it's
+// filled with — a word in another colour inside a line of one font (a blue
+// link in a sentence) starts a piece of its own, as a bold word does:
+// one line, it came out all one ink once changed)
+function linesOf(content, inks) {
   const lines = [];
-  content.items.forEach((item0, i) => {
+  const inkAt = (e, f) => {
+    if (!inks) return null;
+    const r = inks.find(q => Math.abs(q.y - f) < 0.5 && Math.abs(q.x - e) < 0.5);
+    return r ? r.ink : null;
+  };
+  const sameInk = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]) < 12;
+  // pdf.js hands a line of one font over whole, whatever its colours: it's
+  // parted here where a run in another colour starts inside it — at the
+  // letter nearest that spot (measured in the page's own font, as pdf.js
+  // loaded it), moved to a word's edge when one is within two letters
+  const parted = (item) => {
+    const [a, b, , , e, f] = item.transform || [];
+    const w = item.width;
+    if (!inks || !item.str || !(w > 0) || Math.abs(b) > Math.abs(a) * 0.01 || !(a > 0) || typeof document === 'undefined') return [item];
+    const runs = inks.filter(q => Math.abs(q.y - f) < 0.5 && q.x > e - 0.5 && q.x < e + w - 0.5).sort((p, q) => p.x - q.x);
+    const cuts = [];
+    const before = []; // (the letters before each cut, spaces apart)
+    let cur = null;
+    let letters = 0;
+    runs.forEach((r) => {
+      if (cur && r.x - e > 0.5 && !sameInk(r.ink, cur)) { cuts.push(r.x - e); before.push(letters); }
+      cur = r.ink;
+      letters += r.n || 0;
+    });
+    if (!cuts.length) return [item];
+    // (exact when the runs' letters are the line's: counted)
+    const counted = letters === [...item.str].filter(ch => /\S/.test(ch)).length;
+    const ctx = (parted.canvas || (parted.canvas = document.createElement('canvas'))).getContext('2d');
+    ctx.font = `100px "${item.fontName}", sans-serif`;
+    const chars = [...item.str];
+    const upTo = chars.map((_, k) => ctx.measureText(chars.slice(0, k).join('')).width);
+    const total = ctx.measureText(item.str).width || 1;
+    const out = [];
+    let from = 0;
+    let fromX = 0;
+    // (a piece is its words: the spaces at its ends aren't its room — with
+    // them, "Visit" was spaced out to fill it and met the link after it)
+    const space = (ctx.measureText(' ').width / total) * w;
+    const piece = (str, x0, x1) => {
+      const lead = str.length - str.trimStart().length;
+      const trail = str.length - str.trimEnd().length;
+      if (!str.trim()) return;
+      // (`pad`: the room its end spaces took — the save takes the old words
+      // out by the run they were in, spaces and all)
+      // (as wide as its share of the line's letters: by the cuts alone it
+      // came out a few points long, and was spaced out to fill them)
+      const own = Math.min(Math.max(0.1, x1 - x0 - (lead + trail) * space), (ctx.measureText(str.trim()).width / total) * w * 1.02);
+      out.push({ ...item, str: str.trim(), width: own, transform: [...item.transform.slice(0, 4), e + x0 + lead * space, f], pad: [lead * space, x1 - x0 - lead * space - own] });
+    };
+    cuts.forEach((cut, c) => {
+      let k = from;
+      if (counted) {
+        let seen = 0;
+        k = chars.length;
+        for (let j = 0; j < chars.length; j++) {
+          if (!/\S/.test(chars[j])) continue;
+          if (seen === before[c]) { k = j; break; }
+          seen++;
+        }
+      } else {
+        for (let j = from; j <= chars.length; j++) if (Math.abs((upTo[j] ?? total) / total - cut / w) < Math.abs((upTo[k] ?? total) / total - cut / w)) k = j;
+        const edge = (j) => j > 0 && j < chars.length && (/\s/.test(chars[j - 1]) !== /\s/.test(chars[j]) || /\s/.test(chars[j - 1]));
+        const near = [0, -1, 1, -2, 2].map(d => k + d).find(j => j > from && edge(j));
+        if (near !== undefined) k = near;
+      }
+      if (k <= from || k >= chars.length) return;
+      piece(chars.slice(from, k).join(''), fromX, cut);
+      from = k;
+      fromX = cut;
+    });
+    piece(chars.slice(from).join(''), fromX, w);
+    return out;
+  };
+  content.items.flatMap(parted).forEach((item0, i) => {
     if (!item0.str || item0.dir === 'ttb') return;
     const item = { ...item0, str: unspaced(printable(item0.str)) };
     // A space placed on its own (wide word spacing) carries the line on
@@ -252,7 +329,9 @@ function linesOf(content) {
     const angle = Math.atan2(b, a); // its baseline's direction, in the PDF
     const width = item.width || size * item.str.length * 0.5;
     const last = lines[lines.length - 1];
-    if (last && last.fontName === item.fontName && Math.abs(last.size - size) < size * 0.02 && Math.abs(last.angle - angle) < 0.01) {
+    const ink = inkAt(e, f);
+    if (last && last.fontName === item.fontName && Math.abs(last.size - size) < size * 0.02 && Math.abs(last.angle - angle) < 0.01
+      && !(ink && last.ink && !sameInk(ink, last.ink))) {
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
       const dx = e - last.e;
@@ -265,18 +344,20 @@ function linesOf(content) {
         const spaced = /\s$/.test(last.str) || /^\s/.test(item.str);
         last.str += (gap > size * 0.15 && !spaced ? ' ' : '') + item.str;
         last.width = Math.max(last.width, along + width);
+        if (ink) last.ink = ink;
+        last.pad = [last.pad?.[0] || 0, item.pad?.[1] || 0];
         return;
       }
     }
-    lines.push({ i, str: item.str, e, f, size, angle, width, fontName: item.fontName });
+    lines.push({ i, str: item.str, e, f, size, angle, width, fontName: item.fontName, ink, pad: item.pad });
   });
   lines.forEach((l) => { l.str = l.str.trimEnd(); });
   return lines;
 }
 
-function itemsOf(page, content, viewport, n, fonts) {
+function itemsOf(page, content, viewport, n, fonts, inks) {
   const items = [];
-  linesOf(content).forEach((item) => {
+  linesOf(content, inks).forEach((item) => {
     const { i, e, f, size, angle } = item;
     const style = content.styles[item.fontName] || {};
     const cos = Math.cos(angle);
@@ -312,6 +393,8 @@ function itemsOf(page, content, viewport, n, fonts) {
       str: item.str,
       // In PDF units, for writing
       pdf: { x: e, y: f, size, width, ascent, descent, angle },
+      // (a piece parted from a longer run: the run's own reach, for the save)
+      ...(item.pad && (item.pad[0] || item.pad[1]) ? { run: { x: e - item.pad[0], width: width + item.pad[0] + item.pad[1] } } : null),
       // In % of the drawn page, for showing (turned about its top-left corner)
       box: {
         left: (tl[0] / viewport.width) * 100,
@@ -429,9 +512,15 @@ async function picturesOf(page, OPS) {
   // A run noted where it starts, then the text position moved past it (a
   // colour changed mid-line starts its words where the last ones ended)
   const shown = (glyphs) => {
-    if (fill && mode !== 3 && mode !== 7) {
+    // (only a run with letters in it: one this editor blanked on an
+    // earlier save — a move as long as its old words — still stood for
+    // their colour there, and parted the new words at the old spots)
+    if (fill && mode !== 3 && mode !== 7 && Array.isArray(glyphs) && glyphs.some(g => g && typeof g !== 'number' && !g.isSpace)) {
       const m = compose(ctm, tm);
-      inks.push({ x: m[4], y: m[5], ink: fill });
+      // (and how many letters it has, spaces apart: a line is parted
+      // between two runs by counting them)
+      const n = glyphs.reduce((t, g) => t + (g && typeof g !== 'number' && !g.isSpace ? Math.max(1, [...(g.unicode || '')].filter(ch => /\S/.test(ch)).length) : 0), 0);
+      inks.push({ x: m[4], y: m[5], ink: fill, n });
     }
     let tx = 0;
     (Array.isArray(glyphs) ? glyphs : []).forEach((g) => {
@@ -1793,7 +1882,16 @@ export default function PdfEditor({ active }) {
         const px = canvas.width;
         canvas.width = canvas.height = 0;
         const content = await page.getTextContent();
-        const items = itemsOf(page, content, viewport, n, fonts);
+        // (the page's pictures, and each run of text's colour: read first,
+        // a line is parted where its ink changes)
+        let pictures = null;
+        try {
+          const { OPS } = await loadPdfjs();
+          pictures = await picturesOf(page, OPS);
+        } catch {
+          pictures = null;
+        }
+        const items = itemsOf(page, content, viewport, n, fonts, pictures?.inks);
         // Lines of text drawn as pictures (an email's header, say)
         // How the PDF's units land on the drawn page (for pictures, new text)
         const pageView = { transform: viewport.transform, width: viewport.width, height: viewport.height };
@@ -1805,8 +1903,7 @@ export default function PdfEditor({ active }) {
         let scanBox = null; // (where its pictures are: only that part is read)
         let scanDots = 0; // (its largest picture's own pixels per PDF unit)
         try {
-          const { OPS } = await loadPdfjs();
-          const pictures = await picturesOf(page, OPS);
+          if (!pictures) throw new Error('no pictures read');
           // Each line's own ink: the run that starts at (or nearest before)
           // its start, on its baseline
           items.forEach((it) => {
@@ -2398,7 +2495,7 @@ export default function PdfEditor({ active }) {
       // (with the standard fonts' widths, which files using them leave out)
       const textLib = { ...lib, standardFonts: await import('@pdf-lib/standard-fonts').catch(() => null) };
       doc.pages.forEach((p) => {
-        const boxes = p.items.filter(item => (edits[item.id] || pushes.has(item.id)) && !item.picture && !item.added && !item.scan && !item.annot).map(item => ({ id: item.id, ...item.pdf }));
+        const boxes = p.items.filter(item => (edits[item.id] || pushes.has(item.id)) && !item.picture && !item.added && !item.scan && !item.annot).map(item => ({ id: item.id, ...item.pdf, ...item.run }));
         if (!boxes.length) return;
         try {
           removeText(textLib, pdf.getPage(p.num - 1), boxes).forEach(id => gone.add(id));
@@ -2422,6 +2519,7 @@ export default function PdfEditor({ active }) {
       // Every patch first, then every line's words: a patch (a moved piece's
       // old spot, a longer line's own) drawn after the words of the piece
       // before it on the line was drawn over them
+      const written = new Map(); // (each written line's new width)
       for (const pass of [0, 1]) for (const raw of all) {
         // (an unchanged line of an annotation taken off: written back as it was)
         const kept = !edits[raw.id] && raw.annot && dropped.has(`${raw.page}:${raw.annot.id}`);
@@ -2429,7 +2527,12 @@ export default function PdfEditor({ active }) {
         const edit = edits[raw.id] || (kept ? { text: raw.str, ink: raw.annot.ink || [0, 0, 0], bg: [255, 255, 255] } : null) || pushedEdit(raw);
         if (!edit) continue;
         // (a new line as its panel set it: font, size, place)
-        const item = styled(raw, pushStyle(raw.id, edit.style));
+        // (pushed along its line: by the widths written, once they're known)
+        const movers = pushFrom.current.get(raw.id);
+        const pushed = pass === 1 && movers && movers.every(m => written.has(m.id))
+          ? movers.reduce((t, m) => t + written.get(m.id) - m.pdf.width, 0) : null;
+        const [mr = 0, mu = 0] = edit.style?.move || [];
+        const item = styled(raw, pushed === null ? pushStyle(raw.id, edit.style) : { ...edit.style, move: [mr + pushed, mu] });
         const page = pdf.getPage(item.page);
         const { x, y, size, width, ascent, descent, angle = 0 } = item.pdf;
         const cos = Math.cos(angle);
@@ -2480,6 +2583,8 @@ export default function PdfEditor({ active }) {
           if (safe.text) runs = [{ text: safe.text, along: 0 }];
           newWidth = safe.text ? font.widthOfTextAtSize(safe.text, size) * squeeze + track * Math.max(0, [...safe.text].length - 1) : 0;
         }
+
+        if (pass === 0) written.set(raw.id, newWidth);
 
         // A right-to-left line keeps its right end where it was
         // (and so does one set flush right)
@@ -2615,8 +2720,15 @@ export default function PdfEditor({ active }) {
   // Worked out from the changes, never kept in them: a pushed piece is
   // drawn (and saved) as one moved — its old words covered, itself drawn
   // apart — and goes back by itself when the change does.
+  // (`pushFrom`: the changed pieces before each pushed one — the save works
+  // the push out again from the widths it writes, in the PDF's own font:
+  // by the browser's, a space after a changed piece came out a point
+  // short, and the saved line read back with its words run together)
+  const pushFrom = useRef(new Map());
   const pushes = useMemo(() => {
     const out = new Map();
+    const fromMap = new Map();
+    pushFrom.current = fromMap;
     if (!doc) return out;
     const widthOf = (item, text) => {
       const look = lookOf(item, text);
@@ -2629,19 +2741,21 @@ export default function PdfEditor({ active }) {
         .filter(q => q.pdf && !q.added && !q.picture && !q.scan && !q.annot && !q.pdf.angle && q.pdf.width > 0)
         .sort((a, b) => (Math.abs(a.pdf.y - b.pdf.y) > 0.5 ? b.pdf.y - a.pdf.y : a.pdf.x - b.pdf.x));
       let by = 0;
+      let movers = [];
       row.forEach((q, i) => {
         const before = row[i - 1];
         const gap = before ? q.pdf.x - (before.pdf.x + before.pdf.width) : Infinity;
         const em = before ? Math.max(q.pdf.size, before.pdf.size) : 0;
         const runsOn = before && Math.abs(q.pdf.y - before.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em;
-        if (!runsOn) by = 0;
-        if (Math.abs(by) > 0.01) out.set(q.id, by);
+        if (!runsOn) { by = 0; movers = []; }
+        if (Math.abs(by) > 0.01) { out.set(q.id, by); fromMap.set(q.id, movers.slice()); }
         const edit = edits[q.id];
         // (its own change moves what's after it — unless it was moved or
         // resized by hand, or is held by its right end or its middle)
         if (!edit || edit.text === q.str || edit.style?.move || edit.style?.size || (q.align && q.align !== 'left')) return;
         try {
           by += widthOf(styled(q, edit.style), edit.text) - widthOf(q, q.str);
+          movers.push(q);
         } catch {
           // (not measured: nothing moves)
         }
