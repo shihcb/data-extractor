@@ -238,10 +238,18 @@ Editing in the PDF editor:
   y s": `fitWidth` spaces letters out only when the original is half as
   wide again (letter-spaced print); under that it stretches by an eighth
   at most, and the words after close up.
+  Superscripts and subscripts (the "st" of "1st", the 2 of "H2O" and of
+  "mc2") are pieces of their own with a raised or lowered baseline: they
+  count as on the line they sit beside (`basesOf`: smaller, starting
+  where the piece before ends, the baseline within 0.6em — and the words
+  after them are on that line too), so they move along with it (pushes)
+  and a phrase is found across them ("1st March", "H2O"; `rowsOf`). A
+  piece that starts right where the one before ends keeps the space its
+  own words began with when a replacement takes its first part ("CO2"
+  met the "and" after it).
   Left on that PDF: a link's underline is a drawn rule, and stays where
-  the link was when the words before it grow; superscripts and
-  subscripts are pieces of their own that don't run on (their baseline
-  is higher / lower) and read a row off in `allText`.
+  the link was when the words before it grow; `allText` still reads a
+  superscript a row off (rows there go by box top).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

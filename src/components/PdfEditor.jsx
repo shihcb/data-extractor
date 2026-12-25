@@ -470,17 +470,49 @@ const NUMBER_LIKE = /^[\s$€£¥+\-−(]*\d[\d\s.,:%/()\-−]*[A-Za-z$€£¥%]
 // sentence's plain and bold words, a table's cells), and what lies between
 // each two — a space, or nothing where one starts as the other ends. Kept
 // per list of items (worked out on every draw while find is open).
+// The baseline of the line each piece sits on: its own — or, raised or
+// lowered beside the words it belongs to (the "st" of "1st", the 2 of
+// "H2O": smaller, starting where the piece before it ends, its baseline
+// within 0.6em of that one's), the line's; and so on along the line (the
+// words after a superscript are on the line too). With their own
+// baselines these were lines apart: nothing after a changed "since 1"
+// moved along, and "1st March" wasn't found.
+const BASES = new WeakMap();
+function basesOf(items) {
+  if (BASES.has(items)) return BASES.get(items);
+  const out = new Map();
+  const lines = items.filter(q => q.pdf && !q.added && !q.pdf.angle && q.pdf.width > 0).sort((a, b) => a.pdf.x - b.pdf.x);
+  lines.forEach((q, i) => {
+    let y = q.pdf.y;
+    for (let k = i - 1; k >= 0; k--) {
+      const b = lines[k];
+      const em = Math.max(q.pdf.size, b.pdf.size);
+      const gap = q.pdf.x - (b.pdf.x + b.pdf.width);
+      if (gap <= -0.15 * em || gap >= 0.6 * em) continue;
+      const by = out.get(b.id);
+      // (the same line already, or one of the two is the small one beside the other)
+      const small = Math.min(q.pdf.size, b.pdf.size) < 0.85 * em;
+      if (Math.abs(by - q.pdf.y) <= 0.5 || (small && Math.abs(b.pdf.y - q.pdf.y) < 0.6 * em && Math.abs(by - q.pdf.y) < 0.75 * em)) { y = by; break; }
+    }
+    out.set(q.id, y);
+  });
+  BASES.set(items, out);
+  return out;
+}
+
 const ROWS = new WeakMap();
 function rowsOf(items) {
   if (ROWS.has(items)) return ROWS.get(items);
+  const bases = basesOf(items);
+  const base = (q) => bases.get(q.id) ?? q.pdf.y;
   const lines = items
     .filter(q => q.pdf && q.box && !q.added && !q.pdf.angle && q.pdf.width > 0 && (!q.picture || q.read))
-    .sort((a, b) => (Math.abs(a.pdf.y - b.pdf.y) > 0.5 ? b.pdf.y - a.pdf.y : a.pdf.x - b.pdf.x));
+    .sort((a, b) => (Math.abs(base(a) - base(b)) > 0.5 ? base(b) - base(a) : a.pdf.x - b.pdf.x));
   const rows = [];
   lines.forEach((q) => {
     const row = rows[rows.length - 1];
     const before = row?.items[row.items.length - 1];
-    if (before && Math.abs(before.pdf.y - q.pdf.y) <= 0.5) {
+    if (before && Math.abs(base(before) - base(q)) <= 0.5) {
       row.seps.push(q.pdf.x - (before.pdf.x + before.pdf.width) < 0.1 * Math.max(q.pdf.size, before.pdf.size) ? '' : ' ');
       row.items.push(q);
     } else rows.push({ items: [q], seps: [] });
@@ -2807,9 +2839,11 @@ export default function PdfEditor({ active }) {
     };
     doc.pages.forEach((p) => {
       if (!p.items.some(q => edits[q.id])) return;
+      const bases = basesOf(p.items);
+      const base = (q) => bases.get(q.id) ?? q.pdf.y;
       const row = p.items
         .filter(q => q.pdf && !q.added && !q.picture && !q.scan && !q.annot && !q.pdf.angle && q.pdf.width > 0)
-        .sort((a, b) => (Math.abs(a.pdf.y - b.pdf.y) > 0.5 ? b.pdf.y - a.pdf.y : a.pdf.x - b.pdf.x));
+        .sort((a, b) => (Math.abs(base(a) - base(b)) > 0.5 ? base(b) - base(a) : a.pdf.x - b.pdf.x));
       let by = 0;
       let movers = [];
       const follows = (i) => {
@@ -2818,7 +2852,7 @@ export default function PdfEditor({ active }) {
         if (!q || !before) return false;
         const gap = q.pdf.x - (before.pdf.x + before.pdf.width);
         const em = Math.max(q.pdf.size, before.pdf.size);
-        return Math.abs(q.pdf.y - before.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em;
+        return Math.abs(base(q) - base(before)) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em;
       };
       const t = p.view?.transform;
       const edge = t && !t[1] && t[0] > 0 ? (p.width - t[4]) / t[0] : Infinity;
@@ -2828,7 +2862,7 @@ export default function PdfEditor({ active }) {
         let j = i;
         while (follows(j + 1)) j++;
         const last = row[j];
-        const next = row[j + 1] && Math.abs(row[j + 1].pdf.y - q.pdf.y) <= 0.5 ? row[j + 1] : null;
+        const next = row[j + 1] && Math.abs(base(row[j + 1]) - base(q)) <= 0.5 ? row[j + 1] : null;
         const limit = next ? next.pdf.x - 0.3 * q.pdf.size : edge - 0.5 * q.pdf.size;
         return limit - q.pdf.x - (last.pdf.x + last.pdf.width - q.pdf.x - q.pdf.width);
       };

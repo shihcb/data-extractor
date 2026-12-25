@@ -277,7 +277,11 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
     const head = k === i ? parts[k].slice(0, s - starts[k]) : '';
     const tail = k === j ? parts[k].slice(e - starts[k]) : '';
     const mid = shared ? put.splice(0, counts[k - i]).join(' ') : k === i ? put.join(' ') : '';
-    out[k] = mid ? head + mid + tail : (head.trimEnd() + (head.trim() && tail.trim() && !/^[\s.,;:!?)\]]/.test(tail) ? ' ' : '') + tail.trimStart());
+    // (a piece that starts right where the one before ends — the O of
+    // "H2O" — keeps the space its own words began with: there's none
+    // between the pieces, and "CO2" met the "and" after it)
+    const tight = k > i && seps?.[k - 1] === '';
+    out[k] = mid ? head + mid + tail : (head.trimEnd() + (head.trim() && tail.trim() && !/^[\s.,;:!?)\]]/.test(tail) ? ' ' : '') + (tight && !head ? tail : tail.trimStart()));
     if (k === i && !tail) out[k] = out[k].trimEnd();
   }
   return { parts: out, from: i, to: j };
