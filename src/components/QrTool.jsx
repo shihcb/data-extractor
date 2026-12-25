@@ -91,7 +91,8 @@ function MakeQr({ active }) {
       })
       .catch(() => {
         if (cancelled) return;
-        setError('too long for a QR code — shorten it or pick a lower level');
+        // (at the lowest level there's no lower one to pick)
+        setError(level === 'L' ? 'too long for a QR code — shorten it' : 'too long for a QR code — shorten it or pick a lower level');
       });
     return () => { cancelled = true; };
   }, [text, level]);
@@ -189,7 +190,7 @@ function MakeQr({ active }) {
         </div>
       </Collapse>
       <AutoHeight className="tool-meta" >
-        <FadeText k={error ? 'error' : text ? 'level' : 'empty'}>
+        <FadeText k={error || (text ? 'level' : 'empty')}>
         {error || (text ? 'higher levels still scan when part of the code is covered or damaged' : 'the code updates as you type')}
       </FadeText>
       </AutoHeight>
