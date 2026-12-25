@@ -1,3 +1,5 @@
+import { FONT_WIDTHS } from './fontWidths';
+import { TEXT_FONTS } from './textFonts';
 // Matching the PDF editor's new words to the PDF's own fonts.
 //
 // Best: the font the PDF itself uses. PDFs carry their fonts (usually only
@@ -32,6 +34,23 @@ export function fontInfoOf(font, cssFamily = '') {
   const said = spaceCode !== undefined && widths?.[spaceCode] > 0 ? widths[spaceCode] / 1000 : null;
   const spaceWidth = said !== null && (mono || (said >= 0.15 && said <= 0.45)) ? said : null;
   const usable = !!font.data && !font.missingFile && !font.isType3Font && !font.vertical && codeOf.size > 0;
+  const style = pickStandard(font.name || '', cssFamily, {
+    bold: font.bold || font.black,
+    italic: font.italic,
+    serif: font.isSerifFont,
+    mono: font.isMonospace,
+  });
+  // The stand-in closest to it in its letters' widths: one of the fonts
+  // the app has (textFonts.js) in place of the standard one, when that one
+  // is well off and this one is much nearer — DejaVu Serif's words came
+  // out in Times, a fifth narrower and smaller to the eye than the lines
+  // around them; now in Merriweather. (Liberation Serif stays Times,
+  // Helvetica's look-alikes Helvetica: they are those fonts' widths.)
+  const face = closestFace(style.base, !!style.bold, (ch) => {
+    const code = codeOf.get(ch);
+    return code !== undefined && widths?.[code] > 0 ? widths[code] : 0;
+  });
+  if (face) style.face = face;
   return {
     name: font.name || '',
     loadedName: font.loadedName,
@@ -39,13 +58,37 @@ export function fontInfoOf(font, cssFamily = '') {
     codeOf,
     fontChar: font.toFontChar || [],
     spaceWidth, // as a share of the font size
-    style: pickStandard(font.name || '', cssFamily, {
-      bold: font.bold || font.black,
-      italic: font.italic,
-      serif: font.isSerifFont,
-      mono: font.isMonospace,
-    }),
+    style,
   };
+}
+
+// (by the lowercase letters it has, eight at least: the root-mean-square
+// difference from each candidate's widths, thousandths of an em)
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+export function closestFace(base, bold, widthOf) {
+  const std = { Helvetica: 'sans', Times: 'serif', Courier: 'mono' }[base];
+  if (!std || std === 'mono') return null;
+  const own = [...LETTERS].map(widthOf);
+  const has = own.filter(w => w > 0).length;
+  if (has < 8) return null;
+  const off = (key) => {
+    const w = FONT_WIDTHS[key]?.[bold ? 1 : 0];
+    if (!w) return Infinity;
+    let sum = 0;
+    own.forEach((v, i) => { if (v > 0) sum += (v - w[i]) ** 2; });
+    return Math.sqrt(sum / has);
+  };
+  const standard = off(std);
+  // (well off: 35 thousandths a letter and more — about 7% of a letter)
+  if (standard < 35) return null;
+  let best = null;
+  TEXT_FONTS.forEach((f) => {
+    // (not the geometric ones: near in width, far in look)
+    if (!f.file || f.base !== base || f.key === 'poppins' || f.key === 'montserrat') return;
+    const d = off(f.key);
+    if (!best || d < best.d) best = { key: f.key, d };
+  });
+  return best && best.d < standard * 0.6 ? best.key : null;
 }
 
 // The closest standard PDF font
@@ -98,14 +141,16 @@ export const squeezeFor = (originalWidth, standInWidth) =>
 // letters went fat and squat). `track` is the space added after each
 // letter, in the units of the widths given (from the first letter's start
 // to the last one's end, so it's spread over the gaps between them).
-export function fitWidth(originalWidth, standInWidth, letters) {
+export function fitWidth(originalWidth, standInWidth, letters, tracked = false) {
   if (!(originalWidth > 0 && standInWidth > 0)) return { squeeze: 1, track: 0 };
   // (by half as much again: letter-spaced print. Under that it's a wider
   // typeface — DejaVu's bold for a stand-in Times, a quarter wider — and
   // is stretched a little, an eighth at most, not made to fill the room:
   // spaced out, two changed words in a sentence read as "s i x t y  d a y
   // s"; stretched all the way, fat. The words after them close up.)
-  if (originalWidth > standInWidth * 1.5 && letters > 1) {
+  // (`tracked`: known to be letter-spaced — its letters came one by one —
+  // so any room over is spacing, however wide the stand-in)
+  if (originalWidth > standInWidth * (tracked ? 1.06 : 1.5) && letters > 1) {
     // (no more than a letter and a half between letters: a wrong reading
     // mustn't fly apart)
     const track = Math.min((originalWidth - standInWidth) / (letters - 1), (standInWidth / letters) * 1.5);

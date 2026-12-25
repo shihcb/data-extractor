@@ -353,6 +353,27 @@ Editing in the PDF editor:
   ends where another line of its font does within three lines (both of
   three words or more, their words not the same: `itemsOf`). The pushes
   reckon with it (a justified line's width doesn't change).
+- The stand-in typeface: new words needing a letter the PDF's font
+  hasn't (a subset) are written in the closest of the app's own fonts
+  (textFonts.js) in place of the standard one, when that one is well off
+  and this one much nearer — by the lowercase letters' widths
+  (`closestFace` in pdfFonts.js, against `src/fontWidths.js`: a–z,
+  regular and bold, made by `node scripts/font-widths.mjs` — run it after
+  changing the fonts): the standard font 35 thousandths a letter off and
+  more (root-mean-square), the pick under 0.6 of that. DejaVu Serif's
+  words came out in Times, a fifth narrower and smaller to the eye than
+  the lines around them: now Merriweather (its bold Gelasio's, DejaVu
+  Sans Inter). Fonts with a standard font's widths stay with it
+  (Liberation Serif Times, Helvetica's look-alikes Helvetica); never
+  Poppins or Montserrat (near in width, far in look). The pick is the
+  font's `style.face` (as a face picked in the add text panel), kept
+  through bold / italic; its file is loaded before the PDF is shown, and
+  one that can't be had (offline, never fetched) gives way to the
+  standard font. Written justified in one of these faces, the words are
+  placed apart (`Tw` only widens a one-byte font's space).
+  Words known to be letter-spaced (`tracked`: read back by `respaced`)
+  are spaced out to their old width whatever the stand-in's
+  (`fitWidth`'s `tracked`).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

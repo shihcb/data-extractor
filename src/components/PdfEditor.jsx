@@ -342,11 +342,14 @@ function linesOf(content, inks, runs) {
     if (!runs || tokens.length < 4 || tokens.filter(t => [...t].length === 1).length / tokens.length < 0.7) return item.str;
     const [, , , , e, f] = item.transform;
     const said = runs.filter(q => Math.abs(q.y - f) < 0.5 && q.x > e - 0.5 && q.x < e + (item.width || 0) + 0.5).sort((p, q) => p.x - q.x).map(q => q.t).join('');
-    return said.replace(/\s/g, '') === item.str.replace(/\s/g, '') ? said.replace(/\s+/g, ' ').trim() : item.str;
+    if (said.replace(/\s/g, '') !== item.str.replace(/\s/g, '')) return item.str;
+    item.tracked = true;
+    return said.replace(/\s+/g, ' ').trim();
   };
   content.items.flatMap(parted).forEach((item0, i) => {
     if (!item0.str || item0.dir === 'ttb') return;
-    const item = { ...item0, str: unspaced(printable(respaced(item0))) };
+    const item = { ...item0 };
+    item.str = unspaced(printable(respaced(item)));
     // A space placed on its own (wide word spacing) carries the line on
     // over it, so the next word joins the line instead of starting another
     if (!item.str.trim()) {
@@ -402,7 +405,7 @@ function linesOf(content, inks, runs) {
         return;
       }
     }
-    lines.push({ i, str: item.str, e, f, size, angle, width, fontName: item.fontName, ink, pad: item.pad, slant });
+    lines.push({ i, str: item.str, e, f, size, angle, width, fontName: item.fontName, ink, pad: item.pad, slant, tracked: item.tracked });
   });
   lines.forEach((l) => { l.str = l.str.trimEnd(); });
   return justified(lines);
@@ -540,6 +543,7 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs) {
       fontKey: item.fontName,
       font: item.slant ? { ...(info?.style || { base: 'Helvetica', bold: false }), italic: true } : info?.style || { base: 'Helvetica', bold: false, italic: false },
       ...(item.slant ? { slant: true } : null),
+      ...(item.tracked ? { tracked: true } : null),
       ...(item.just ? { just: { ...item.just, width } } : null),
     });
   });
@@ -843,7 +847,8 @@ function styled(item, style) {
   // standard font closest to it as its stand-in)
   const picked = fontOf(style.font);
   const base = FONT_BASES[style.font] || picked?.base;
-  const face = picked?.file ? picked.key : undefined;
+  // (the stand-in picked for the PDF's font stays through bold / italic)
+  const face = picked?.file ? picked.key : (!base ? font.face : undefined);
   const bold = style.bold ?? !!font.bold;
   const italic = style.italic ?? !!font.italic;
   if (base || bold !== !!font.bold || italic !== !!font.italic) {
@@ -2238,6 +2243,18 @@ export default function PdfEditor({ active }) {
       const id = nextDocId++;
       // Each of the PDF's own fonts, as a copy that takes real letters, for
       // typing, showing and saving new words in it
+      // The stand-in faces picked for its fonts (pdfFonts.js's closestFace):
+      // each loaded before a line is shown in it; one that can't be had
+      // (offline, never fetched) gives way to the standard font
+      const wanted = new Map();
+      pages.forEach(pg => pg.items.forEach((it) => { if (it.font?.face) wanted.set(`${it.font.face}|${it.font.bold ? 1 : 0}|${it.font.italic ? 1 : 0}`, it.font); }));
+      await Promise.all([...wanted.values()].map(async (f) => {
+        const got = await loadTextFont(f.face, !!f.bold, !!f.italic).catch(() => null);
+        if (got) return;
+        const lost = f.face;
+        pages.forEach(pg => pg.items.forEach((it) => { if (it.font?.face === lost) delete it.font.face; }));
+        Object.values(fonts).forEach((info) => { if (info?.style?.face === lost) delete info.style.face; });
+      }));
       const faces = [];
       await Promise.all(Object.values(fonts).map(async (info, k) => {
         const u = unicodeFontOf(info);
@@ -2864,7 +2881,7 @@ export default function PdfEditor({ active }) {
           // write, a minus sign say, threw and the whole save failed)
           const was = item.str ? encodable(font, item.str).text : '';
           const fitTo = raw.just && !raw.just.whole && !item.moved ? raw.just.words + raw.just.gaps * drawnWidth(font, ' ', size) : width;
-          const fit = was && !item.restyled ? fitWidth(fitTo, drawnWidth(font, was, size), [...was].length) : { squeeze: 1, track: 0 };
+          const fit = was && !item.restyled ? fitWidth(fitTo, drawnWidth(font, was, size), [...was].length, raw.tracked) : { squeeze: 1, track: 0 };
           squeeze = fit.squeeze;
           track = fit.track;
           if (safe.text) runs = [{ text: safe.text, along: 0 }];
@@ -2874,6 +2891,20 @@ export default function PdfEditor({ active }) {
             // (`Tw` is scaled with the letters: asked for less by as much)
             wordGap = (justTo - newWidth) / gaps / squeeze;
             newWidth = justTo;
+            // (`Tw` only widens a one-byte font's space: one of the app's
+            // own faces is written in two-byte codes, so its words are
+            // placed apart instead — saved, the line came out ragged)
+            if (!font?.embedder?.font?.getXAxisKerningForPair) {
+              runs = [];
+              let pos = 0;
+              safe.text.split(/( +)/).forEach((part) => {
+                if (!part) return;
+                if (/^ +$/.test(part)) { pos += (drawnWidth(font, part, size) + wordGap * part.length) * squeeze; return; }
+                runs.push({ text: part, along: pos });
+                pos += drawnWidth(font, part, size) * squeeze;
+              });
+              wordGap = 0;
+            }
           }
         }
 
@@ -3040,7 +3071,7 @@ export default function PdfEditor({ active }) {
     // (a justified line's stand-in is fitted to its words, not to the line
     // with its stretched spaces: it was stretched an eighth to fill them)
     const room = item.just && !item.just.whole ? (item.just.words + item.just.gaps * cssWidthEm(stand, ' ') * item.pdf.size) / item.pdf.size : item.pdf.width / item.pdf.size;
-    const fit = item.restyled ? { squeeze: 1, track: 0 } : fitWidth(room, cssWidthEm(stand, item.str), [...item.str].length);
+    const fit = item.restyled ? { squeeze: 1, track: 0 } : fitWidth(room, cssWidthEm(stand, item.str), [...item.str].length, item.tracked);
     // (spaced out like the original: letter-spaced print stays letter-spaced)
     return spaced({ css: fit.track ? { ...stand, letterSpacing: `${fit.track.toFixed(4)}em` } : stand, text, squeeze: fit.squeeze, track: fit.track });
   };
