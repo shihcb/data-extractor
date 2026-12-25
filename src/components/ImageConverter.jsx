@@ -200,6 +200,17 @@ function ConvertImages({ active }) {
   // Images no undo or redo can reach any more are let go (after their
   // cards have left: they show the picture until then)
   useEffect(() => {
+    // (one kept only for an undo to bring back keeps its file, not its
+    // decoded copy — a 12-megapixel photo's is 48MB, and a few batches
+    // deleted held hundreds of MB a phone doesn't have. Decoded again if
+    // it comes back.)
+    const shown = new Set(items);
+    seen.current.forEach((it) => {
+      if (shown.has(it) || !it._bitmap) return;
+      const copy = it._bitmap;
+      it._bitmap = null;
+      copy.then(b => b.close(), () => {});
+    });
     const live = new Set(history.reachable().flat());
     const gone = [...seen.current].filter(it => !live.has(it));
     if (!gone.length) return;
