@@ -365,6 +365,17 @@ function ScanQr({ active }) {
     return () => { stopped = true; clearInterval(timer); };
   }, [camera, stopCamera]);
 
+  // …and when the page itself is put away (another app, another browser
+  // tab, the screen locked): left on, it went on filming and looking for a
+  // code behind whatever was in front of it. Off at once: nobody's looking
+  // at its pop out.
+  useEffect(() => {
+    if (!camera) return undefined;
+    const hid = () => { if (document.hidden) stopCamera(true); };
+    document.addEventListener('visibilitychange', hid);
+    return () => document.removeEventListener('visibilitychange', hid);
+  }, [camera, stopCamera]);
+
   // The camera goes off when you leave the tab (and when the app closes)
   useEffect(() => { if (!active) stopCamera(); }, [active, stopCamera]);
   useEffect(() => () => stopCamera(true), [stopCamera]);
