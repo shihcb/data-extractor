@@ -2503,6 +2503,39 @@ export default function PdfEditor({ active }) {
           const mean = gaps.reduce((t, g) => t + g, 0) / gaps.length;
           if (Math.max(...gaps) - Math.min(...gaps) < Math.max(0.05 * mean, 0.2) && mean > 1.12 * space * it.pdf.size && mean < 2 * it.pdf.size) it.just = { width: it.pdf.width, whole: true };
         });
+        // In a column this editor saved once, a justified paragraph's lines
+        // are no longer told by the rules above: the ones made longer were
+        // narrowed to the column's edge (plain spaces, a `Tz`), and the
+        // ones left alone have lost the neighbour in their own font that
+        // ended where they do. Such a line — narrowed by this editor, or
+        // ending where one written by it does — is justified when a line
+        // near it in its typeface ends where it does and none near it ends
+        // short without ending a sentence (a ragged paragraph has those).
+        // Made shorter again, the column came back ragged.
+        {
+          const face = (q) => String(fonts?.[q.fontKey]?.name || q.fontKey).replace(/^[A-Z]{6}\+/, '').replace(/-\d{3,}$/, '').toLowerCase();
+          const ours = (q) => { const info = fonts?.[q.fontKey]; return !info?.family || /-\d{3,}$/.test(info.name || ''); };
+          const wordsOf = (q) => q.str.trim().split(/\s+/).length;
+          const ok = (q) => q.pdf && !q.pdf.angle && !q.picture && !q.added && q.pdf.width > 0;
+          for (let turn = 0; turn < 3; turn++) {
+            let more = false;
+            items.forEach((it) => {
+              if (it.just || !ok(it) || wordsOf(it) < 3) return;
+              const narrowed = it.hscale >= 0.745 && it.hscale < 0.99 && ours(it);
+              const em = it.pdf.size;
+              const end = it.pdf.x + it.pdf.width;
+              const near = items.filter(o => o !== it && ok(o) && wordsOf(o) >= 3 && face(o) === face(it) && Math.abs(o.pdf.y - it.pdf.y) > 0.5 && Math.abs(o.pdf.y - it.pdf.y) < 3.2 * em
+                && Math.abs(o.pdf.x - it.pdf.x) < 3.5 * em && Math.abs(o.pdf.size - em) < 0.31 * em);
+              const flush = near.filter(o => Math.abs(o.pdf.x + o.pdf.width - end) < 1);
+              if (!flush.length || !(narrowed || flush.some(o => ours(o) && o.fontKey !== it.fontKey))) return;
+              if (!flush.some(o => o.just || (o.hscale >= 0.745 && o.hscale < 0.99 && ours(o)))) return;
+              if (near.some(o => o.pdf.x + o.pdf.width < end - em && !/[.!?:;]["'’”)\]]?\d*\s*$/.test(o.str))) return;
+              it.just = { width: it.pdf.width, whole: true };
+              more = true;
+            });
+            if (!more) break;
+          }
+        }
         if (!(viewport.rotation % 360)) markAligned(items, (page.view[0] + page.view[2]) / 2, pictures?.walls || []);
         // A line this editor narrowed (and set smaller) to fit long words
         // on an earlier save — a `Tz` of 75–99% in a font it writes: a

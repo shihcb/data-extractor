@@ -1154,6 +1154,23 @@ Editing in the PDF editor:
   inside their own width.
   Left: the lines a wrap added stay lines of their own on the next
   save (rl8's "after your region", "writing").
+- A justified column saved once is still told as justified (the open,
+  after the just-by-spacing pass): its lines made longer were narrowed
+  to the column's edge — plain spaces, a `Tz` — and the ones left alone
+  lost the neighbour in their own font that ended where they do. A line
+  narrowed by this editor, or one ending where a line it wrote does, is
+  justified when a line near it in its typeface (three lines, the same
+  start give or take an indent) ends within a point of it — itself
+  justified or narrowed — and none near it ends short without ending a
+  sentence (a ragged paragraph has those; rl8's blocks stay ragged).
+  word3.pdf's two columns after "the" → "the very" → "the" came back
+  ragged; now flush, as they were (15 justified lines read from the
+  second save, as from the original; chrome2 17 of 20, rl4 all 70).
+  Left: rl9's and word.pdf's justified rows of several pieces (a bold
+  run in them) still come back ragged; word.pdf's second paragraph's
+  last line, given a line's worth of words with a heading close under
+  it, is set small (no room to wrap); a paragraph's last line that
+  happens to reach the edge once longer is spread flush on the way back.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
