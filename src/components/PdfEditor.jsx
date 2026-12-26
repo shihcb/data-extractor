@@ -245,7 +245,7 @@ function visualOrder(text) {
 // filled with — a word in another colour inside a line of one font (a blue
 // link in a sentence) starts a piece of its own, as a bold word does:
 // one line, it came out all one ink once changed)
-function linesOf(content, inks, runs) {
+function linesOf(content, inks, runs, walls) {
   const lines = [];
   // (the run it's in: the one starting at it, else the last one starting
   // before it on its baseline — LibreOffice's words after a link start a
@@ -399,7 +399,11 @@ function linesOf(content, inks, runs) {
       const along = dx * cos + dy * sin;
       const up = -dx * sin + dy * cos;
       const gap = along - (last.reach ?? last.width);
-      if (Math.abs(up) < size * 0.1 && gap > -size * 0.25 && gap < size * 0.6) {
+      // (not over a table's upright rule: "A-100" and "Widget" in cells
+      // side by side, 6pt apart, were one line — and changed, its patch
+      // covered the rule between them)
+      const walled = !angle && walls?.length && gap > 0.5 && walls.some(wl => wl.x > last.e + (last.reach ?? last.width) - 0.5 && wl.x < e + 0.5 && wl.y0 < f + size * 0.5 && wl.y1 > f);
+      if (!walled && Math.abs(up) < size * 0.1 && gap > -size * 0.25 && gap < size * 0.6) {
         delete last.reach;
         const spaced = /\s$/.test(last.str) || /^\s/.test(item.str);
         last.str += (gap > size * 0.15 && !spaced ? ' ' : '') + item.str;
@@ -412,7 +416,32 @@ function linesOf(content, inks, runs) {
     lines.push({ i, str: item.str, e, f, size, angle, width, fontName: item.fontName, ink, pad: item.pad, slant, tracked: item.tracked });
   });
   lines.forEach((l) => { l.str = l.str.trimEnd(); });
-  return justified(lines);
+  // A line an upright rule goes through (pdf.js hands the words of two
+  // narrow cells over as one piece: "A-100 Widget") is parted there, at
+  // the space before the run of text that starts past the rule
+  const cells = (l) => {
+    if (l.angle || !walls?.length || !runs?.length || !/\S\s+\S/.test(l.str)) return [l];
+    const wall = walls.filter(wl => wl.x > l.e + 1 && wl.x < l.e + l.width - 1 && wl.y0 < l.f + l.size * 0.5 && wl.y1 > l.f).sort((p, q) => p.x - q.x)[0];
+    if (!wall) return [l];
+    const on = runs.filter(r => Math.abs(r.y - l.f) < 0.5 && r.x > l.e - 1 && r.x < l.e + l.width);
+    const after = on.filter(r => r.x > wall.x && (r.t || '').trim()).sort((p, q) => p.x - q.x)[0];
+    const before = on.filter(r => r.x < wall.x).sort((p, q) => q.x - p.x)[0];
+    if (!after || !before || !(before.x1 < wall.x + 0.5)) return [l];
+    const head = after.t.trim().slice(0, 4);
+    const share = (wall.x - l.e) / l.width;
+    let cut = -1;
+    for (let k = 0; k < l.str.length; k++) {
+      if (!/\s/.test(l.str[k]) || !l.str.slice(k).trimStart().startsWith(head)) continue;
+      if (cut < 0 || Math.abs(k / l.str.length - share) < Math.abs(cut / l.str.length - share)) cut = k;
+    }
+    if (cut <= 0) return [l];
+    const left = { ...l, str: l.str.slice(0, cut).trimEnd(), width: Math.max(0.1, before.x1 - l.e), pad: [l.pad?.[0] || 0, 0] };
+    const right = { ...l, i: `${l.i}c`, str: l.str.slice(cut).trim(), e: after.x, width: Math.max(0.1, l.e + l.width - after.x), pad: [0, l.pad?.[1] || 0] };
+    delete left.just;
+    delete right.just;
+    return [left, ...cells(right)];
+  };
+  return justified(lines.flatMap(cells));
 }
 
 // A justified line set word by word (Chromium's narrow columns: every
@@ -472,9 +501,9 @@ function justified(lines) {
   return done;
 }
 
-function itemsOf(page, content, viewport, n, fonts, inks, runs) {
+function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
   const items = [];
-  linesOf(content, inks, runs).forEach((item) => {
+  linesOf(content, inks, runs, walls).forEach((item) => {
     const { i, e, f, size, angle } = item;
     const style = content.styles[item.fontName] || {};
     const cos = Math.cos(angle);
@@ -711,6 +740,8 @@ async function picturesOf(page, OPS) {
   // the text): where each is, how thick, and its colour
   const rules = [];
   out.rules = rules;
+  const walls = [];
+  out.walls = walls;
   let stroke = [0, 0, 0];
   let lineW = 1;
   const ruled = (op, box) => {
@@ -725,6 +756,12 @@ async function picturesOf(page, OPS) {
     const x1 = Math.max(a[0], b[0]);
     const thick = Math.abs(b[1] - a[1]) + (stroked ? lineW * Math.abs(ctm[3]) : 0);
     const colour = stroked ? stroke : fill;
+    // (an upright rule — a table's cell border: a wall words don't cross)
+    const across = x1 - x0 + (stroked ? lineW * Math.abs(ctm[0]) : 0);
+    if (colour && across > 0 && across <= 2 && Math.abs(b[1] - a[1]) >= 3) {
+      walls.push({ x: (x0 + x1) / 2, y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) });
+      return;
+    }
     if (!colour || thick <= 0 || x1 - x0 < 3) return;
     // (a taller filled box may be a highlight behind some words: `tall`)
     if (thick > 2 && (!filled || thick > 40)) return;
@@ -2174,7 +2211,7 @@ export default function PdfEditor({ active }) {
         } catch {
           pictures = null;
         }
-        const items = itemsOf(page, content, viewport, n, fonts, pictures?.inks, pictures?.runs);
+        const items = itemsOf(page, content, viewport, n, fonts, pictures?.inks, pictures?.runs, pictures?.walls);
         // Lines of text drawn as pictures (an email's header, say)
         // How the PDF's units land on the drawn page (for pictures, new text)
         const pageView = { transform: viewport.transform, width: viewport.width, height: viewport.height };
@@ -2271,7 +2308,7 @@ export default function PdfEditor({ active }) {
           // No annotations read: the page's own text
         }
         page.cleanup();
-        pages.push({ num: n, url, px, items, scan, scanBox, scanDots, view: pageView, width: viewport.width, height: viewport.height });
+        pages.push({ num: n, url, px, items, scan, scanBox, scanDots, walls: pictures?.walls || [], view: pageView, width: viewport.width, height: viewport.height });
         // How many are left, said in the stats (a few times a second: a
         // long PDF takes seconds, with only the button's spinner to show)
         if (view.numPages - n > 0 && performance.now() - said > 150) {
@@ -3239,6 +3276,17 @@ export default function PdfEditor({ active }) {
       const leftEdge0 = t && !t[1] && t[0] > 0 ? -t[4] / t[0] : 0;
       const edge = Number.isFinite(sheet) ? Math.min(sheet, Math.max(reach, sheet - (starts - leftEdge0)) + 0.5 * (row[0]?.pdf.size || 10)) : Infinity;
       // (how far `row[i]`'s new words may reach: see Room, above)
+      // The nearest upright rule past a piece's end (`way` 1) or before its
+      // start (-1) that crosses its line: a cell's border
+      const wallBy = (o, way) => {
+        let best = null;
+        (p.walls || []).forEach((wl) => {
+          if (!(wl.y0 < o.pdf.y + o.pdf.size * 0.5 && wl.y1 > o.pdf.y)) return;
+          if (way > 0 ? wl.x < o.pdf.x + o.pdf.width - 0.5 : wl.x > o.pdf.x + 0.5) return;
+          if (best === null || (way > 0 ? wl.x < best : wl.x > best)) best = wl.x;
+        });
+        return best;
+      };
       const roomFor = (i) => {
         const q = row[i];
         let j = i;
@@ -3250,8 +3298,10 @@ export default function PdfEditor({ active }) {
         // `hard`: to the next thing on the row, or the paper's edge — only
         // for that are they set smaller as well: a short label near the
         // margin, made longer, came out tiny to stay inside it)
-        const hard = (next ? next.pdf.x - 0.3 * q.pdf.size : sheet - 0.5 * q.pdf.size) - q.pdf.x - tail;
-        const soft = next ? hard : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail);
+        // (or a table's upright rule, when the cell beside it is empty)
+        const wall = wallBy(last, 1);
+        const hard = Math.min(next ? next.pdf.x - 0.3 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - 0.25 * q.pdf.size) - q.pdf.x - tail;
+        const soft = next || wall !== null ? hard : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail);
         return { soft, hard };
       };
       row.forEach((q, i) => {
@@ -3273,7 +3323,8 @@ export default function PdfEditor({ active }) {
             // (a left-held piece before it, grown longer, reaches further)
             const bEnd = before ? before.pdf.x + Math.max(before.pdf.width, bEdit && before.align !== 'right' && bEdit.text !== before.str ? widthOf(styled(before, bEdit.style), bEdit.text) : 0) : 0;
             const leftEdge = t && !t[1] && t[0] > 0 ? -t[4] / t[0] : 0;
-            const room = q.pdf.x + q.pdf.width - (before ? bEnd + 0.3 * q.pdf.size : leftEdge + 0.5 * q.pdf.size);
+            const wall = wallBy(q, -1);
+            const room = q.pdf.x + q.pdf.width - Math.max(before ? bEnd + 0.3 * q.pdf.size : leftEdge + 0.5 * q.pdf.size, wall === null ? -Infinity : wall + 0.25 * q.pdf.size);
             const was = widthOf(q, q.str);
             const now = widthOf(styled(q, edit.style), edit.text);
             if (now > was && now > Math.max(room, was) + 0.5) {
@@ -3299,7 +3350,12 @@ export default function PdfEditor({ active }) {
             const em = q.pdf.size;
             const mid = q.pdf.x + q.pdf.width / 2;
             const leftEdge = t && !t[1] && t[0] > 0 ? -t[4] / t[0] : 0;
-            const hard = 2 * Math.min(mid - (before ? before.pdf.x + before.pdf.width + 0.3 * em : leftEdge + 0.5 * em), (next ? next.pdf.x - 0.3 * em : sheet - 0.5 * em) - mid);
+            const wl = wallBy(q, -1);
+            const wr = wallBy(q, 1);
+            const hard = 2 * Math.min(
+              mid - Math.max(before ? before.pdf.x + before.pdf.width + 0.3 * em : leftEdge + 0.5 * em, wl === null ? -Infinity : wl + 0.25 * em),
+              Math.min(next ? next.pdf.x - 0.3 * em : sheet - 0.5 * em, wr === null ? Infinity : wr - 0.25 * em) - mid,
+            );
             const soft = Math.min(hard, 2 * Math.min(before ? Infinity : mid - (starts - 0.5 * em), next ? Infinity : edge - 0.5 * em - mid));
             const was = widthOf(q, q.str);
             const now = widthOf(styled(q, edit.style), edit.text);

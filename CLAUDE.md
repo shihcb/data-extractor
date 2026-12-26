@@ -453,6 +453,20 @@ Editing in the PDF editor:
   row's first piece starts from the left. Nothing else on the page ends
   just there, so it was held by its start and, made longer, ran off the
   paper. (Scratch `e19.mjs <file> <find> <replace>…` → e19-out.pdf.)
+- A table's upright rules are walls (`picturesOf`'s `walls`: paths under
+  2pt across, 3pt tall and more; kept on the page as `p.walls`). pdf.js
+  hands the words of two narrow cells side by side over as one piece
+  ("A-100 Widget"): a line a wall goes through is parted there (`cells`
+  in `linesOf`: at the space before the run of text that starts past the
+  wall, by the page's `runs`; the second piece's id ends in "c"), and
+  pieces aren't joined over one. Changed as one line, its patch covered
+  the rule between the cells. And a wall bounds the room (`wallBy` in
+  the pushes): a cell's longer words stop at its border though the cell
+  beside it is empty, a right-held price is fitted inside its cell, a
+  centred one both ways. Narrowed and set smaller as far as it goes, a
+  cell far too narrow for its words is still run over. (A LibreOffice
+  table, scratch `lo3.html`; a superscript after changed words moves
+  along and stays raised.)
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
