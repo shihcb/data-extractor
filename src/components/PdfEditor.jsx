@@ -5265,6 +5265,28 @@ export default function PdfEditor({ active }) {
             const least = row.length > 1 ? 0 : 1;
             while (keep > least && others + natural(l, words.slice(0, keep).join(' ')) > column) keep--;
             if (keep === words.length) return;
+            // (no more than the row under it can take or send on in its
+            // turn: the room it has left, and its last pieces in the font
+            // the row under *it* starts with — past a bold or italic run
+            // nothing goes down. The words piled up in such a row, set
+            // narrow and small beside full-size bold ones; they stay now,
+            // and each row is narrowed by its own growth alone.)
+            if (b.length > 1) {
+              const em0 = b[0].pdf.size;
+              const lower = rows.find(r => r !== b && r !== row && b[0].pdf.y - r[0].pdf.y > 0.9 * em0 && b[0].pdf.y - r[0].pdf.y < 1.7 * em0 && Math.abs(r[0].pdf.x - b[0].pdf.x) < 3 * em0);
+              if (lower) {
+                let passable = 0;
+                for (let k = b.length - 1; k > 0 && kin(b[k].fontKey, lower[0].fontKey); k--) passable += natural(b[k], cur(b[k]));
+                const colB = roomOf(b, edgeOf(b, lower));
+                const cap = colB - wide(b) + passable;
+                // (as many of them as it can take)
+                while (keep < words.length && natural(l, words.slice(keep).join(' ')) > cap) keep++;
+                if (keep === words.length) return;
+              }
+            }
+            // (not a comma or full stop alone: a piece of its own after an
+            // italic run, it went down to start the next row)
+            if (!/[\p{L}\p{N}]/u.test(words.slice(keep).join(''))) return;
             putText(next, l, words.slice(0, keep).join(' '));
             // (a word the page broke at the line's end — "infor-" — goes down
             // whole again: joined to its other half, the hyphen gone)

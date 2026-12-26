@@ -941,6 +941,29 @@ Editing in the PDF editor:
   → "the very" and "and" → "&" ran 35pt past its column on one narrowed
   line, two free lines under it (WT2). With no room under it, it's
   narrowed and runs over as before.
+- A ReportLab paragraph with bold, italic, coloured, underlined and
+  raised runs in it, justified in a column (scratch `mkrl9.py` →
+  rl9.pdf: a two-column frame, a bulleted list, a table over three
+  pages), "the" → "the very". Words piled up in rows that couldn't send
+  their own on (an italic run at the row's end, the row under it
+  starting plain): the plain pieces narrowed to 75% and set small
+  beside full-size bold and italic ones, a comma — a piece of its own
+  after the italic run — gone down to start the next row. In `reflow`,
+  a row sends down no more than the row under it can take or send on
+  in its turn (the room it has left, and its last pieces in the font
+  the row under *it* starts with), and never a comma or full stop
+  alone: each row is narrowed by its own growth.
+  Left (RS): the narrowing falls on the changed pieces only — the fit
+  is each piece's, less what follows it — so a row's plain words stand
+  narrow beside its bold ones at full width: it should be the row's
+  (every piece of the chain by one factor, the pieces after moved up
+  by it; `pushedEdit` for the unchanged ones, the save's `written`
+  widths); (UL) the underline of a changed piece that's also pushed
+  along and narrowed is drawn from its old start, short of its words
+  ("The very underlined part of the very sentence": the rule starts
+  under "very"); a bold run's words in a justified row ("Revenue was
+  up", `Tw` on its run) drift 0.5–0.85pt on a same-width swap: three
+  words aren't told as justified (four are).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
