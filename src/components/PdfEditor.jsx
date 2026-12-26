@@ -5667,7 +5667,9 @@ export default function PdfEditor({ active }) {
       if (de?.style) return;
       const prev = p.items.find(q => q !== d && q.pdf && !q.pdf.angle && q.pdf.width > 0 && Math.abs(q.pdf.y - d.pdf.y) <= 0.5 && d.pdf.x - q.pdf.x - q.pdf.width > -0.15 * d.pdf.size && d.pdf.x - q.pdf.x - q.pdf.width < 0.6 * d.pdf.size);
       const pe = prev && next[prev.id];
-      const grown = pe && !pe.style && pe.text !== prev.str;
+      // (grown or shrunk by something to see: a word of the same width —
+      // two letters swapped — leaves the dots as they are)
+      const grown = pe && !pe.style && pe.text !== prev.str && (() => { try { return Math.abs((pe.text ? natural(prev, pe.text) : 0) - natural(prev, prev.str)) * (prev.pdf.width / natural(prev, prev.str)) > 0.6; } catch { return true; } })();
       // (and the amount after a leader of nothing but dots: longer, the
       // dots give way to it)
       const after = /^([.…·_-])\1{5,}\s*$/.test(d.str) ? p.items.find(q => q !== d && q.pdf && !q.pdf.angle && q.align === 'right' && Math.abs(q.pdf.y - d.pdf.y) <= 0.5 && Math.abs(q.pdf.x - d.pdf.x - d.pdf.width) < 0.6 * d.pdf.size) : null;

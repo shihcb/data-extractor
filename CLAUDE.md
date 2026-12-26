@@ -1513,6 +1513,22 @@ Editing in the PDF editor:
   wrapped row, a label, a capital).
   The eighteen older files' marks, their justified lines and the eleven
   reading-order texts are as they were.
+- The same-width sweep after `cells` and `justified` changed (two
+  letters of a word swapped, kw.py): nothing moves on chrome4's list
+  and table, word2's list and table, cv's bullets, rep2's grid, ds's
+  table, news; on contract only the swapped words change. And the
+  old-words sweep on the newer files (recipe, ds, news, contract,
+  slide, tt, form2, cert, rep2, stmt, paper, menu, cv): no old word
+  left under a patch.
+  What the sweep showed and is left: a ragged line the browser set with
+  kerning between its letters ("fluffy,") is written without it — the
+  words after a swap on such a line stand a point further on; writing
+  with the subset's ligatures wherever it has them was tried and taken
+  back (the saved file then reads "ﬁrst", "oﬃce" to `pdftotext` and to
+  a search for "first": only where the font has no plain letters).
+  A leader's dots are left as they are when the words before them
+  change by under 0.6pt (a same-width swap lost dots to the 0.35em
+  spare).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
