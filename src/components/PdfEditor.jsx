@@ -1088,6 +1088,20 @@ async function picturesOf(page, OPS) {
     // from an earlier save; read as a "highlight" behind some of a line's
     // words, the line was no longer re-broken with its paragraph)
     if (thick > 2 && Array.isArray(colour) && colour.length >= 3 && colour.slice(0, 3).every(c => c >= (Math.max(...colour.slice(0, 3)) > 1 ? 247 : 0.97))) return;
+    // (a filled bar in another colour drawn right over an earlier rule
+    // hides it — this editor's cover over an underline whose words changed
+    // on an earlier save: the rule under it isn't on the page any more, nor
+    // is the cover a rule. Read again, the old underline was a second
+    // "part" of its line, under the wrong words.)
+    if (filled && !stroked) {
+      const y = (a[1] + b[1]) / 2;
+      const same = (p, q) => Array.isArray(p) && Array.isArray(q) && p.length === q.length && p.every((v, k) => Math.abs(v - q[k]) < (Math.max(...p, ...q) > 1 ? 3 : 0.012));
+      const hidden = rules.filter(r => !same(r.ink, colour) && r.x0 >= x0 - 0.5 && r.x1 <= x1 + 0.5 && Math.abs(r.y - y) + r.h / 2 <= thick / 2 + 0.3);
+      if (hidden.length) {
+        hidden.forEach(r => rules.splice(rules.indexOf(r), 1));
+        if (thick <= 2) return;
+      }
+    }
     rules.push({ x0, x1, y: (a[1] + b[1]) / 2, h: thick, ink: colour, ...(thick > 2 ? { tall: true } : null) });
   };
   let ctm = [1, 0, 0, 1, 0, 0];
@@ -1144,7 +1158,7 @@ async function picturesOf(page, OPS) {
       const m = compose(ctm, tm);
       // (every run with what it says, spaces too: letter-spaced words are
       // read back from them)
-      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null), ...(wordSpace > 0.01 ? { tw: wordSpace } : null), ...(adj > 0.5 ? { adj } : null), ...(js ? { js } : null) });
+      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null), ...(wordSpace > 0.01 ? { tw: wordSpace } : null), ...(charSpace > 0.01 ? { tc: charSpace } : null), ...(adj > 0.5 ? { adj } : null), ...(js ? { js } : null) });
       // (`lead`: the spaces it starts with — its first letter is that far in)
       if (fill && n) inks.push({ x: m[4], y: m[5], ink: fill, n, lead: said.length - said.trimStart().length });
     }
@@ -2667,6 +2681,10 @@ export default function PdfEditor({ active }) {
             const one = (r) => [...(r.t || '')].length === 1 && /\S/.test(r.t);
             const gaps = [];
             for (let k = 1; k < on.length; k++) if (one(on[k]) && one(on[k - 1])) gaps.push(on[k].x - on[k - 1].x1);
+            // (or by the page's own character spacing — `Tc` on the run the
+            // line starts in: this editor's lines, saved with theirs)
+            const tc = on.find(r => (r.t || '').trim())?.tc;
+            if (tc > 0.008 * it.pdf.size && tc < 0.6 * it.pdf.size && !it.tracked) { it.letter = tc / it.pdf.size; return; }
             if (gaps.length < 6 || gaps.length < 0.6 * on.length) return;
             gaps.sort((a, b) => a - b);
             const mid = gaps[gaps.length >> 1];
@@ -5796,7 +5814,25 @@ export default function PdfEditor({ active }) {
       const span = (row) => row[row.length - 1].pdf.x + row[row.length - 1].pdf.width - row[0].pdf.x;
       // (as wide as its words are now, the gaps between its pieces as they were)
       const wide = (row, text = cur) => row.reduce((w, q, k) => w + natural(q, text(q)) + (k ? q.pdf.x - (row[k - 1].pdf.x + row[k - 1].pdf.width) : 0), 0);
-      const fixed = (q) => !!next[q.id]?.style || q.rule || q.struck || q.parts || (q.align && q.align !== 'left');
+      // (a rule or a highlight on only some of a line's words — `parts` —
+      // follows its words, so such a line re-breaks too: but the words a
+      // part is on stay on their line — `partEnds`: how many of the line's
+      // first words must stay for that, and how many words stand before its
+      // first part. A sentence with an underlined phrase in it was narrowed
+      // as a row where its last word could have gone down.)
+      const fixed = (q) => !!next[q.id]?.style || q.rule || q.struck || (q.align && q.align !== 'left');
+      const partEnds = (q, text) => {
+        const n = text.trim().split(/\s+/).filter(Boolean).length;
+        let keep = 0;
+        let free = n;
+        (q.parts || []).forEach((r) => {
+          const now = r.words ? wordsNow(q.str, text, r.words) : null;
+          if (!now) { keep = n; free = 0; return; }
+          keep = Math.max(keep, now[1] + 1);
+          free = Math.min(free, now[0]);
+        });
+        return { keep, free };
+      };
       // The row a row's words run on to: a line's depth down, starting
       // where it does (or a first line's indent back), its first piece in
       // the font of the row's last
@@ -6006,7 +6042,8 @@ export default function PdfEditor({ active }) {
             const words = text.split(BREAKS).filter(Boolean);
             let keep = words.length;
             // (all of them, when other pieces stay on the row before it)
-            const least = row.length > 1 ? 0 : 1;
+            const least = Math.max(row.length > 1 ? 0 : 1, l.parts ? partEnds(l, text).keep : 0);
+            if (f.parts && !partEnds(f, cur(f)).free && partEnds(f, cur(f)).keep >= cur(f).trim().split(/\s+/).filter(Boolean).length) return;
             while (keep > least && others + natural(l, words.slice(0, keep).join(' ')) > column) keep--;
             if (keep === words.length) return;
             // (no more than the row under it can take or send on in its
@@ -6076,7 +6113,7 @@ export default function PdfEditor({ active }) {
               const f2 = src[0];
               const below = cur(f2).trim().split(BREAKS).filter(Boolean);
               if (!below.length && src.length === 1) { src = under(src); continue; }
-              const most = src.length > 1 ? below.length - 1 : below.length;
+              const most = Math.min(src.length > 1 ? below.length - 1 : below.length, f2.parts ? partEnds(f2, cur(f2)).free : Infinity);
               let took = 0;
               // (to the column's width and a hair — 0.6%, under what sends
               // words down again: by the browser's measure a line the page
@@ -6221,7 +6258,7 @@ export default function PdfEditor({ active }) {
   useEffect(() => {
     window.__pdfEditorLines = () => (docRef.current ? docRef.current.pages.flatMap(p => p.items.map(q => ({
       str: q.str, page: p.num, font: q.font, fontKey: q.fontKey, own: !!docRef.current.fonts?.[q.fontKey]?.family, fontName: docRef.current.fonts?.[q.fontKey]?.name, space: docRef.current.fonts?.[q.fontKey]?.spaceWidth, guess: docRef.current.fonts?.[q.fontKey]?.spaceGuess, pdf: q.pdf, ink: q.ink, align: q.align,
-      rule: q.rule ? [q.rule.x0, q.rule.x1, q.rule.y] : undefined, struck: !!q.struck, parts: q.parts?.length, just: q.just ? (q.just.whole ? 'whole' : 'words') : undefined, hscale: q.hscale, rowMid: q.rowMid, rowEnd: q.rowEnd, letter: q.letter,
+      rule: q.rule ? [q.rule.x0, q.rule.x1, q.rule.y] : undefined, struck: !!q.struck, parts: q.parts?.length, partsAt: q.parts?.map(r => [Math.round(r.x0), Math.round(r.x1), r.words, r.tall ? 'tall' : '', r.color]), just: q.just ? (q.just.whole ? 'whole' : 'words') : undefined, hscale: q.hscale, rowMid: q.rowMid, rowEnd: q.rowEnd, letter: q.letter,
     }))) : []);
     return () => { delete window.__pdfEditorLines; };
   }, []);

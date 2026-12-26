@@ -1580,6 +1580,26 @@ Editing in the PDF editor:
   its words placed with it. A same-width swap in such a line moves
   nothing; the saved heading reads as words ("SERVICE NOTICE").
   `__pdfEditorLines()` gives `letter`.
+- ls.pdf, the rest. A line with a rule or a highlight on only some of
+  its words (`parts`) is re-broken with its paragraph now (`reflow`'s
+  `fixed` no longer counts them: the parts follow their words): the
+  words a part is on stay on their line (`partEnds`: a row sends down
+  only the words after its last part, and takes up only those before a
+  line's first part). A sentence with an underlined phrase in it was
+  narrowed as a row where its last word could have gone down.
+  Saved and opened again, the underline whose words had changed was
+  read twice: the old rule is still in the file under this editor's
+  cover, and came back as a second "part" under the wrong words — on
+  the next save the underline began a word early. A filled bar in
+  another colour drawn right over an earlier rule hides it
+  (`picturesOf`: the rule is dropped, and a thin cover is no rule).
+  And a saved line keeps its letter-spacing on the next save: it's read
+  from the run's own character spacing (`Tc`: the runs keep `tc`) where
+  the letters aren't set one by one. `__pdfEditorLines()` gives
+  `partsAt` (each part's reach and words). ls.pdf opens and replaces as
+  fast as a page of whole runs (0.25s, 0.16s).
+  Left: after a round trip its first paragraph's second row (four
+  pieces, narrowed as one) keeps "morning." and stays narrow.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
