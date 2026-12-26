@@ -4904,7 +4904,40 @@ export default function PdfEditor({ active }) {
           if (!(q.box.left < a.box.left + a.box.width && q.box.left + q.box.width > a.box.left)) return;
           if (!b || down < b.box.top - a.box.top) b = q;
         });
-        if (b && replaceAcross(textOf(a), textOf(b), findKey, '', { ocr: ocrRead(a) || ocrRead(b), whole: wholeWords })) {
+        // (or, at a column's foot with nothing under it, the top of the next
+        // column: the nearest line to its right level with its own
+        // column's first, about as wide and as large — "found the" / "very
+        // final" over a newsletter's column break wasn't found)
+        const across = (q) => !!q && !!replaceAcross(textOf(a), textOf(q), findKey, '', { ocr: ocrRead(a) || ocrRead(q), whole: wholeWords });
+        // (what's a little under the column — a heading, the next block —
+        // isn't its next line when the phrase doesn't go on there)
+        // (the column's foot: no line of its size right under it)
+        const foot = !!a.pdf && !rows.some(q => q !== a && q.pdf && Math.abs(q.pdf.size - a.pdf.size) <= 0.02 * a.pdf.size && q.box.top - a.box.top > h * 0.5 && q.box.top - a.box.top < h * 1.8
+          && q.box.left < a.box.left + a.box.width && q.box.left + q.box.width > a.box.left);
+        if (b && !across(b)) b = null;
+        if (!b && foot && !a.pdf.angle) {
+          const over = (q, r) => q.box.left < r.box.left + r.box.width && q.box.left + q.box.width > r.box.left;
+          let top = a;
+          for (let n = 0; n < 200; n++) {
+            let up = null;
+            rows.forEach((q) => {
+              const rise = top.box.top - q.box.top;
+              if (q === top || !q.pdf || Math.abs(q.pdf.size - a.pdf.size) > 0.02 * a.pdf.size || !(rise > h * 0.5 && rise < h * 2.2) || !over(q, top)) return;
+              if (!up || rise < top.box.top - up.box.top) up = q;
+            });
+            if (!up) break;
+            top = up;
+          }
+          if (top !== a) {
+            rows.forEach((q) => {
+              if (!q.pdf || q.box.left <= a.box.left + a.box.width || Math.abs(q.box.top - top.box.top) > h * 0.5) return;
+              if (Math.abs(q.pdf.size - a.pdf.size) > 0.02 * a.pdf.size || Math.abs(q.box.width - top.box.width) > 0.5 * top.box.width) return;
+              if (q.box.left - (a.box.left + a.box.width) > top.box.width * 0.5) return;
+              if (!b || q.box.left < b.box.left) b = q;
+            });
+          }
+        }
+        if (across(b)) {
           spans.push({ a, b });
           found += 1;
           matches.add(a.id);

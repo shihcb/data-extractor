@@ -923,6 +923,18 @@ Editing in the PDF editor:
   start to the cell's side, narrowed and set small; now from its
   middle, both ways, inside its cell ("Owner" made a long phrase is
   narrowed to the cell, centred).
+- A phrase wrapped over a column's end is found and replaced
+  (`spans`): from a column's foot — no line of its size right under it,
+  and the phrase doesn't go on in whatever stands a little lower (a
+  heading, the next block) — on to the top of the next column: the
+  nearest line to its right level with its own column's first line (the
+  lines of its size going up from it, each within 2.2 lines of the
+  next), as large and about as wide, no further off than half a
+  column. "found the" / "very final" over a newsletter's column break
+  wasn't found; "in the affluent" → "in a rich" over chrome2.pdf's
+  first break is replaced, and the story re-breaks. A line in the
+  middle of a column that ends with the phrase's first word isn't taken
+  with the next column's top ("…again. The" + "very final").
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
