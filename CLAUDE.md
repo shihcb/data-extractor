@@ -1215,6 +1215,27 @@ Editing in the PDF editor:
   goes whole into the stand-in (Merriweather for DejaVu Serif: heavier
   beside its neighbours) — only that letter could (the `mixed` way),
   but mixed lines aren't justified or fitted yet.
+- The probe (several replacements at once, read back and looked at)
+  on lo3.pdf, word2.pdf, lo2.pdf, mix.pdf and a letter (scratch
+  `mkletter.py`): names, amounts and dates in other forms, a word in
+  capitals, a word taken out, brackets and "&" put in, struck and
+  highlighted words made longer, a contents line — all in place. What
+  it showed, now put right:
+  a right-held cell's words far too long for it ("Fragile" → "Fragile
+  – handle with care" in a 40pt cell) ran through the cell's side,
+  narrowed and small, with nothing said: `over` is set for a line held
+  by its right end too (the amber underline, its title, the toast once);
+  a letter's date alone at the right margin is held by its right end
+  (`markAligned`'s last pass: alone on its row, right of the page's
+  middle, under six words, ending as far from the right edge as the
+  page's lines start from the left — three or more of them start
+  there): no other line ends where it does, so it was held by its
+  start and "12 March 2024" made "Wednesday, 12 March 2024" would
+  have been narrowed against the margin. (t/ov.mjs <file> <find>
+  <replace> prints the lines marked as running over and the toast.)
+  Left: a cell too narrow for its words could go on two lines when its
+  row is tall enough (the wrap makes no sliver under ten ems wide: let
+  it between two walls).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

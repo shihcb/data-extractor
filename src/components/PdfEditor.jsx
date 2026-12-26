@@ -859,7 +859,20 @@ function markAligned(items, pageMid, walls = []) {
     lines.forEach((a) => {
       if (a.align) return;
       const row = lines.filter(b => Math.abs(b.pdf.y - a.pdf.y) <= 0.5);
-      if (row.length < 2) return;
+      // (alone on its row — a letter's date, a note at the right: right of
+      // the page's middle and ending as far from the right edge as the
+      // page's lines start from the left, with three or more of them
+      // starting there. Held by its start, at the margin already, "Short"
+      // made "A little longer" was narrowed and set small, the row empty
+      // to its left.)
+      if (row.length < 2) {
+        if (a.str.trim().split(/\s+/).length >= 6 || a.pdf.x < pageMid) return;
+        const margin = Math.min(...lines.map(b => b.pdf.x));
+        if (lines.filter(b => Math.abs(b.pdf.x - margin) < 1).length < 3) return;
+        if (Math.abs(2 * pageMid - (a.pdf.x + a.pdf.width) - margin) > 1.5) return;
+        a.align = 'right';
+        return;
+      }
       const first = row.reduce((m, b) => (b.pdf.x < m.pdf.x ? b : m));
       const end = a.pdf.x + a.pdf.width;
       // (never a line of six words or more: the widest line of a block of
@@ -3979,7 +3992,12 @@ export default function PdfEditor({ active }) {
               // (on two lines sooner than smaller, the second flush right too)
               const most = Math.max(room, was);
               const two = smaller < 1 && !q.rule && !q.struck && !q.parts && !q.just ? wrapped(q, edit, most, q.pdf.x + q.pdf.width - most) : null;
-              fitMap.set(q.id, two || { squeeze, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0 });
+              const set = smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0;
+              // (still past its room, narrowed and set smaller — a cell far
+              // too narrow: said and marked, as for a line held by its
+              // start; it ran through its cell's side with no word of it)
+              const past = !two && now * squeeze * (set ? set / q.pdf.size : 1) > most * 1.03;
+              fitMap.set(q.id, two || { squeeze, size: set, ...(past ? { over: true } : null) });
             }
           } catch {
             // (not measured: as it is)
