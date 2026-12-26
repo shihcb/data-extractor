@@ -358,8 +358,8 @@ function linesOf(content, inks, runs, walls) {
     // over it, so the next word joins the line instead of starting another
     if (!item.str.trim()) {
       const last = lines[lines.length - 1];
-      const [, , c, d, e, f] = item.transform;
-      const size = Math.hypot(c, d);
+      const [a0, b0, c, d, e, f] = item.transform;
+      const size = Math.hypot(a0, b0) > 0 ? (a0 * d - b0 * c) / Math.hypot(a0, b0) : Math.hypot(c, d);
       if (!last || Math.abs(last.size - size) > size * 0.02) return;
       // (pdf.js puts one "space" across a column's gap too — a table's label
       // to its value, 169pt wide: carried on over it, "Date Issued" and
@@ -380,7 +380,11 @@ function linesOf(content, inks, runs, walls) {
     const [a, b, c, d, e, f] = item.transform;
     // Mirrored text can't be retyped in place
     if (a * d - b * c <= 0) return;
-    const size = Math.hypot(c, d); // the font's height
+    // the font's height: across the baseline — not along the letters'
+    // uprights, which a page that slants them (Chromium's italic when the
+    // font has none: a sheared matrix) makes 3% longer: changed, such
+    // words were written 3% larger and wider than the ones beside them
+    const size = Math.hypot(a, b) > 0 ? (a * d - b * c) / Math.hypot(a, b) : Math.hypot(c, d);
     if (!(size > 0)) return;
     const angle = Math.atan2(b, a); // its baseline's direction, in the PDF
     // Slanted by the page itself (Chromium's italic when the font has no

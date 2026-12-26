@@ -684,6 +684,20 @@ Editing in the PDF editor:
   justified spread on top; `widthOf` and `reflow`'s `natural` count it).
   word2 / word / lo / chrome2: every changed line within 2pt; chrome:
   under 3pt (was 12).
+- A slanted line's size is its height across the baseline (`linesOf`:
+  the matrix's determinant over the baseline's length), not the length
+  of its letters' uprights: a page that slants its letters itself
+  (Chromium's italic when the font has none) made that 3% more, and
+  changed, such words were written 3% larger and wider than the ones
+  beside them — what followed stood 2.9pt further on in the saved file
+  than on screen. Found by a change that keeps the width ("and
+  conditions" → "dna conditions": the saved words must stand where the
+  original's did; they do now, to the hundredth of a point).
+  Screen against save, the rest: pdf-lib's and ReportLab's invoices, a
+  LibreOffice table, the Word-like documents with words taken out: all
+  within 2pt (a trailing space left by a word taken from a line's end
+  counts on screen and not in `pdftotext`; one ReportLab line is off by
+  the build machine's stand-in for Helvetica, 2% narrower than it).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
