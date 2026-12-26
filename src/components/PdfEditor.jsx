@@ -536,6 +536,28 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
       });
       if (end - e > width * 1.03 && end - e < width * 1.3) width = end - e;
     }
+    // (and for a font this editor wrote on an earlier save — pdf-lib's
+    // name, ending in a run of digits — by the font's own letters as the
+    // browser measures them: a link of 115pt read as 98, so the words after
+    // it no longer ran on from it, and were left behind when it moved)
+    // (its last word, from where that starts: the font has no space of
+    // its own to measure, and each word's start in the file is exact)
+    if (runs && !angle && /-\d{3,}$/.test(info?.name || '') && typeof document !== 'undefined') {
+      try {
+        const face = `100px "${item.fontName}"`;
+        let last = null;
+        runs.forEach((q) => { if (Math.abs(q.y - f) < 0.5 && q.x > e - 0.5 && q.x < e + width - 0.5 && (q.t || '').trim() && (!last || q.x > last.x)) last = q; });
+        const word = last ? last.t.trim() : '';
+        if (word && !/\s/.test(word) && item.str.endsWith(word) && document.fonts.check(face)) {
+          const ctx = (itemsOf.canvas || (itemsOf.canvas = document.createElement('canvas'))).getContext('2d');
+          ctx.font = face;
+          const real = last.x + (ctx.measureText(word).width / 100) * size - e;
+          if (real > width * 1.02 && real < width * 1.3) width = real;
+        }
+      } catch {
+        // (as pdf.js said)
+      }
+    }
     // Its box's corners in the PDF: along the baseline, and up from it
     const at = (along, up) => viewport.convertToViewportPoint(e + along * cos - up * sin, f + along * sin + up * cos);
     const tl = at(0, ascent * size);
@@ -3337,7 +3359,14 @@ export default function PdfEditor({ active }) {
         while (follows(j + 1)) j++;
         const last = row[j];
         const next = row[j + 1] && Math.abs(base(row[j + 1]) - base(q)) <= 0.5 ? row[j + 1] : null;
-        const tail = last.pdf.x + last.pdf.width - q.pdf.x - q.pdf.width;
+        // (what follows it in its sentence, as long as it is now: a piece
+        // after it whose words went on to the next line takes no room)
+        let tail = last.pdf.x + last.pdf.width - q.pdf.x - q.pdf.width;
+        for (let k = i + 1; k <= j; k++) {
+          const e = edits[row[k].id];
+          if (!e || e.text === row[k].str || e.style) continue;
+          try { tail -= Math.max(0, row[k].pdf.width - (e.text ? widthOf(row[k], e.text) : 0)); } catch { /* (as it was) */ }
+        }
         // (`soft`: to the page's margin — the letters are narrowed for it;
         // `hard`: to the next thing on the row, or the paper's edge — only
         // for that are they set smaller as well: a short label near the
@@ -4625,71 +4654,97 @@ export default function PdfEditor({ active }) {
   const reflow = (next, was) => {
     if (!doc) return;
     const natural = (q, text) => {
+      if (!text) return 0;
       const look = lookOf({ ...q, just: undefined }, text);
       return (cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, [...text].length - 1)) * q.pdf.size;
     };
+    const cur = (q) => next[q.id]?.text ?? q.str;
     doc.pages.forEach((p) => {
       const touched = p.items.filter(q => next[q.id] && next[q.id] !== was[q.id] && next[q.id].text !== q.str && !next[q.id].style);
       if (!touched.length) return;
       const plain = p.items.filter(q => q.pdf && !q.added && !q.picture && !q.scan && !q.annot && !q.pdf.angle && q.pdf.width > 0);
-      // (nothing running on from it or into it on its row: the next column's
-      // line, a gutter away, is another matter)
-      const alone = (q) => !plain.some(o => o !== q && Math.abs(o.pdf.y - q.pdf.y) < q.pdf.size * 0.5 && o.pdf.x < q.pdf.x + q.pdf.width + 0.75 * q.pdf.size && o.pdf.x + o.pdf.width > q.pdf.x - 0.75 * q.pdf.size);
-      const under = (q) => {
-        if (q.align && q.align !== 'left') return null;
-        const b = plain.find(o => o !== q && o.fontKey === q.fontKey && Math.abs(o.pdf.size - q.pdf.size) < 0.02 * q.pdf.size
-          && q.pdf.y - o.pdf.y > 0.9 * q.pdf.size && q.pdf.y - o.pdf.y < 1.7 * q.pdf.size
-          && q.pdf.x - o.pdf.x > -1 && q.pdf.x - o.pdf.x < 3 * q.pdf.size && (!o.align || o.align === 'left'));
-        if (!b || !alone(b) || next[b.id]?.style || b.rule || b.struck || b.parts) return null;
+      // The page's rows: the pieces that run on from one another on one
+      // baseline (a sentence's plain words, its bold ones, a link) — the
+      // next column's line, a gutter away, is another row
+      const rows = [];
+      const rowOf = new Map();
+      [...plain].sort((a, b) => (Math.abs(a.pdf.y - b.pdf.y) > 0.5 ? b.pdf.y - a.pdf.y : a.pdf.x - b.pdf.x)).forEach((q) => {
+        const row = rows[rows.length - 1];
+        const last = row?.[row.length - 1];
+        const gap = last ? q.pdf.x - (last.pdf.x + last.pdf.width) : 0;
+        if (last && Math.abs(last.pdf.y - q.pdf.y) <= 0.5 && gap > -0.15 * q.pdf.size && gap < 0.75 * q.pdf.size) row.push(q);
+        else rows.push([q]);
+        rowOf.set(q.id, rows[rows.length - 1]);
+      });
+      const span = (row) => row[row.length - 1].pdf.x + row[row.length - 1].pdf.width - row[0].pdf.x;
+      // (as wide as its words are now, the gaps between its pieces as they were)
+      const wide = (row, text = cur) => row.reduce((w, q, k) => w + natural(q, text(q)) + (k ? q.pdf.x - (row[k - 1].pdf.x + row[k - 1].pdf.width) : 0), 0);
+      const fixed = (q) => !!next[q.id]?.style || q.rule || q.struck || q.parts || (q.align && q.align !== 'left');
+      // The row a row's words run on to: a line's depth down, starting
+      // where it does (or a first line's indent back), its first piece in
+      // the font of the row's last
+      const under = (row) => {
+        const l = row[row.length - 1];
+        const em = l.pdf.size;
+        const b = rows.find(r => r !== row && r[0].fontKey === l.fontKey && Math.abs(r[0].pdf.size - em) < 0.02 * em
+          && l.pdf.y - r[0].pdf.y > 0.9 * em && l.pdf.y - r[0].pdf.y < 1.7 * em
+          && row[0].pdf.x - r[0].pdf.x > -1 && row[0].pdf.x - r[0].pdf.x < 3 * em);
+        if (!b || fixed(l) || fixed(b[0])) return null;
         // (a sentence going on, not a list's next entry or a new paragraph:
         // a line starting with a capital after one ended by a full stop, a
         // colon or a figure stays where it is)
-        if (/^\p{Lu}/u.test(b.str.trim()) && /[.!?:;\d]$/.test(q.str.trim())) return null;
+        if (/^\p{Lu}/u.test(b[0].str.trim()) && /[.!?:;\d]$/.test(l.str.trim())) return null;
         return b;
       };
-      // (wrapped by the page: the line under it couldn't have started on it
-      // — its first word wouldn't have fitted in the column)
-      // (a justified line is wrapped by its nature: its spaces are stretched)
-      const broken = (q, b, column) => !!q.just || natural(q, `${q.str} ${b.str.trim().split(/\s+/)[0]}`) > column;
+      // (wrapped by the page: the row under it couldn't have started on it
+      // — its first word wouldn't have fitted in the column; a justified
+      // line is wrapped by its nature: its spaces are stretched)
+      const broken = (row, b, column) => row.some(q => q.just) || wide(row, q => q.str) + natural(b[0], ` ${b[0].str.trim().split(/\s+/)[0]}`) > column;
+      const done = new Set();
       touched.sort((a, b) => b.pdf.y - a.pdf.y).forEach((first) => {
-        if (!alone(first) || first.rule || first.struck || first.parts) return;
-        let q = first;
-        let b = under(q);
+        let row = rowOf.get(first.id);
+        if (!row || done.has(row)) return;
+        let b = under(row);
         if (!b) return;
         // (the column: as wide as the wider of the two; and a full line)
-        const column = Math.max(q.pdf.width, b.pdf.width);
-        if (q.pdf.width < 0.9 * column || !broken(q, b, column)) return;
-        for (let n = 0; n < 60 && q && b; n++) {
-          const text = next[q.id]?.text ?? q.str;
-          if (natural(q, text) <= column * 1.01) {
-            // Made shorter: words come up from the line under it while they
-            // fit, and that line takes from the next, to the paragraph's
-            // end — a short line was left in the middle of the paragraph
-            // (and a justified one no longer reached its margin)
-            const below = (next[b.id]?.text ?? b.str).trim().split(/\s+/).filter(Boolean);
+        const column = Math.max(span(row), span(b));
+        if (span(row) < 0.9 * column || !broken(row, b, column)) return;
+        for (let n = 0; n < 60 && row && b; n++) {
+          done.add(row);
+          const l = row[row.length - 1];
+          const f = b[0];
+          const text = cur(l).trim();
+          const rest = cur(f).trim();
+          const others = wide(row) - natural(l, cur(l));
+          if (wide(row) > column * 1.01) {
+            // Too long: its last words go on to the start of the row under it
+            const words = text.split(/\s+/).filter(Boolean);
+            let keep = words.length;
+            // (all of them, when other pieces stay on the row before it)
+            const least = row.length > 1 ? 0 : 1;
+            while (keep > least && others + natural(l, words.slice(0, keep).join(' ')) > column) keep--;
+            if (keep === words.length) return;
+            putText(next, l, words.slice(0, keep).join(' '));
+            // (a word the page broke at the line's end — "infor-" — goes down
+            // whole again: joined to its other half, the hyphen gone)
+            const moved = words.slice(keep).join(' ');
+            putText(next, f, !rest ? moved : BREAK.test(moved) && /^\p{Ll}/u.test(rest) ? moved.slice(0, -1) + rest : `${moved} ${rest}`);
+          } else {
+            // Made shorter: words come up from the row under it while they
+            // fit, and that row takes from the next, to the paragraph's end
+            // (its first piece keeps a word while others follow it)
+            const below = rest.split(/\s+/).filter(Boolean);
+            const most = b.length > 1 ? below.length - 1 : below.length;
             const up = (t, w) => (!t ? w : BREAK.test(t) && /^\p{Ll}/u.test(w) ? t.slice(0, -1) + w : `${t} ${w}`);
-            let line = text.trim();
+            let line = text;
             let took = 0;
-            while (took < below.length && natural(q, up(line, below[took])) <= column) { line = up(line, below[took]); took++; }
+            while (took < most && others + natural(l, up(line, below[took])) <= column) { line = up(line, below[took]); took++; }
             if (!took) return;
-            putText(next, q, line);
-            putText(next, b, below.slice(took).join(' '));
-            q = b;
-            b = under(q);
-            continue;
+            putText(next, l, line);
+            putText(next, f, below.slice(took).join(' '));
           }
-          const words = text.trim().split(/\s+/);
-          let keep = words.length;
-          while (keep > 1 && natural(q, words.slice(0, keep).join(' ')) > column) keep--;
-          if (keep === words.length) return;
-          putText(next, q, words.slice(0, keep).join(' '));
-          // (a word the page broke at the line's end — "infor-" — goes down
-          // whole again: joined to its other half, the hyphen gone)
-          const moved = words.slice(keep).join(' ');
-          const rest = next[b.id]?.text ?? b.str;
-          putText(next, b, BREAK.test(moved) && /^\p{Ll}/u.test(rest) ? moved.slice(0, -1) + rest : `${moved} ${rest}`);
-          q = b;
-          b = under(q);
+          row = b;
+          b = under(row);
         }
       });
     });

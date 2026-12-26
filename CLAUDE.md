@@ -534,6 +534,27 @@ Editing in the PDF editor:
   paragraph tests; only downwards from the changed line. A last line
   with all its words gone up is an empty change: covered, nothing
   written (scratch `e21.mjs` on rl7.pdf; its list stays as it is).
+  Rows of several pieces too (`reflow`'s `rows`: the pieces that run on
+  from one another on one baseline — a sentence's plain words, its bold
+  ones, a link): a row too long sends its last piece's last words (all
+  of them, when other pieces stay before it) on to the first piece of
+  the row under it, when that's in its font; a row made shorter takes
+  that piece's first words up. A paragraph with a bold word or a link in
+  it wasn't re-broken at all. A piece of another font (an italic phrase
+  at the row's end) can't go down by a change of words: then the old
+  fitting does what's left. And the room reckons with it (`roomFor`'s
+  `tail`: a piece after the changed one whose words went on to the next
+  row takes no room — the changed piece was still narrowed and set
+  smaller for a piece that had gone). A re-breaking paragraph fades out
+  and in as one, like a single line (looked at frame by frame: fine).
+- A font this editor wrote on an earlier save (pdf-lib's name, ending
+  in digits) is measured by its own letters where pdf.js comes short
+  (`itemsOf`): the line's last word, from where its run starts in the
+  file, as the browser measures it in the font pdf.js loaded. A link of
+  115pt read as 98pt, so "for details." after it no longer ran on from
+  it, and stayed behind when the link moved: a gap of 40pt on the second
+  save (`e12.mjs chrome.pdf`, read with `pdftotext`). Not the whole
+  line's words: the written font has no space to measure.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
