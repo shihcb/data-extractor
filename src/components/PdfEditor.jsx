@@ -3785,7 +3785,10 @@ export default function PdfEditor({ active }) {
             // — no line of the page's, no rule — and both then fit (`wrap`)
             // (rather than set smaller, too: two lines at their own size
             // read better than one at 70%)
-            const two = smaller < 1 && !by && !follows(i + 1) && !q.rule && !q.struck && !q.parts && !q.just
+            // (still over its own room — its column, the margin —, not only
+            // when it would leave the paper: a story's last line ran 35pt
+            // past its column, narrowed, with two free lines under it)
+            const two = (smaller < 1 || now * squeeze > room + 0.5) && !by && !follows(i + 1) && !q.rule && !q.struck && !q.parts && !q.just
               // (as wide as the page's own margin allows, not out to the
               // paper's edge: a paragraph's last line made three lines
               // came out wider than the paragraph)

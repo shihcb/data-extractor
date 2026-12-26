@@ -935,6 +935,12 @@ Editing in the PDF editor:
   first break is replaced, and the story re-breaks. A line in the
   middle of a column that ends with the phrase's first word isn't taken
   with the next column's top ("…again. The" + "very final").
+- The wrap is tried whenever a changed line is still over its room —
+  its column, the margin — once narrowed to 75%, not only when it would
+  leave the paper (`smaller < 1`): chrome2.pdf's story end after "the"
+  → "the very" and "and" → "&" ran 35pt past its column on one narrowed
+  line, two free lines under it (WT2). With no room under it, it's
+  narrowed and runs over as before.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
