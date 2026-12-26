@@ -527,6 +527,13 @@ Editing in the PDF editor:
   again: joined to its other half, the hyphen gone. A column's last line
   has nowhere to run on to (the next column's top isn't followed): it's
   narrowed and set smaller, as before. Typing checked (r7), as is.
+  And the other way (in `reflow` too): a line made shorter takes words
+  up from the line under it while they fit, that line from the next, to
+  the paragraph's end — a short line was left in the middle of the
+  paragraph, a justified one no longer reaching its margin. Same
+  paragraph tests; only downwards from the changed line. A last line
+  with all its words gone up is an empty change: covered, nothing
+  written (scratch `e21.mjs` on rl7.pdf; its list stays as it is).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

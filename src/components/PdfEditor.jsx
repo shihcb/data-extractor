@@ -4629,7 +4629,7 @@ export default function PdfEditor({ active }) {
       return (cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, [...text].length - 1)) * q.pdf.size;
     };
     doc.pages.forEach((p) => {
-      const touched = p.items.filter(q => next[q.id] && next[q.id] !== was[q.id] && next[q.id].text.length > q.str.length && !next[q.id].style);
+      const touched = p.items.filter(q => next[q.id] && next[q.id] !== was[q.id] && next[q.id].text !== q.str && !next[q.id].style);
       if (!touched.length) return;
       const plain = p.items.filter(q => q.pdf && !q.added && !q.picture && !q.scan && !q.annot && !q.pdf.angle && q.pdf.width > 0);
       // (nothing running on from it or into it on its row: the next column's
@@ -4661,7 +4661,23 @@ export default function PdfEditor({ active }) {
         if (q.pdf.width < 0.9 * column || !broken(q, b, column)) return;
         for (let n = 0; n < 60 && q && b; n++) {
           const text = next[q.id]?.text ?? q.str;
-          if (natural(q, text) <= column * 1.01) return;
+          if (natural(q, text) <= column * 1.01) {
+            // Made shorter: words come up from the line under it while they
+            // fit, and that line takes from the next, to the paragraph's
+            // end — a short line was left in the middle of the paragraph
+            // (and a justified one no longer reached its margin)
+            const below = (next[b.id]?.text ?? b.str).trim().split(/\s+/).filter(Boolean);
+            const up = (t, w) => (!t ? w : BREAK.test(t) && /^\p{Ll}/u.test(w) ? t.slice(0, -1) + w : `${t} ${w}`);
+            let line = text.trim();
+            let took = 0;
+            while (took < below.length && natural(q, up(line, below[took])) <= column) { line = up(line, below[took]); took++; }
+            if (!took) return;
+            putText(next, q, line);
+            putText(next, b, below.slice(took).join(' '));
+            q = b;
+            b = under(q);
+            continue;
+          }
           const words = text.trim().split(/\s+/);
           let keep = words.length;
           while (keep > 1 && natural(q, words.slice(0, keep).join(' ')) > column) keep--;
