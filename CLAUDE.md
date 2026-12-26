@@ -698,6 +698,21 @@ Editing in the PDF editor:
   within 2pt (a trailing space left by a word taken from a line's end
   counts on screen and not in `pdftotext`; one ReportLab line is off by
   the build machine's stand-in for Helvetica, 2% narrower than it).
+- The same-width check (scratch `kw.py <original> <saved> <from> <to>`
+  after `e19.mjs <file> <from> <to>`: two letters of a word swapped —
+  "invoice" → "invioce" — so nothing should move; every word of the
+  saved file against the original's by `pdftotext -bbox`, 0.3pt):
+  plain, bold, italic and link pieces, a justified line, a right-held
+  amount, a table cell, standard fonts and the PDF's own, from
+  LibreOffice, Chromium and ReportLab: nothing moves. What did, now put
+  right: a font that doesn't say how wide its space is takes the space
+  of the first of its lines met (the line's width less its words',
+  shared among its gaps: `info.spaceGuess`, in `lookOf`, used by the
+  save too) — by the usual 0.278em a heading's second word was written
+  1.1pt further on; and a line with a tab's width between two of its
+  runs (a list's "1." and its words, one piece to pdf.js) is parted
+  there as at a table's rule (`cells`: a gap over 1.2em between runs) —
+  written back with one space, the words stood 14.5pt to the left.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

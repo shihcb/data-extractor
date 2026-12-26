@@ -424,10 +424,20 @@ function linesOf(content, inks, runs, walls) {
   // narrow cells over as one piece: "A-100 Widget") is parted there, at
   // the space before the run of text that starts past the rule
   const cells = (l) => {
-    if (l.angle || !walls?.length || !runs?.length || !/\S\s+\S/.test(l.str)) return [l];
-    const wall = walls.filter(wl => wl.x > l.e + 1 && wl.x < l.e + l.width - 1 && wl.y0 < l.f + l.size * 0.5 && wl.y1 > l.f).sort((p, q) => p.x - q.x)[0];
-    if (!wall) return [l];
+    if (l.angle || !runs?.length || !/\S\s+\S/.test(l.str)) return [l];
     const on = runs.filter(r => Math.abs(r.y - l.f) < 0.5 && r.x > l.e - 1 && r.x < l.e + l.width);
+    let wall = (walls || []).filter(wl => wl.x > l.e + 1 && wl.x < l.e + l.width - 1 && wl.y0 < l.f + l.size * 0.5 && wl.y1 > l.f).sort((p, q) => p.x - q.x)[0];
+    // (or a gap of a tab's width between two of its runs — a list's
+    // number and its words, "1." and "Finish the…": written back with one
+    // space between them, the words stood 14pt to the left)
+    if (!wall) {
+      const along = on.filter(r => (r.t || '').trim() && r.x1 !== undefined).sort((p, q) => p.x - q.x);
+      for (let k = 1; k < along.length && !wall; k++) {
+        const gap = along[k].x - Math.max(...along.slice(0, k).map(r => r.x1));
+        if (gap > 1.2 * l.size && gap < 12 * l.size) wall = { x: along[k].x - gap / 2 };
+      }
+    }
+    if (!wall) return [l];
     const after = on.filter(r => r.x > wall.x && (r.t || '').trim()).sort((p, q) => p.x - q.x)[0];
     const before = on.filter(r => r.x < wall.x).sort((p, q) => q.x - p.x)[0];
     if (!after || !before || !(before.x1 < wall.x + 0.5)) return [l];
@@ -3017,7 +3027,7 @@ export default function PdfEditor({ active }) {
           const lay = (extra) => {
             runs = [];
             newWidth = 0;
-            const space = (info.spaceWidth || 0.278) * size + extra;
+            const space = (info.spaceWidth || info.spaceGuess || 0.278) * size + extra;
             let word = '';
             const flush = () => {
               if (!word) return;
@@ -3076,7 +3086,7 @@ export default function PdfEditor({ active }) {
             runs = [];
             let pos = 0;
             mixed.forEach((q) => {
-              if (!q.font) { pos += (info.spaceWidth || 0.278) * size * [...q.text].length; return; }
+              if (!q.font) { pos += (info.spaceWidth || info.spaceGuess || 0.278) * size * [...q.text].length; return; }
               runs.push({ text: q.text, along: pos, font: q.font });
               pos += q.font === font ? drawnWidth(font, q.text, size) : q.font.widthOfTextAtSize(q.text, size);
             });
@@ -3266,7 +3276,20 @@ export default function PdfEditor({ active }) {
     if (info?.family && (typing || originalCanWrite(info, text))) {
       // (slanted by the page: its upright letters, slanted here too)
       const css = { fontFamily: `"${info.family}", ${stand.fontFamily}`, fontWeight: 400, fontStyle: item.slant ? 'oblique' : 'normal' };
-      const off = info.spaceWidth > 0 ? info.spaceWidth - cssWidthEm(css, ' ') : 0;
+      // (a font that doesn't say how wide its space is: as wide as the
+      // spaces of the first of its lines met — the line's width less its
+      // words', shared among its gaps; kept with the font, for the save
+      // too. By the usual 0.278em a heading's second word was written
+      // 1.1pt further on than it stood.)
+      if (!(info.spaceWidth > 0) && info.spaceGuess === undefined && !item.just && !item.added && !item.tracked && item.str) {
+        const words = item.str.trim().split(/ +/);
+        if (words.length > 1) {
+          const guess = (item.pdf.width / item.pdf.size - words.reduce((t, w) => t + cssWidthEm(css, w), 0)) / (words.length - 1);
+          info.spaceGuess = guess > 0.12 && guess < 0.5 ? guess : null;
+        }
+      }
+      const own = info.spaceWidth > 0 ? info.spaceWidth : info.spaceGuess || 0;
+      const off = own > 0 ? own - cssWidthEm(css, ' ') : 0;
       return spaced({ css, text, squeeze: 1 }, Math.abs(off) < 0.2 ? off : 0);
     }
     // (a justified line's stand-in is fitted to its words, not to the line
