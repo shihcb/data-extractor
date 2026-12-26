@@ -285,5 +285,15 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
     out[k] = mid ? head + mid + tail : (head.trimEnd() + (head.trim() && tail.trim() && !/^[\s.,;:!?)\]]/.test(tail) ? ' ' : '') + (tight && !head ? tail : tail.trimStart()));
     if (k === i && !tail) out[k] = out[k].trimEnd();
   }
+  // (all of it in the first piece: the full stop or comma the last piece is
+  // left starting with goes after it — a space apart from it on the page,
+  // "1st March." → "2nd April" read "2nd April .")
+  if (!shared && j > i && seps?.[j - 1] !== '') {
+    const m = /^[.,;:!?)\]%»”’]+/.exec(out[j]);
+    if (m && out[i].trim()) {
+      out[i] += m[0];
+      out[j] = out[j].slice(m[0].length).trimStart();
+    }
+  }
   return { parts: out, from: i, to: j };
 }

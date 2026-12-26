@@ -467,6 +467,17 @@ Editing in the PDF editor:
   cell far too narrow for its words is still run over. (A LibreOffice
   table, scratch `lo3.html`; a superscript after changed words moves
   along and stays raised.)
+- A phrase replaced along a row with all of it going into the first
+  piece (`replaceAlong`, not as many words as the phrase had): the full
+  stop or comma the last piece is left starting with goes after the new
+  words — that piece is a space on from them on the page, and "1st
+  March." → "2nd April" read "2nd April ." (the `st` a piece of its own).
+- Tables from Chromium (borders as thin filled bars) and ReportLab's
+  `GRID` (stroked lines) are walled as LibreOffice's are (scratch
+  `mk9.mjs` → chrome3.pdf, `mkrl5.py` → rl5.pdf): cells part, longer
+  words stay inside their cell, a phrase over two cells ("A-100 Widget",
+  "Fragile 14") is found and replaced along the row. A six-page grid of
+  2,880 cells (`mkrl6.py`) opens in 0.85s, a replace all over it 0.9s.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
