@@ -2737,6 +2737,9 @@ export default function PdfEditor({ active }) {
             if (Math.max(...g) < 1.06 * sp * it.pdf.size) delete it.just;
             return;
           }
+          // (this editor's own mark on a justified line it wrote word by
+          // word: every run with a word spacing)
+          if (on.length > 1 && /-\d{3,}$/.test(fonts?.[it.fontKey]?.name || '') && on.every(r => r.tw > 0.02 * it.pdf.size) && Math.abs(on[0].x - it.pdf.x) < 0.5) { it.just = { width: it.pdf.width, whole: true }; return; }
           if (on.length === 1 && (on[0].tw > 0.02 * it.pdf.size || on[0].js) && (Math.abs(on[0].x - it.pdf.x) < 0.5 || led(on[0]))) { it.just = { width: it.pdf.width, whole: true }; return; }
           // (a short piece in a justified row — a bold name of two words
           // between the row's plain words: its one space is stretched too.
@@ -3831,12 +3834,20 @@ export default function PdfEditor({ active }) {
             borderWidth: 0,
           });
         }
-        const spaced = squeeze !== 1 || track || wordGap;
+        // (a justified line written in the PDF's own font — its words
+        // placed one by one, or narrowed to its room with plain spaces —
+        // says so in the file: a word spacing that does nothing in such a
+        // font (`Tw` moves only a one-byte font's space), read back as
+        // "this line is justified". Opened again, a rewritten row's last
+        // piece and an indented clause had no neighbour to be told by, and
+        // came back short of their margin.)
+        const justMark = original && raw.just && !item.restyled && !wordGap ? 0.05 * size : 0;
+        const spaced = squeeze !== 1 || track || wordGap || justMark;
         if (spaced) {
           page.pushOperators(pushGraphicsState());
           if (squeeze !== 1) page.pushOperators(setCharacterSqueeze(squeeze * 100));
           if (track) page.pushOperators(setCharacterSpacing(track));
-          if (wordGap) page.pushOperators(setWordSpacing(wordGap));
+          if (wordGap || justMark) page.pushOperators(setWordSpacing(wordGap || justMark));
         }
         // (the PDF's own upright letters, slanted as the page had them)
         const sheared = original && item.slant ? { ySkew: degrees(12) } : null;

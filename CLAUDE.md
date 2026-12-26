@@ -1665,6 +1665,20 @@ Editing in the PDF editor:
   Left (JR3): a justified row this editor rewrote isn't told as
   justified on the next save (rent.pdf's first row and clause (c) come
   back a few points short of the margin).
+- A justified line this editor wrote in the PDF's own font says so in
+  the file (the save's `justMark`): a word spacing (`Tw`, a twentieth
+  of the size) set for it, which does nothing in such a font — its
+  words are placed one by one, and `Tw` moves only a one-byte font's
+  space — and is read back as "justified" (the open's just-by-spacing
+  pass: a line in a written font whose every run carries one). A
+  rewritten row's last piece, an indented clause, a line narrowed to
+  its room had no neighbour to be told by: after "the" → "the very" →
+  "the", rent.pdf's first row and clause (c) ended 22 and 34pt short
+  of the margin. They come back flush now. `pdftotext` reads the saved
+  files as before; paper.pdf's round trip is 13 lines off for 15.
+  Left: lines written in a standard font aren't marked (there `Tw` is
+  the spread itself: rl9's rows come back ragged); word.pdf's first
+  paragraph (a bold run that went down a row doesn't come back up).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
