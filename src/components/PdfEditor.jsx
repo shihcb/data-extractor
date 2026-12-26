@@ -5333,7 +5333,11 @@ export default function PdfEditor({ active }) {
           const like = (r, o) => kin(r[0].fontKey, o[0].fontKey) && Math.abs(r[0].pdf.size - o[0].pdf.size) < 0.02 * em;
           let top = row;
           for (let n = 0; n < 200; n++) {
-            const up = rows.find(r => r !== top && like(r, top) && r[0].pdf.y - top[0].pdf.y > 0.9 * em && r[0].pdf.y - top[0].pdf.y < 1.7 * em && Math.abs(r[0].pdf.x - top[0].pdf.x) < 3 * em);
+            // (over a paragraph's space too, to the column's own top: by the
+            // paragraph's first line, a column's foot ran on into whatever
+            // line of the next column stood level with it)
+            const up = rows.filter(r => r !== top && like(r, top) && r[0].pdf.y - top[0].pdf.y > 0.9 * em && r[0].pdf.y - top[0].pdf.y < 3.2 * em && Math.abs(r[0].pdf.x - top[0].pdf.x) < 3 * em)
+              .sort((p, q) => p[0].pdf.y - q[0].pdf.y)[0];
             if (!up) break;
             top = up;
           }
@@ -5461,18 +5465,36 @@ export default function PdfEditor({ active }) {
             // nothing goes down. The words piled up in such a row, set
             // narrow and small beside full-size bold ones; they stay now,
             // and each row is narrowed by its own growth alone.)
-            if (b.length > 1) {
-              const em0 = b[0].pdf.size;
-              const lower = rows.find(r => r !== b && r !== row && b[0].pdf.y - r[0].pdf.y > 0.9 * em0 && b[0].pdf.y - r[0].pdf.y < 1.7 * em0 && Math.abs(r[0].pdf.x - b[0].pdf.x) < 3 * em0);
-              if (lower) {
-                let passable = 0;
-                for (let k = b.length - 1; k > 0 && kin(b[k].fontKey, lower[0].fontKey); k--) passable += natural(b[k], cur(b[k]));
-                const colB = roomOf(b, edgeOf(b, lower));
-                const cap = colB - wide(b) + passable;
-                // (as many of them as it can take)
-                while (keep < words.length && natural(l, words.slice(keep).join(' ')) > cap) keep++;
-                if (keep === words.length) return;
+            // (no more than the rows under it can take between them: each
+            // one's room left — less when it grew itself —, down to the
+            // paragraph's last line, which takes any amount only with room
+            // under it to go on to; past a row whose last pieces are in
+            // another font than the row under it starts with, only what
+            // those pieces hold. Everything sent down a paragraph ended in
+            // its last line, or in a row before an italic run, set tiny
+            // beside lines at full size: the words stay, and each row is
+            // narrowed by its own growth alone.)
+            const takes = (r, depth = 0) => {
+              const em0 = r[0].pdf.size;
+              const lower = rows.find(o => o !== r && r[0].pdf.y - o[0].pdf.y > 0.9 * em0 && r[0].pdf.y - o[0].pdf.y < 3.2 * em0 && Math.abs(o[0].pdf.x - r[0].pdf.x) < 3.5 * em0);
+              const slack = roomOf(r, edgeOf(r, lower)) - wide(r);
+              const on = depth < 60 ? under(r) : null;
+              if (!on) {
+                const end = r[0].pdf.x + span(r);
+                const blocked = plain.some(o => !r.includes(o) && o.pdf.y < r[0].pdf.y && r[0].pdf.y - o.pdf.y < 2.3 * em0 && o.pdf.x < Math.max(end, r[0].pdf.x + 10 * em0) && o.pdf.x + o.pdf.width > r[0].pdf.x);
+                return blocked || r.length > 1 ? slack : Infinity;
               }
+              let passable = Infinity;
+              if (r.length > 1) {
+                passable = 0;
+                for (let k = r.length - 1; k > 0 && kin(r[k].fontKey, on[0].fontKey); k--) passable += natural(r[k], cur(r[k]));
+              }
+              return slack + Math.min(passable, Math.max(0, takes(on, depth + 1)));
+            };
+            const cap = takes(b);
+            if (Number.isFinite(cap)) {
+              while (keep < words.length && natural(l, words.slice(keep).join(' ')) > cap) keep++;
+              if (keep === words.length) return;
             }
             // (not a comma or full stop alone: a piece of its own after an
             // italic run, it went down to start the next row)

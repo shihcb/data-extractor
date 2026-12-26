@@ -1037,6 +1037,31 @@ Editing in the PDF editor:
   Left: while a piece is typed in, the pieces after it don't move (the
   input lies over them: D); a piece emptied by a re-break shows an
   empty dashed box (EM).
+- The sweep for old words left in a saved file ("the" → "the very",
+  "and" → "&", then gaps.py: an OVER of a word with itself): none on
+  inv, mix, hard, report, a, odd, chrome, chrome3, chrome4, lo, rl3,
+  rl4, word (chrome4's flagged gaps are a short justified line's wide
+  spaces).
+- A Word document of several paragraphs in two columns (python-docx →
+  LibreOffice, scratch `mkdocx2.py` → word3.pdf: a header table, small
+  capitals, justified paragraphs with first-line indents over a column
+  break, tab leaders, an underlined coloured name), "the" → "the very".
+  What it showed, now put right in `reflow`:
+  the next column's top is the column's own top (`under` goes up over
+  a paragraph's space too, 3.2 lines): by the top of the paragraph a
+  column's foot stood in, it ran on into whatever line of the next
+  column was level with that — the middle of another paragraph;
+  a row sends down no more than the rows under it can take between
+  them (`takes`: each one's room left, less when it grew itself, down
+  to the paragraph's last line — which takes any amount only with room
+  under it to go on to; past a row whose last pieces are in another
+  font, only what those hold): everything sent down a paragraph ended
+  in its last line, the next paragraph right under it, set tiny beside
+  lines at full size. The words stay where they are and each line is
+  narrowed by its own growth. (This takes in the earlier rule for rows
+  before a bold or italic run.)
+  Left: lines with three or four "the very" put in are narrowed to 75%
+  and still reach a little into the gutter (`over`).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
