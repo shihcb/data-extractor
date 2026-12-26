@@ -996,9 +996,10 @@ Editing in the PDF editor:
   into it ("The old price" → "The very former price": "very" struck
   too); a right-held or centred line's parts, and a wrapped one's,
   stay; a line with parts isn't re-broken (`fixed`).
-  Left (TW): a bold run's words in a justified row ("Revenue was up",
-  `Tw` on its run) drift 0.5–0.85pt on a same-width swap: three words
-  aren't told as justified (four are).
+  Two words are enough to tell a justified piece where the page's
+  `Tw` says it (four otherwise): a bold run of three in a justified
+  row ("Revenue was up") was stretched to its width, 0.5–0.85pt off
+  on a same-width swap — nothing moves now.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

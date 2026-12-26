@@ -2456,7 +2456,9 @@ export default function PdfEditor({ active }) {
         items.forEach((it) => {
           if ((it.just && !it.just.whole) || !it.pdf || it.pdf.angle || it.picture || it.added || !pictures?.runs) return;
           const words = it.str.trim().split(/\s+/).length;
-          if (words < 4 && !it.just) return;
+          // (two words are enough where the page's `Tw` says it: a bold run
+          // of three in a justified row was stretched to its width)
+          if (words < 2 || (words < 4 && !it.just && !pictures.runs.some(r => r.tw > 0.02 * it.pdf.size && Math.abs(r.y - it.pdf.y) < 0.5 && Math.abs(r.x - it.pdf.x) < 0.5))) return;
           const on = pictures.runs.filter(r => Math.abs(r.y - it.pdf.y) < 0.5 && r.x > it.pdf.x - 0.5 && r.x < it.pdf.x + it.pdf.width - 0.5 && (r.t || '').trim()).sort((a, b) => a.x - b.x);
           if (!on.length) return;
           const info = fonts?.[it.fontKey];
