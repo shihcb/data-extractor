@@ -901,6 +901,20 @@ Editing in the PDF editor:
   "" made it "deli".
   Left: a phrase wrapped over a column's end ("found the" / "very
   final" at the next column's top) isn't found.
+- Small capitals as a page draws them — a big first letter and smaller
+  capitals after it, two pieces of two sizes that meet inside the word
+  ("T" + "HE", Chromium's and Word's) — and "1" + "st": a word found
+  over the two is replaced with the first piece keeping as many letters
+  as it had and the rest going in the second (`replaceAlong`, when the
+  two are of different sizes: `sizes` in its options, from `putRow`).
+  Shared out by words, "The" → "the very" came out "THE" + "VERY" — no
+  space between, three big letters — and "1st" → "2nd" lost its raised
+  letters. Now "The very" in small capitals, "2nd" with its "nd"
+  raised. Pieces of one size meeting inside a word (a word in two
+  looks) go whole into the first, as before.
+  Left: new words typed into a small-capitals line go in at the big
+  letters' size, or all small; a phrase over more than two such pieces
+  ("The Second") goes into the first.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

@@ -4956,7 +4956,7 @@ export default function PdfEditor({ active }) {
     // looked for would be found there again, for good)
     for (let n = 0; n < row.hits; n++) {
       const parts = row.items.map(now);
-      const done = replaceAlong(parts, findText, replaceText, { ocr: row.items.some(ocrRead), whole: wholeWords, loose: nearly }, row.seps);
+      const done = replaceAlong(parts, findText, replaceText, { ocr: row.items.some(ocrRead), whole: wholeWords, loose: nearly, sizes: row.items.map(q => q.pdf.size) }, row.seps);
       if (!done) return;
       done.parts.forEach((t, i) => { if (t !== parts[i]) putText(next, row.items[i], t); });
     }

@@ -283,6 +283,25 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
   const put = words(cased(replacement, joined.slice(s, e)));
   const shared = put.length === counts.reduce((a, b) => a + b, 0) && counts.every(c => c > 0);
   const out = parts.slice();
+  // Two pieces that meet inside a word — small capitals' big first letter
+  // and the smaller ones after it ("T" + "HE"), "1" + "st": the first
+  // keeps as many letters as it had, the rest go in the second. Shared
+  // out by words, "The" → "the very" came out "THE" + "VERY", no space
+  // between and the big letters three long; "1st" → "2nd" lost its
+  // raised letters.
+  // (pieces of two sizes: of one size it's a word in two looks, and goes
+  // whole into the first)
+  const sized = opts?.sizes && Math.abs(opts.sizes[i] - opts.sizes[j]) > 0.1 * Math.max(opts.sizes[i], opts.sizes[j]);
+  if (sized && j === i + 1 && seps?.[i] === '' && starts[j] > s && /\S$/.test(joined.slice(s, starts[j])) && /^\S/.test(joined.slice(starts[j], e))) {
+    const all = put.join(' ');
+    const n = starts[j] - s;
+    if ([...all].length > n) {
+      const chars = [...all];
+      out[i] = parts[i].slice(0, s - starts[i]) + chars.slice(0, n).join('');
+      out[j] = chars.slice(n).join('') + parts[j].slice(e - starts[j]);
+      return { parts: out, from: i, to: j };
+    }
+  }
   for (let k = i; k <= j; k++) {
     const head = k === i ? parts[k].slice(0, s - starts[k]) : '';
     const tail = k === j ? parts[k].slice(e - starts[k]) : '';
