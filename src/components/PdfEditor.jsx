@@ -1279,6 +1279,82 @@ function inColumns(boxed, depth) {
 }
 
 // A picture's rectangle in % of the drawn page
+// Which of a line's words a rule or a highlight lies under / behind: the
+// first and last, counted along the line (`[first, last]`), or null. Where
+// each letter stands is taken from the page's runs of text on the line (a
+// run starts and ends where its words do), evenly between them.
+function wordsUnder(it, r, runs) {
+  const str = it.str || '';
+  if (!/\S/.test(str) || !(it.pdf?.width > 0)) return null;
+  const anchors = [[0, it.pdf.x], [str.length, it.pdf.x + it.pdf.width]];
+  let cur = 0;
+  (runs || []).filter(q => Math.abs(q.y - it.pdf.y) < 0.5 && q.x > it.pdf.x - 0.5 && q.x < it.pdf.x + it.pdf.width && q.x1 !== undefined && (q.t || '').trim())
+    .sort((a, b) => a.x - b.x).forEach((q) => {
+      const t = q.t.trim();
+      const at = str.indexOf(t, cur);
+      if (at < 0) return;
+      const per = (q.x1 - q.x) / Math.max(1, q.t.length);
+      anchors.push([at, q.x + per * (q.t.length - q.t.trimStart().length)], [at + t.length, q.x1 - per * (q.t.length - q.t.trimEnd().length)]);
+      cur = at + t.length;
+    });
+  anchors.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const xAt = (c) => {
+    let lo = anchors[0];
+    let hi = anchors[anchors.length - 1];
+    anchors.forEach((a) => { if (a[0] <= c) lo = a; });
+    for (let k = anchors.length - 1; k >= 0; k--) if (anchors[k][0] >= c) hi = anchors[k];
+    return hi[0] === lo[0] ? lo[1] : lo[1] + ((hi[1] - lo[1]) * (c - lo[0])) / (hi[0] - lo[0]);
+  };
+  let first = -1;
+  let last = -1;
+  let bare = false;
+  let k = 0;
+  for (const m of str.matchAll(/\S+/g)) {
+    const x0 = xAt(m.index);
+    const x1 = xAt(m.index + m[0].length);
+    const shared = Math.min(x1, r.x1) - Math.max(x0, r.x0);
+    if (shared > 0.5 * (x1 - x0)) {
+      if (first < 0) first = k;
+      last = k;
+      // (stopping short of the comma or full stop its last word ends with)
+      const marks = /[.,;:!?)\]»”’]+$/.exec(m[0]);
+      bare = !!marks && r.x1 < (xAt(m.index + m[0].length - marks[0].length) + x1) / 2;
+    }
+    k++;
+  }
+  return first < 0 ? null : [first, last, bare];
+}
+// The same words in the line as it reads now: its old words matched to
+// its new ones in order (the longest run of them both have); a word of the
+// stretch that's gone or replaced is where the new words between its
+// matched neighbours stand. `[first, last]` among the new words, or null.
+function wordsNow(was, now, span) {
+  if (!span) return null;
+  const O = was.trim().split(/\s+/).filter(Boolean);
+  const N = now.trim().split(/\s+/).filter(Boolean);
+  if (!N.length || !O.length || O.length * N.length > 40000) return null;
+  const d = Array.from({ length: O.length + 1 }, () => new Uint16Array(N.length + 1));
+  for (let i = O.length - 1; i >= 0; i--) for (let j = N.length - 1; j >= 0; j--) d[i][j] = O[i] === N[j] ? d[i + 1][j + 1] + 1 : Math.max(d[i + 1][j], d[i][j + 1]);
+  const to = new Array(O.length).fill(-1);
+  for (let i = 0, j = 0; i < O.length && j < N.length;) {
+    if (O[i] === N[j]) { to[i] = j; i++; j++; } else if (d[i + 1][j] >= d[i][j + 1]) i++; else j++;
+  }
+  const [a, b] = span;
+  let first = to[a];
+  if (first < 0) { first = 0; for (let i = a - 1; i >= 0; i--) if (to[i] >= 0) { first = to[i] + 1; break; } }
+  let last = to[b];
+  if (last < 0) { last = N.length - 1; for (let i = b + 1; i < O.length; i++) if (to[i] >= 0) { last = to[i] - 1; break; } }
+  return last >= first ? [first, last] : null;
+}
+// (where words `first`…`last` of a text start and end, as letter counts)
+function wordChars(text, span, bare = false) {
+  const all = [...text.matchAll(/\S+/g)];
+  const a = all[span[0]];
+  const b = all[span[1]];
+  if (!a || !b) return null;
+  const marks = bare ? /[.,;:!?)\]»”’]+$/.exec(b[0]) : null;
+  return [a.index, b.index + b[0].length - (marks && marks[0].length < b[0].length ? marks[0].length : 0)];
+}
 function rectFor(r, view) {
   const a = applyM(view.transform, r.x0, r.y1);
   const b = applyM(view.transform, r.x1, r.y0);
@@ -2464,7 +2540,7 @@ export default function PdfEditor({ active }) {
                 && Math.abs(r.ink[0] - ink[0]) + Math.abs(r.ink[1] - ink[1]) + Math.abs(r.ink[2] - ink[2]) < 90;
             });
             if (!it) return;
-            const mine = { ...r, box: rectFor({ x0: r.x0 - 0.4, y0: r.y - r.h / 2 - 0.4, x1: r.x1 + 0.4, y1: r.y + r.h / 2 + 0.4 }, pageView), line: rectFor({ x0: r.x0, y0: r.y - r.h / 2, x1: r.x1, y1: r.y + r.h / 2 }, pageView) };
+            const mine = { ...r, words: wordsUnder(it, r, pictures.runs), box: rectFor({ x0: r.x0 - 0.4, y0: r.y - r.h / 2 - 0.4, x1: r.x1 + 0.4, y1: r.y + r.h / 2 + 0.4 }, pageView), line: rectFor({ x0: r.x0, y0: r.y - r.h / 2, x1: r.x1, y1: r.y + r.h / 2 }, pageView) };
             const whole = r.x1 - r.x0 > 0.6 * it.pdf.width;
             const under = r.y < it.pdf.y + 0.05 * it.pdf.size;
             if (r.tall) (it.parts = it.parts || []).push(mine);
@@ -3297,6 +3373,34 @@ export default function PdfEditor({ active }) {
         // (and so does one set flush right)
         const shift = item.picture ? 0 : rtl || item.align === 'right' ? width - newWidth : item.align === 'center' ? (width - newWidth) / 2 : 0;
         if (shift) runs.forEach((r) => { r.along += shift; });
+        // A rule or highlight on only some of its words, the words changed:
+        // covered where it was, and drawn again under the same words as
+        // they stand now (they stayed where they were, and the words moved
+        // on under them: "The very underlined part…", the rule from "very")
+        if (raw.parts && edit.text !== raw.str && !angle && !rtl && runs.length) {
+          const each = [...drawnText.matchAll(/\S+/g)];
+          const perWord = runs.length === each.length && runs.every((r, k) => r.text === each[k][0]);
+          const spacesIn = (t) => (t.match(/ /g) || []).length;
+          const alongAt = (c, end) => {
+            if (perWord) {
+              const k = each.findIndex(m => (end ? c > m.index && c <= m.index + m[0].length : c >= m.index && c < m.index + m[0].length));
+              if (k >= 0) return runs[k].along + (c > each[k].index ? (runs[k].font || font).widthOfTextAtSize(runs[k].text.slice(0, c - each[k].index), size) * squeeze : 0);
+            }
+            const before = drawnText.slice(0, c);
+            return runs[0].along + (drawnWidth(font, encodable(font, before).text, size) + track * [...before].length + wordGap * spacesIn(before)) * squeeze;
+          };
+          raw.parts.forEach((r) => {
+            if (pass === 0) ruleOver(r);
+            const now = wordsNow(raw.str, edit.text, r.words);
+            const chars = now && wordChars(drawnText, now, r.words?.[2]);
+            if (!chars || !!r.tall !== (pass === 2) || pass === 0) return;
+            try {
+              const p0 = alongAt(chars[0], false);
+              const p1 = alongAt(chars[1], true);
+              if (p1 > p0) page.drawRectangle({ x: x + p0 - (r.tall ? 0.1 * size : 0), y: r.y - r.h / 2 + y - raw.pdf.y, width: p1 - p0 + (r.tall ? 0.2 * size : 0), height: r.h, color: color(r.ink), borderWidth: 0 });
+            } catch { /* (not measured: none drawn) */ }
+          });
+        }
         const pad = size * PAD;
         if (item.picture) {
           // A picture of text: covered whole (and as far as the new words reach)
@@ -5979,7 +6083,33 @@ export default function PdfEditor({ active }) {
                     const dl = item.box.left - raw.box.left;
                     const dt = item.box.top - raw.box.top;
                     const carried = !typing && edit && raw.parts && edit.text === raw.str && !raw.box.turn && (Math.abs(dl) > 0.001 || Math.abs(dt) > 0.001) ? raw.parts : [];
-                    const ruleCover = (typing || edit) && (raw.rule || raw.struck || carried.length) ? [
+                    // (its words changed: each part under the same words as they
+                    // stand now — see the save)
+                    const placed = [];
+                    if (!typing && edit && raw.parts && edit.text !== raw.str && !raw.box.turn && !fit?.wrap && (!raw.align || raw.align === 'left') && raw.view) {
+                      const spacesIn = (t) => (t.match(/ /g) || []).length;
+                      const at = (c) => {
+                        const before = edit.text.slice(0, c);
+                        return (cssWidthEm(look.css, before) + (look.word || 0) * spacesIn(before) + (look.track || 0) * [...before].length) * item.pdf.size * (look.squeeze || 1) * narrowed;
+                      };
+                      raw.parts.forEach((r, k) => {
+                        const now = wordsNow(raw.str, edit.text, r.words);
+                        const chars = now && wordChars(edit.text, now, r.words?.[2]);
+                        if (!chars) { placed.push({ r, k, rect: null }); return; }
+                        const pad = r.tall ? 0.1 * item.pdf.size : 0;
+                        const dy = item.pdf.y - raw.pdf.y;
+                        placed.push({ r, k, rect: rectFor({ x0: item.pdf.x + at(chars[0]) - pad, x1: item.pdf.x + at(chars[1]) + pad, y0: r.y - r.h / 2 + dy, y1: r.y + r.h / 2 + dy }, raw.view) });
+                      });
+                    }
+                    const ruleCover = (typing || edit) && (raw.rule || raw.struck || carried.length || placed.length) ? [
+                      ...placed.map(({ r, k }) => <PicCover key={`${item.id}-part${k}`} show rect={r.box} bg={edit.bg} />),
+                      ...placed.filter(o => o.rect).map(({ r, k, rect }) => (
+                        <div
+                          key={`${item.id}-placed${k}`}
+                          className={`pdf-rule ${r.tall ? 'behind' : 'over'}`}
+                          style={{ left: `${rect.left}%`, top: `${rect.top}%`, width: `${rect.width}%`, height: `${rect.height}%`, background: rgbCss(r.ink) }}
+                        />
+                      )),
                       raw.rule ? <PicCover key={`${item.id}-rule`} show rect={raw.rule.box} bg={(typing ? draftColors : edit).bg} /> : null,
                       raw.struck ? <PicCover key={`${item.id}-struck`} show rect={raw.struck.box} bg={(typing ? draftColors : edit).bg} /> : null,
                       ...carried.map((r, k) => <PicCover key={`${item.id}-part${k}`} show rect={r.box} bg={edit.bg} />),

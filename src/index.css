@@ -1362,6 +1362,10 @@ kbd {
 .pdf-text-layer > .pdf-rule.behind {
   z-index: 1;
 }
+/* (one through changed words — a strike-through — lies over them) */
+.pdf-text-layer > .pdf-rule.over {
+  z-index: 3;
+}
 
 .pdf-pic-cover {
   position: absolute;

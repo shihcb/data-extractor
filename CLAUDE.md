@@ -973,16 +973,32 @@ Editing in the PDF editor:
   at full width it reached over the start of the next piece, which no
   longer ran on from it — on the next save "for details." stayed
   behind its link, its "for" under the cover.
-  Left (UL): rl9's underline is under some of the words of one line
-  (the row "The underlined part of the sentence matters most, and" is
-  one piece: `parts`): with the line's words changed it stays where it
-  was, the words moved on under it. To do: which words a part is under
-  (by the line's letters' widths), the same words in the new text (the
-  words matched old to new, in order), the rule / highlight drawn
-  under them as they stand now — on screen and in the save; a bold
-  run's words in a justified row ("Revenue was up", `Tw` on its run)
-  drift 0.5–0.85pt on a same-width swap: three words aren't told as
-  justified (four are).
+  A rule or a highlight on only some of a line's words follows them
+  when the line's words change (`parts`): as the page is read, which
+  words each is under (`wordsUnder`: `part.words` — the first and last,
+  by where the page's runs of text on the line start and end, evenly
+  between; and whether it stops short of the comma its last word ends
+  with); changed, the same words in the new text (`wordsNow`: the old
+  words matched to the new in order, their longest common run; a word
+  of the stretch that was replaced is the new words between its
+  matched neighbours) and the part drawn under / through / behind them
+  as they stand now — in the save from the words' own places (the runs,
+  or the stand-in's widths, squeezed and spaced as written; the old
+  part covered in the first pass), on screen from the look's measure
+  (`.pdf-rule`: a highlight `behind`, a rule `over` the words — under
+  them a strike-through was hidden by the line's patch). They stayed
+  where they were and the words moved on under them: rl9's "The very
+  underlined part of the very sentence" had its rule from "very" to
+  "sent"; lo2.pdf's struck, highlighted and underlined words keep
+  theirs ("delivery" → "arrival at the port": the highlight as long).
+  A same-width swap leaves them where they were. Left: words put in
+  right before a part's first word that was itself replaced are taken
+  into it ("The old price" → "The very former price": "very" struck
+  too); a right-held or centred line's parts, and a wrapped one's,
+  stay; a line with parts isn't re-broken (`fixed`).
+  Left (TW): a bold run's words in a justified row ("Revenue was up",
+  `Tw` on its run) drift 0.5–0.85pt on a same-width swap: three words
+  aren't told as justified (four are).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
