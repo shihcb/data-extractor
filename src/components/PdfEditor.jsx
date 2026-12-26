@@ -572,6 +572,19 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
           const real = last.x + (ctx.measureText(word).width / 100) * size - e;
           if (real > width * 1.02 && real < width * 1.3) width = real;
         }
+        // (and its space: the font has none — as far as from one word's
+        // end, as the browser measures the word, to where the next starts
+        // in the file. By the usual 0.278em each word after a change stood
+        // half a point further left.)
+        if (info && !(info.spaceWidth > 0) && info.spaceGuess === undefined && document.fonts.check(face)) {
+          const along = runs.filter(q => Math.abs(q.y - f) < 0.5 && q.x > e - 0.5 && q.x < e + width - 0.5 && (q.t || '').trim() && !/\s/.test(q.t.trim())).sort((p, q) => p.x - q.x);
+          const ctx = (itemsOf.canvas || (itemsOf.canvas = document.createElement('canvas'))).getContext('2d');
+          ctx.font = face;
+          for (let k = 1; k < along.length && info.spaceGuess === undefined; k++) {
+            const gap = (along[k].x - along[k - 1].x - (ctx.measureText(along[k - 1].t.trim()).width / 100) * size) / size;
+            if (gap > 0.12 && gap < 0.5) info.spaceGuess = gap;
+          }
+        }
       } catch {
         // (as pdf.js said)
       }
@@ -617,6 +630,14 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
       font: item.slant ? { ...(info?.style || { base: 'Helvetica', bold: false }), italic: true } : info?.style || { base: 'Helvetica', bold: false, italic: false },
       ...(item.slant ? { slant: true } : null),
       ...(item.tracked ? { tracked: true } : null),
+      // (letters set wider or narrower by the page — `Tz`: this editor's
+      // own stand-ins, stretched to the original's width — keep that when
+      // written again in their font: a bold phrase changed on a second
+      // save came out a tenth narrower)
+      ...(() => {
+        const h = !angle && runs ? runs.find(q => q.h && Math.abs(q.y - f) < 0.5 && Math.abs(q.x - e) < 0.5)?.h : 0;
+        return h && h > 0.7 && h < 1.3 ? { hscale: h } : null;
+      })(),
       ...(item.just ? { just: { ...item.just, width } } : null),
     });
   });
@@ -630,6 +651,33 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
       && Math.abs(b.pdf.size - a.pdf.size) < 0.02 * a.pdf.size && Math.abs(b.pdf.y - a.pdf.y) > 0.5 && Math.abs(b.pdf.y - a.pdf.y) < 3.2 * a.pdf.size
       && Math.abs(b.pdf.x - a.pdf.x) < 1 && Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 1.5);
     if (flush) a.just = { width: a.pdf.width, whole: true };
+  });
+  // A paragraph's first line, set in: justified when it's a row of its own
+  // and ends where a row under it does, that row starting up to 3.5em
+  // further left — a row may be several pieces (a bold run in it), which
+  // the test above can't see. Written back with ordinary spaces, each of
+  // its words stood 3pt further left than the one before.
+  const flat = items.filter(q => q.pdf && !q.pdf.angle && q.pdf.width > 0).sort((p, q) => (Math.abs(p.pdf.y - q.pdf.y) > 0.5 ? q.pdf.y - p.pdf.y : p.pdf.x - q.pdf.x));
+  const rows = [];
+  flat.forEach((q) => {
+    const row = rows[rows.length - 1];
+    const last = row?.[row.length - 1];
+    const gap = last ? q.pdf.x - (last.pdf.x + last.pdf.width) : 0;
+    if (last && Math.abs(last.pdf.y - q.pdf.y) <= 0.5 && gap > -0.15 * q.pdf.size && gap < 0.75 * q.pdf.size) row.push(q);
+    else rows.push([q]);
+  });
+  rows.forEach((row) => {
+    const a = row[0];
+    if (row.length !== 1 || a.just || a.str.trim().split(/\s+/).length < 5) return;
+    const end = a.pdf.x + a.pdf.width;
+    const under = rows.some((r) => {
+      const l = r[r.length - 1];
+      const dy = a.pdf.y - r[0].pdf.y;
+      return r !== row && r[0].fontKey === a.fontKey && Math.abs(r[0].pdf.size - a.pdf.size) < 0.02 * a.pdf.size && dy > 0.9 * a.pdf.size && dy < 1.7 * a.pdf.size
+        && Math.abs(l.pdf.x + l.pdf.width - end) < 1.5 && a.pdf.x - r[0].pdf.x > 1 && a.pdf.x - r[0].pdf.x < 3.5 * a.pdf.size
+        && r.reduce((n, q) => n + q.str.trim().split(/\s+/).length, 0) >= 5;
+    });
+    if (under) a.just = { width: a.pdf.width, whole: true };
   });
   return items;
 }
@@ -850,7 +898,7 @@ async function picturesOf(page, OPS) {
       const m = compose(ctm, tm);
       // (every run with what it says, spaces too: letter-spaced words are
       // read back from them)
-      runs.push({ x: m[4], y: m[5], t: said, at: runs.length });
+      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null) });
       // (`lead`: the spaces it starts with — its first letter is that far in)
       if (fill && n) inks.push({ x: m[4], y: m[5], ink: fill, n, lead: said.length - said.trimStart().length });
     }
@@ -866,8 +914,10 @@ async function picturesOf(page, OPS) {
   };
   list.fnArray.forEach((fn, i) => {
     const args = list.argsArray[i];
-    if (fn === OPS.save) stack.push({ ctm, fill, mode, stroke, lineW });
-    else if (fn === OPS.restore) ({ ctm, fill, mode, stroke = stroke, lineW = lineW } = stack.pop() || { ctm, fill, mode });
+    // (the text state goes with the rest: a piece's letter stretch, set
+    // inside a saved state, was still on for every run after it)
+    if (fn === OPS.save) stack.push({ ctm, fill, mode, stroke, lineW, hScale, charSpace, wordSpace });
+    else if (fn === OPS.restore) ({ ctm, fill, mode, stroke = stroke, lineW = lineW, hScale = hScale, charSpace = charSpace, wordSpace = wordSpace } = stack.pop() || { ctm, fill, mode });
     else if (fn === OPS.transform) ctm = compose(ctm, args);
     else if (fn === OPS.paintFormXObjectBegin) { stack.push({ ctm, fill, mode }); if (args?.[0]) ctm = compose(ctm, args[0]); }
     else if (fn === OPS.paintFormXObjectEnd) ({ ctm, fill, mode } = stack.pop() || { ctm, fill, mode });
@@ -3043,6 +3093,11 @@ export default function PdfEditor({ active }) {
           lay(0);
           const gaps = gapsIn(drawnText);
           if (justTo && gaps && newWidth < justTo && newWidth >= justTo * 0.6) lay((justTo - newWidth) / gaps);
+          else if (raw.hscale && !item.restyled) {
+            squeeze = raw.hscale;
+            newWidth *= squeeze;
+            runs.forEach((r) => { r.along *= squeeze; });
+          }
         } else {
           // Else the closest standard font, squeezed to the original's room
           font = (item.font.face && await getFace(item.font)) || await getFont(standardFontKey(item.font));
@@ -3290,7 +3345,7 @@ export default function PdfEditor({ active }) {
       }
       const own = info.spaceWidth > 0 ? info.spaceWidth : info.spaceGuess || 0;
       const off = own > 0 ? own - cssWidthEm(css, ' ') : 0;
-      return spaced({ css, text, squeeze: 1 }, Math.abs(off) < 0.2 ? off : 0);
+      return spaced({ css, text, squeeze: item.hscale && !item.restyled ? item.hscale : 1 }, Math.abs(off) < 0.2 ? off : 0);
     }
     // (a justified line's stand-in is fitted to its words, not to the line
     // with its stretched spaces: it was stretched an eighth to fill them)

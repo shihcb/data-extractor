@@ -713,6 +713,30 @@ Editing in the PDF editor:
   runs (a list's "1." and its words, one piece to pdf.js) is parted
   there as at a table's rule (`cells`: a gap over 1.2em between runs) —
   written back with one space, the words stood 14.5pt to the left.
+- The same-width check, the rest (Word-like documents, a justified
+  column's line, a contents line with dot leaders, a centred title,
+  pdf-lib's fonts, files this editor saved once and twice): what moved,
+  now put right:
+  a justified paragraph's first line, set in, is told as justified
+  (`itemsOf`: a row of its own ending where a row under it does, that
+  row starting up to 3.5em further left; rows of several pieces count)
+  — written back with ordinary spaces, each word stood 3pt further left
+  than the one before;
+  a font this editor wrote has no space of its own: it's as wide as
+  from one word's end (as the browser measures the word) to where the
+  next starts in the file (`info.spaceGuess`, in `itemsOf`) — by the
+  usual 0.278em each word after a change stood half a point further left;
+  letters set wider or narrower by the page (`Tz`: this editor's own
+  stand-ins, stretched to the original's width) keep that when written
+  again in their font (`item.hscale`, from the run the line starts in;
+  the look's and the save's squeeze) — a bold phrase changed on a second
+  save came out a tenth narrower;
+  and `picturesOf` puts the text state (`Tz`, `Tc`, `Tw`) back with the
+  rest at a restore: a piece's stretch, set inside a saved state, was
+  still on for every run after it — an italic phrase further along the
+  line was written an eighth wider.
+  Left: a justified whole line's words drift up to 0.4pt (the line's
+  width as pdf.js gives it).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
