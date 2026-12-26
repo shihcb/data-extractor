@@ -662,7 +662,12 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
   // rows aren't a column's edges): changed, it's spread to its width again
   items.forEach((a) => {
     if (a.just || !a.pdf || a.pdf.angle || a.str.trim().split(/\s+/).length < 3) return;
-    const flush = items.some(b => b !== a && b.pdf && !b.pdf.angle && b.fontKey === a.fontKey && b.str !== a.str && b.str.trim().split(/\s+/).length >= 3
+    // (nor rows that differ by their figures alone — "Region 1 of the
+    // north", "Region 2 of the north": as long as each other by their
+    // words, not by a column's edges; made shorter, a cell's words were
+    // spread out to its old width)
+    const bare = (t) => t.replace(/\d+/g, '#');
+    const flush = items.some(b => b !== a && b.pdf && !b.pdf.angle && b.fontKey === a.fontKey && bare(b.str) !== bare(a.str) && b.str.trim().split(/\s+/).length >= 3
       && Math.abs(b.pdf.size - a.pdf.size) < 0.02 * a.pdf.size && Math.abs(b.pdf.y - a.pdf.y) > 0.5 && Math.abs(b.pdf.y - a.pdf.y) < 3.2 * a.pdf.size
       && Math.abs(b.pdf.x - a.pdf.x) < 1 && Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 1.5);
     if (flush) a.just = { width: a.pdf.width, whole: true };
@@ -3800,7 +3805,25 @@ export default function PdfEditor({ active }) {
         while (follows(j + 1)) j++;
         const chain = row.slice(i, j + 1);
         const own = (q) => { const e = edits[q.id]; return e && e.text !== q.str ? e : null; };
-        if (!chain.some(own) || chain.some(q => (q.align && q.align !== 'left') || q.unfit || edits[q.id]?.style?.move || edits[q.id]?.style?.size)) continue;
+        if (!chain.some(own) || chain.some(q => (q.align && q.align !== 'left') || edits[q.id]?.style?.move || edits[q.id]?.style?.size)) continue;
+        // (a row an earlier save narrowed as one — every piece of it by one
+        // `Tz` — goes back as one when its words fit at full width again:
+        // piece by piece only its last did, and "though the delay in the
+        // north" stood narrow before "cost the team a month." at full width)
+        // (a piece of it that wasn't narrowed and isn't changed — a raised
+        // mark — just moves along)
+        const narrow = chain.filter(q => q.unfit);
+        if (narrow.length && chain.every(q => (q.unfit ? Math.abs(q.unfit.squeeze - narrow[0].unfit.squeeze) < 0.2 : !own(q)))) {
+          try {
+            const full = chain.map((q) => { const e = own(q); return !q.unfit ? q.pdf.width : e ? (e.text ? widthOf(styled(q, e.style), e.text) / (lookOf(q, e.text).squeeze || 1) : 0) : q.pdf.width / q.unfit.squeeze; });
+            const was = chain.reduce((t, q) => t + q.pdf.width, 0);
+            const gaps = chain[chain.length - 1].pdf.x + chain[chain.length - 1].pdf.width - chain[0].pdf.x - was;
+            const rooms = roomFor(i);
+            if (full.reduce((t, w) => t + w, 0) <= Math.max(was, rooms.soft + rooms.tail - gaps) + 0.5) chain.forEach((q, k) => { if (q.unfit) rowFit.set(q.id, { back: full[k] }); });
+          } catch { /* (as they are) */ }
+          continue;
+        }
+        if (chain.some(q => q.unfit)) continue;
         try {
           const nows = chain.map((q) => { const e = own(q); return e ? (e.text ? widthOf(styled(q, e.style), e.text) : 0) : q.pdf.width; });
           const sum = nows.reduce((t, w) => t + w, 0);
@@ -3829,8 +3852,15 @@ export default function PdfEditor({ active }) {
         if (rowFit.has(q.id)) {
           // (narrowed with its row: a piece with no change of its own is
           // drawn as one pushed, where it stands if nothing moved it)
-          const { factor, size, over } = rowFit.get(q.id);
+          const { factor, size, over, back } = rowFit.get(q.id);
           const changed = edit && edit.text !== q.str;
+          if (back !== undefined) {
+            if (!out.has(q.id) && !changed) { out.set(q.id, 1e-6); fromMap.set(q.id, movers.slice()); }
+            fitMap.set(q.id, { squeeze: 1, size: 0, unfit: true });
+            by += back - q.pdf.width;
+            movers.push(q);
+            return;
+          }
           if (!out.has(q.id) && !changed) { out.set(q.id, 1e-6); fromMap.set(q.id, movers.slice()); }
           try {
             const now = changed ? (edit.text ? widthOf(styled(q, edit.style), edit.text) : 0) : q.pdf.width;

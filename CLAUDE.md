@@ -1000,6 +1000,24 @@ Editing in the PDF editor:
   `Tw` says it (four otherwise): a bold run of three in a justified
   row ("Revenue was up") was stretched to its width, 0.5–0.85pt off
   on a same-width swap — nothing moves now.
+- rl9.pdf, the rest. Its table over three pages: same-width swaps move
+  nothing, longer words are fitted inside their cells on every page.
+  Three saves ("the" → "the very", back, "committee" → "board"): a row
+  an earlier save narrowed as one goes back as one (`rowFit`'s `back`:
+  every narrowed piece of the chain — their `Tz` within a fifth of each
+  other, a piece that wasn't narrowed and isn't changed, a raised mark,
+  just moving along — when the row's words at full width fit its
+  room): piece by piece only a row's last piece went back, and "though
+  the delay in the north" stood narrow before "cost the team a month."
+  at full width. After the three saves the paragraphs are at full width
+  again, their underline under its words.
+  And lines that differ by their figures alone ("Region 1 of the
+  north", "Region 2 of the north" down a table's column) aren't
+  justified by each other (`itemsOf`'s flush rule compares them with
+  their digits out): as long as each other by their words, a cell's
+  words made shorter were spread out to its old width.
+  Left: such paragraphs come back ragged (their rows of several pieces
+  aren't known as justified once rewritten).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
