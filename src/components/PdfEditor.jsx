@@ -3847,6 +3847,37 @@ export default function PdfEditor({ active }) {
     };
     doc.pages.forEach((p) => {
       if (!p.items.some(q => edits[q.id])) return;
+      // A turned line (a ticket's number up its stub) made longer is kept
+      // on the paper: narrowed, then set smaller, to the room it has along
+      // its own way to the page's edge — it ran off the top, its last
+      // letters cut.
+      {
+        const t0 = p.view?.transform;
+        if (t0 && !t0[1] && !t0[2] && t0[0] > 0 && t0[3] < 0) {
+          const x0 = -t0[4] / t0[0];
+          const x1 = (p.width - t0[4]) / t0[0];
+          const yTop = -t0[5] / t0[3];
+          const yBot = (p.height - t0[5]) / t0[3];
+          p.items.forEach((q) => {
+            const e = edits[q.id];
+            if (!q.pdf?.angle || q.added || q.picture || !e || e.style || !e.text || e.text === q.str) return;
+            try {
+              const cos = Math.cos(q.pdf.angle);
+              const sin = Math.sin(q.pdf.angle);
+              const lim = [];
+              if (cos > 0.01) lim.push((x1 - q.pdf.x) / cos); else if (cos < -0.01) lim.push((x0 - q.pdf.x) / cos);
+              if (sin > 0.01) lim.push((yTop - q.pdf.y) / sin); else if (sin < -0.01) lim.push((yBot - q.pdf.y) / sin);
+              const room = Math.max(q.pdf.width, Math.min(...lim) - 0.5 * q.pdf.size);
+              const now = widthOf(q, e.text);
+              if (!(now > room + 0.5)) return;
+              const squeeze = Math.max(0.75, room / now);
+              const smaller = now * squeeze > room + 0.5 ? Math.max(0.7, room / (now * squeeze)) : 1;
+              const set = smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0;
+              fitMap.set(q.id, { squeeze, size: set, ...(now * squeeze * (set ? set / q.pdf.size : 1) > room * 1.03 ? { over: true } : null) });
+            } catch { /* (as it is) */ }
+          });
+        }
+      }
       const bases = basesOf(p.items);
       const base = (q) => bases.get(q.id) ?? q.pdf.y;
       const row = p.items

@@ -1436,6 +1436,16 @@ Editing in the PDF editor:
   next piece on its baseline 0.6–3em on, both held by their starts, and
   room after the value (an em before the next thing or the paper's
   edge); the value's move is its own (not handed on).
+- A boarding pass (ReportLab, a small page: tiny labels over values in
+  big bold letters, a barcode of bars, a stub with a number turned 90°
+  — scratch `mkticket.py` → ticket.pdf), ten replacements: the values
+  change in place, a far longer name is fitted before the tear line.
+  Put right: the turned line made longer ran off the top of the paper,
+  its last letters cut — a turned line with a change is narrowed, then
+  set smaller, to the room it has along its own way to the page's edge
+  (the pushes, before the rows; `over` past that). Screen and save.
+  Left: "LHR → EDI" (an arrow from a symbol font in the run) and the
+  turned line keep their old words in the file under the patch.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
