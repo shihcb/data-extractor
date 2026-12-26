@@ -447,15 +447,27 @@ function linesOf(content, inks, runs, walls) {
     // at the line's end: "Design ......... 12,500.00" was one line, and
     // its amount moved when the words before the dots changed)
     let led = false;
+    let marked = false;
     if (!wall) {
       const along = on.filter(r => (r.t || '').trim() && r.x1 !== undefined).sort((p, q) => p.x - q.x);
       for (let k = 0; k + 1 < along.length && !wall; k++) {
         if (/^[.…·_\-\s]{6,}$/.test(along[k].t) && /[.…·_-]{6}/.test(along[k].t) && !/^[.…·_\-\s]+$/.test(along[k + 1].t)) { wall = { x: along[k + 1].x - 0.05 }; led = true; }
       }
     }
+    // (or a list's mark set as a run of its own — "(a)", "(ii)", "3." —
+    // and its words a tab on: one line with them, a justified entry wasn't
+    // told as justified, and came back ragged, the tab a single space)
+    if (!wall || !wall.y1) {
+      const along = on.filter(r => (r.t || '').trim()).sort((p, q) => p.x - q.x);
+      if (along.length > 1 && (!wall || wall.x < along[1].x) && Math.abs(along[0].x - l.e) < 0.5 && /^(\(?([a-z]{1,4}|\d{1,3})[.)])$/i.test(along[0].t.trim()) && along[1].x - along[0].x > 1.2 * l.size) { wall = { x: along[1].x - 0.05 }; marked = true; }
+    }
     if (!wall) return [l];
     const after = on.filter(r => r.x > wall.x && (r.t || '').trim()).sort((p, q) => p.x - q.x)[0];
-    const before = on.filter(r => r.x < wall.x).sort((p, q) => q.x - p.x)[0];
+    // (after a list's mark, the mark itself: not a space set as a run of its own)
+    const before = on.filter(r => r.x < wall.x && (!marked || (r.t || '').trim())).sort((p, q) => q.x - p.x)[0];
+    // (a mark whose run's width isn't known: about half an em a letter)
+    const before0 = on.filter(r => r.x < wall.x).sort((p, q) => q.x - p.x)[0];
+    if (marked && before0 && before0.x1 === undefined) before0.x1 = Math.min(wall.x - 0.1, before0.x + 0.5 * l.size * before0.t.trim().length);
     if (!after || !before || !(before.x1 < wall.x + 0.5)) return [l];
     const head = after.t.trim().slice(0, 4);
     const share = (wall.x - l.e) / l.width;
@@ -822,6 +834,12 @@ function markAligned(items, pageMid, walls = []) {
     // end lines up: grown leftwards, it was written over that word)
     const em = a.pdf.size;
     if (lines.some((b) => { const gap = a.pdf.x - (b.pdf.x + b.pdf.width); return b !== a && Math.abs(b.pdf.y - a.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em; })) return;
+    // (nor the words that go on after another piece in a justified row —
+    // its spaces stretched, the gap is wider than a space: up to 1.6em on
+    // from a piece of its size, where a piece of the row is justified.
+    // "of 41 Queen Street, London (the" after a bold name ended at the
+    // margin and was "flush right": the name before it was set tiny.)
+    if (lines.some((b) => { const gap = a.pdf.x - (b.pdf.x + b.pdf.width); return b !== a && Math.abs(b.pdf.y - a.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 1.6 * em && Math.abs(b.pdf.size - em) < 0.5 && lines.some(c => c.just && Math.abs(c.pdf.y - a.pdf.y) <= 0.5 && c.pdf.x <= b.pdf.x); })) return;
     // (nor one after a raised mark — a footnote's words after its number)
     if (lines.some((b) => { const gap = a.pdf.x - (b.pdf.x + b.pdf.width); return b !== a && b.pdf.size < 0.85 * em && b.pdf.y - a.pdf.y > 0.5 && b.pdf.y - a.pdf.y < 0.6 * em && gap > -0.15 * em && gap < 0.6 * em; })) return;
     // (nor a raised or lowered mark itself — the "st" of "1st")
@@ -4000,7 +4018,10 @@ export default function PdfEditor({ active }) {
         if (!q || !before) return false;
         const gap = q.pdf.x - (before.pdf.x + before.pdf.width);
         const em = Math.max(q.pdf.size, before.pdf.size);
-        return Math.abs(base(q) - base(before)) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em;
+        // (in a justified row the gap is a stretched space: up to 1.6em,
+        // where a piece of the row before this one is justified)
+        const wide = gap < 1.6 * em && Math.abs(q.pdf.size - before.pdf.size) < 0.5 && !q.align && !before.align && row.some(o => o.just && Math.abs(base(o) - base(q)) <= 0.5 && o.pdf.x <= before.pdf.x);
+        return Math.abs(base(q) - base(before)) <= 0.5 && gap > -0.15 * em && (gap < 0.6 * em || wide);
       };
       const t = p.view?.transform;
       const sheet = t && !t[1] && t[0] > 0 ? (p.width - t[4]) / t[0] : Infinity;

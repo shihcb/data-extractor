@@ -1600,6 +1600,28 @@ Editing in the PDF editor:
   fast as a page of whole runs (0.25s, 0.16s).
   Left: after a round trip its first paragraph's second row (four
   pieces, narrowed as one) keeps "morning." and stays narrow.
+- A tenancy agreement (LibreOffice from HTML, scratch `rent.html` →
+  rent.pdf: justified clauses at three hanging indents — "1.", "(a)",
+  "(i)" —, defined terms in capitals, names in bold in a justified
+  first line, a schedule table, a signature line of dots), ten
+  replacements. Put right:
+  the bold name in the justified first line, made longer, was set tiny
+  where the row had room to send words down. In a justified row the
+  pieces stand a stretched space apart, more than the 0.6em of words
+  that run on: up to 1.6em counts where a piece of the row before it is
+  justified (`follows` in the pushes), and the words after the name —
+  ending at the margin — aren't "flush right" (`markAligned`). The row
+  is one sentence again: the name at full size, its last words on the
+  next line.
+  A list's mark set as a run of its own with its words a tab on —
+  "(a)", "(c)", spaces between as runs of their own — is parted from
+  its words (`cells`: the line's first run a mark, the next run of
+  words over 1.2em from the line's start): as one line with them, a
+  justified entry wasn't told as justified and came back ragged, the
+  tab one space wide.
+  Left: the signature line's "Date:" loses the two spaces before it
+  when its leader is made up again; a one-line sub-clause made longer
+  with the next entry right under it is narrowed (no room to wrap).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
