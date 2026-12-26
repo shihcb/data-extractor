@@ -1273,6 +1273,29 @@ Editing in the PDF editor:
   one run with every space widened by the same move is justified
   (`picturesOf`'s runs keep `js`; a subset's letter at code 32 isn't a
   space for this). The line ends where it did, to the hundredth.
+- A shop receipt (Chromium, 80mm wide, fixed-width print, prices at
+  the right, dashed rules: scratch `mkreceipt.mjs` → receipt.pdf) and a
+  slide (landscape, a big title, three columns of bullets, a footer of
+  three pieces: slide.pdf), ten replacements each: both right — the
+  centred shop name grows both ways, prices keep their right ends, the
+  footer's middle and right-hand pieces keep their places. (A bullet
+  of four words made longer is narrowed, not run on to its second
+  line: under five words isn't prose.)
+- Back on contract.pdf, two things put right:
+  a browser's justified line with no neighbour to be told by (a clause
+  of two lines; the words after a bold term at a clause's start) came
+  back ragged. Chromium sets such a line a run a word, each run with
+  its own space, every one the same bit further on than it would run
+  on; its ragged lines are one run. A line of such runs — three gaps
+  or more, each over 0.03em and alike to 15% — is justified (the
+  open's just-by-spacing pass). All five justified lines of the page
+  are told now (two were); the eighteen older files' counts as before.
+  And a clause's first line made longer was narrowed where it could
+  have sent words on to its last line: that line's room was measured
+  against the next clause's rows (close under it: "blocked") and came
+  out nought. A row's room in `takes` is to the edge the changed row's
+  paragraph has, when that's more. "…from time to time by agreement"
+  now runs "agreement in" on to the next line, both lines right.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

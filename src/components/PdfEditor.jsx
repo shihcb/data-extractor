@@ -2522,6 +2522,7 @@ export default function PdfEditor({ active }) {
         // (`Tw`), or, in a font this editor wrote — its words placed one
         // by one — four words or more a gap apart that's the same all
         // along and wider than the font's space by an eighth and more.
+        const plainGap = new Map();
         items.forEach((it) => {
           if ((it.just && !it.just.whole) || !it.pdf || it.pdf.angle || it.picture || it.added || !pictures?.runs) return;
           const words = it.str.trim().split(/\s+/).length;
@@ -2543,10 +2544,46 @@ export default function PdfEditor({ active }) {
             return;
           }
           if (on.length === 1 && (on[0].tw > 0.02 * it.pdf.size || on[0].js) && Math.abs(on[0].x - it.pdf.x) < 0.5) { it.just = { width: it.pdf.width, whole: true }; return; }
-          const space = info && !(info.spaceWidth > 0) && /-\d{3,}$/.test(info.name || '') ? info.spaceGuess : 0;
-          if (!space || on.length !== words || on.some(r => r.x1 === undefined || /\s/.test(r.t.trim()))) return;
+          // (a browser's justified line: a run a word, each with its own
+          // space, set a little further apart than they'd run on — by the
+          // same bit after every word. Its ragged lines are one run.)
+          {
+            const extra = on.slice(0, -1).map((r, k) => (/\s$/.test(r.t) && r.x1 !== undefined ? on[k + 1].x - r.x1 : null)).filter(v => v !== null);
+            if (extra.length >= 3 && extra.length >= words - 2) {
+              const lo = Math.min(...extra);
+              const hi = Math.max(...extra);
+              if (lo > 0.03 * it.pdf.size && hi - lo < Math.max(0.15 * hi, 0.15) && hi < it.pdf.size) { it.just = { width: it.pdf.width, whole: true }; return; }
+            }
+          }
+          let space = info && !(info.spaceWidth > 0) && /-\d{3,}$/.test(info.name || '') ? info.spaceGuess : 0;
+          if (on.length !== words || on.some(r => r.x1 === undefined || /\s/.test(r.t.trim()))) return;
           const gaps = on.slice(1).map((r, k) => (r.x - on[k].x1) / (on[k].h || 1));
           const mean = gaps.reduce((t, g) => t + g, 0) / gaps.length;
+          // (any font whose words the page places one by one — a browser's
+          // print: its plain space is the narrow end of the even gaps of
+          // all its lines (a ragged line's, a paragraph's last). A justified
+          // line with no neighbour to be told by — a clause of two lines,
+          // the words after a bold term at a clause's start — came back
+          // ragged once changed.)
+          if (!space && words >= 4) {
+            if (!plainGap.has(it.fontKey)) {
+              const means = [];
+              items.forEach((o) => {
+                if (o.fontKey !== it.fontKey || !o.pdf || o.pdf.angle) return;
+                const n = o.str.trim().split(/\s+/).length;
+                if (n < 3) return;
+                const rs = pictures.runs.filter(r => Math.abs(r.y - o.pdf.y) < 0.5 && r.x > o.pdf.x - 0.5 && r.x < o.pdf.x + o.pdf.width - 0.5 && (r.t || '').trim()).sort((a, b) => a.x - b.x);
+                if (rs.length !== n || rs.some(r => r.x1 === undefined || /\s/.test(r.t.trim()))) return;
+                const g = rs.slice(1).map((r, k) => r.x - rs[k].x1);
+                const m = g.reduce((t, v) => t + v, 0) / g.length;
+                if (Math.max(...g) - Math.min(...g) < Math.max(0.05 * m, 0.2) && m > 0.1 * o.pdf.size && m < 0.6 * o.pdf.size) means.push(m / o.pdf.size);
+              });
+              means.sort((a, b) => a - b);
+              plainGap.set(it.fontKey, means.length >= 3 ? means[Math.floor(means.length / 10)] : 0);
+            }
+            space = plainGap.get(it.fontKey);
+          }
+          if (!space) return;
           if (Math.max(...gaps) - Math.min(...gaps) < Math.max(0.05 * mean, 0.2) && mean > 1.12 * space * it.pdf.size && mean < 2 * it.pdf.size) it.just = { width: it.pdf.width, whole: true };
         });
         // In a column this editor saved once, a justified paragraph's lines
@@ -5638,7 +5675,11 @@ export default function PdfEditor({ active }) {
             const takes = (r, depth = 0) => {
               const em0 = r[0].pdf.size;
               const lower = rows.find(o => o !== r && r[0].pdf.y - o[0].pdf.y > 0.9 * em0 && r[0].pdf.y - o[0].pdf.y < 3.2 * em0 && Math.abs(o[0].pdf.x - r[0].pdf.x) < 3.5 * em0);
-              const slack = roomOf(r, edgeOf(r, lower)) - wide(r);
+              // (or to the edge its paragraph has — the changed row's: a
+              // clause's last line, with the next clause close under it,
+              // was measured against that clause's rows and "had no room",
+              // so the row over it was narrowed where it could send words on)
+              const slack = Math.max(roomOf(r, edgeOf(r, lower)), roomOf(r, col)) - wide(r);
               const on = depth < 60 ? under(r) : null;
               if (!on) {
                 const end = r[0].pdf.x + span(r);
