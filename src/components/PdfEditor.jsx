@@ -569,7 +569,10 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
         if (word && !/\s/.test(word) && item.str.endsWith(word) && document.fonts.check(face)) {
           const ctx = (itemsOf.canvas || (itemsOf.canvas = document.createElement('canvas'))).getContext('2d');
           ctx.font = face;
-          const real = last.x + (ctx.measureText(word).width / 100) * size - e;
+          // (as narrow as the page sets it — `Tz`: at full width a narrowed
+          // piece reached over the start of the next, which then no longer
+          // ran on from it and stayed behind when it moved)
+          const real = last.x + (ctx.measureText(word).width / 100) * size * (last.h || 1) - e;
           if (real > width * 1.02 && real < width * 1.3) width = real;
         }
         // (and its space: the font has none — as far as from one word's
@@ -3676,13 +3679,61 @@ export default function PdfEditor({ active }) {
         });
         const hard = Math.min(next ? next.pdf.x - 0.3 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - 0.25 * q.pdf.size, beside - 0.5 * q.pdf.size) - q.pdf.x - tail;
         const soft = next || wall !== null || Number.isFinite(beside) ? hard : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail, columnOf(q) + 0.05 * q.pdf.size - q.pdf.x - tail);
-        return { soft, hard };
+        return { soft, hard, tail };
       };
+      // A row of several pieces (a sentence's plain words, its bold ones,
+      // a link) too long for its room is narrowed as one: every piece by
+      // the same factor, to 75% at most, the gaps between them as they
+      // were. Fitted piece by piece — each to the room left by what
+      // follows it — the changed plain words stood narrow and small
+      // beside bold and italic ones at full width.
+      const rowFit = new Map(); // id → the factor
+      for (let i = 0; i < row.length; i++) {
+        if (follows(i) || !follows(i + 1)) continue;
+        let j = i;
+        while (follows(j + 1)) j++;
+        const chain = row.slice(i, j + 1);
+        const own = (q) => { const e = edits[q.id]; return e && e.text !== q.str ? e : null; };
+        if (!chain.some(own) || chain.some(q => (q.align && q.align !== 'left') || q.unfit || edits[q.id]?.style?.move || edits[q.id]?.style?.size)) continue;
+        try {
+          const nows = chain.map((q) => { const e = own(q); return e ? (e.text ? widthOf(styled(q, e.style), e.text) : 0) : q.pdf.width; });
+          const sum = nows.reduce((t, w) => t + w, 0);
+          const was = chain.reduce((t, q) => t + q.pdf.width, 0);
+          const gaps = chain[chain.length - 1].pdf.x + chain[chain.length - 1].pdf.width - chain[0].pdf.x - was;
+          const rooms = roomFor(i);
+          const total = rooms.soft + rooms.tail + chain[0].pdf.width - chain[0].pdf.width;
+          // (the room from the row's start: its first piece's, and what follows)
+          const room = Math.max(was, total - gaps);
+          if (sum > was + 0.5 && sum > room + 0.5) {
+            const factor = Math.max(0.75, room / sum);
+            // (still past the paper's edge, or the next thing on its line:
+            // all set smaller by one factor too, to 70% at most — and said
+            // when even that isn't enough)
+            const most = Math.max(was, rooms.hard + rooms.tail - gaps);
+            const smaller = sum * factor > most + 0.5 ? Math.max(0.7, most / (sum * factor)) : 1;
+            chain.forEach(q => rowFit.set(q.id, { factor, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0, over: sum * factor * smaller > most * 1.03 }));
+          }
+        } catch { /* (each piece's own fit, then) */ }
+      }
       row.forEach((q, i) => {
         const runsOn = follows(i);
         if (!runsOn) { by = 0; movers = []; }
         if (Math.abs(by) > 0.01) { out.set(q.id, by); fromMap.set(q.id, movers.slice()); }
         const edit = edits[q.id];
+        if (rowFit.has(q.id)) {
+          // (narrowed with its row: a piece with no change of its own is
+          // drawn as one pushed, where it stands if nothing moved it)
+          const { factor, size, over } = rowFit.get(q.id);
+          const changed = edit && edit.text !== q.str;
+          if (!out.has(q.id) && !changed) { out.set(q.id, 1e-6); fromMap.set(q.id, movers.slice()); }
+          try {
+            const now = changed ? (edit.text ? widthOf(styled(q, edit.style), edit.text) : 0) : q.pdf.width;
+            fitMap.set(q.id, { squeeze: factor, size, ...(over && changed ? { over: true } : null) });
+            by += now * factor * (size ? size / q.pdf.size : 1) - q.pdf.width;
+            movers.push(q);
+          } catch { /* (not measured: nothing moves) */ }
+          return;
+        }
         // (its own change moves what's after it — unless it was moved or
         // resized by hand, or is held by its right end or its middle)
         if (!edit || edit.text === q.str || edit.style?.move || edit.style?.size) return;

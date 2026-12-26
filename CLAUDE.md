@@ -953,17 +953,36 @@ Editing in the PDF editor:
   in its turn (the room it has left, and its last pieces in the font
   the row under *it* starts with), and never a comma or full stop
   alone: each row is narrowed by its own growth.
-  Left (RS): the narrowing falls on the changed pieces only — the fit
-  is each piece's, less what follows it — so a row's plain words stand
-  narrow beside its bold ones at full width: it should be the row's
-  (every piece of the chain by one factor, the pieces after moved up
-  by it; `pushedEdit` for the unchanged ones, the save's `written`
-  widths); (UL) the underline of a changed piece that's also pushed
-  along and narrowed is drawn from its old start, short of its words
-  ("The very underlined part of the very sentence": the rule starts
-  under "very"); a bold run's words in a justified row ("Revenue was
-  up", `Tw` on its run) drift 0.5–0.85pt on a same-width swap: three
-  words aren't told as justified (four are).
+  A row of several pieces too long for its room is fitted as one
+  (`rowFit` in the pushes: the chain of pieces that run on from one
+  another, when one of them changed and none is right-held, centred,
+  moved or resized): its pieces' widths as they are now against the
+  room from the row's start (`roomFor`'s soft room and `tail`) — every
+  piece narrowed by one factor, 75% at most, then all set smaller by
+  one factor, 70% at most, to stay on the paper (`over` said past
+  that), the gaps between them as they were; each piece after the first
+  moves up by what the ones before it lost. A piece with no change of
+  its own is drawn and saved as one pushed (`pushedEdit`: in `pushes`
+  even where nothing moved it), its fit its narrowing. Fitted piece by
+  piece — each to the room left by what follows it — the changed plain
+  words stood narrow and small beside bold and italic ones at full
+  width (rl9.pdf; chrome4's contact line made far too long: one even
+  row, on the paper).
+  And a narrowed piece in a font this editor wrote is measured as
+  narrow as it's set (`itemsOf`'s last-word measure × the run's `Tz`):
+  at full width it reached over the start of the next piece, which no
+  longer ran on from it — on the next save "for details." stayed
+  behind its link, its "for" under the cover.
+  Left (UL): rl9's underline is under some of the words of one line
+  (the row "The underlined part of the sentence matters most, and" is
+  one piece: `parts`): with the line's words changed it stays where it
+  was, the words moved on under it. To do: which words a part is under
+  (by the line's letters' widths), the same words in the new text (the
+  words matched old to new, in order), the rule / highlight drawn
+  under them as they stand now — on screen and in the save; a bold
+  run's words in a justified row ("Revenue was up", `Tw` on its run)
+  drift 0.5–0.85pt on a same-width swap: three words aren't told as
+  justified (four are).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
