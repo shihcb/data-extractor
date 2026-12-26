@@ -46,7 +46,11 @@ export function fontInfoOf(font, cssFamily = '') {
   // out in Times, a fifth narrower and smaller to the eye than the lines
   // around them; now in Merriweather. (Liberation Serif stays Times,
   // Helvetica's look-alikes Helvetica: they are those fonts' widths.)
-  const face = closestFace(style.base, !!style.bold, (ch) => {
+  // (by name where the design is known: Carlito — what LibreOffice writes
+  // for Word's Calibri — is Lato's letters at Calibri's widths; a heading
+  // given an "&" came out in Helvetica-Bold, wider and plainer than the
+  // headings beside it. Its subset is often too small to go by widths.)
+  const face = (/carlito|calibri/i.test(font.name || '') && 'lato') || closestFace(style.base, !!style.bold, (ch) => {
     const code = codeOf.get(ch);
     return code !== undefined && widths?.[code] > 0 ? widths[code] : 0;
   });

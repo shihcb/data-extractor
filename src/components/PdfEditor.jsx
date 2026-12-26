@@ -3739,6 +3739,11 @@ export default function PdfEditor({ active }) {
   // price beside it; a longer line at the margin ran off the page.
   const pushFrom = useRef(new Map());
   const fits = useRef(new Map());
+  // (a standard font is this editor's stand-in only among lines in the
+  // PDF's own fonts — its block has some: in a PDF set all in Helvetica,
+  // every line was "one this editor wrote", and a block's widest line
+  // never counted as its edge — a form's option made a little longer was
+  // narrowed with the row empty beside it)
   const pushes = useMemo(() => {
     const out = new Map();
     const fromMap = new Map();
@@ -3888,7 +3893,7 @@ export default function PdfEditor({ active }) {
             // (only a line this editor wrote: a list whose one long entry
             // is its only full line was held to its next longest)
             const longest = block.find(h => h.end === ends[0]);
-            const ours = !!longest && (longest.o.hscale < 0.99 || /-\d{3,}$/.test(doc.fonts?.[longest.o.fontKey]?.name || '') || !doc.fonts?.[longest.o.fontKey]?.family);
+            const ours = !!longest && (longest.o.hscale < 0.99 || /-\d{3,}$/.test(doc.fonts?.[longest.o.fontKey]?.name || '') || (!doc.fonts?.[longest.o.fontKey]?.family && block.some(h => doc.fonts?.[h.o.fontKey]?.family)));
             const end = ours && ends[0] - ends[1] > 1.5 * em ? ends[1] : ends[0];
             const left = Math.min(...block.map(h => h.o.pdf.x));
             if (block.filter(h => h.words >= 5 && h.end - left >= 0.85 * (end - left)).length < 2) return;
@@ -5595,7 +5600,7 @@ export default function PdfEditor({ active }) {
           const all = [...new Set([r, ...block])];
           const ends = all.map(o => o[0].pdf.x + span(o) - base).sort((a, b) => b - a);
           const longest = all.find(o => o[0].pdf.x + span(o) - base === ends[0]);
-          const ours = !!longest && longest.some(q => q.hscale < 0.99 || /-\d{3,}$/.test(doc.fonts?.[q.fontKey]?.name || '') || !doc.fonts?.[q.fontKey]?.family);
+          const ours = !!longest && longest.some(q => q.hscale < 0.99 || /-\d{3,}$/.test(doc.fonts?.[q.fontKey]?.name || '') || (!doc.fonts?.[q.fontKey]?.family && all.some(o => o.some(x => doc.fonts?.[x.fontKey]?.family))));
           const wide0 = ours && ends.length >= 3 && ends[0] - ends[1] > 1.5 * r[0].pdf.size ? ends[1] : ends[0];
           return { base, column: wide0, edge: base + wide0 };
         };
@@ -5637,6 +5642,12 @@ export default function PdfEditor({ active }) {
         // and so its own "column"; "Total due: …" made longer ran on into
         // the "Ref:" line under it)
         if (/^[^\s:]+(?: [^\s:]+){0,2}: /.test(b[0].str.trim())) return;
+        // (nor, when the row is its block's widest — its own "column": it
+        // is "full" and "wrapped by the page" whatever it is — into a line
+        // that starts with a capital or a figure: a form's options one
+        // under the other, an address. "Individual — £45 a year" made
+        // "£48.50" sent "year" down to start the "Joint — …" option.)
+        if (!row.some(q => q.just) && Math.abs(column - wide(row, q => q.str)) < 0.5 && !/^[^\p{L}\p{N}]*\p{Ll}/u.test(b[0].str.trim())) return;
         for (let n = 0; n < 60 && row && b; n++) {
           done.add(row);
           if (n) {

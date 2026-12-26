@@ -1296,6 +1296,28 @@ Editing in the PDF editor:
   out nought. A row's room in `takes` is to the edge the changed row's
   paragraph has, when that's more. "…from time to time by agreement"
   now runs "agreement in" on to the next line, both lines right.
+- A two-page report (python-docx → LibreOffice, scratch `mkrep2.py` →
+  rep2.pdf: a header and "Page N of 2" on both pages, headings in
+  Carlito, a justified summary, a grid of 29 rows) and a form drawn on
+  a canvas (`mkform.py` → form2.pdf: boxed values, an address box, three
+  options with tick boxes, a small table, small print), ten
+  replacements each. The header and footer change on both pages, the
+  boxed values are fitted inside their boxes, the amounts keep their
+  right ends. Put right:
+  a heading in Carlito (LibreOffice's Calibri) given an "&" was written
+  in Helvetica-Bold, wider and plainer than the headings beside it:
+  Carlito / Calibri take Lato as their stand-in by name (`fontInfoOf`;
+  the subset is often too small to go by widths);
+  a form's options one under the other: "Individual — £45 a year" made
+  "£48.50" sent "year" down to start the "Joint — …" option. A row
+  that is its block's widest — its own "column", so "full" and
+  "wrapped by the page" whatever it is — isn't run on into a line that
+  starts with a capital or a figure (`reflow`, not a justified row);
+  and that option was then narrowed with the row empty beside it: in a
+  PDF set all in Helvetica every line counted as "one this editor
+  wrote", so the block's longest line was never its edge — a standard
+  font is the editor's stand-in only where its block has lines in the
+  PDF's own fonts too (`columnOf`, `edgeOf`).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
