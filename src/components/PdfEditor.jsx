@@ -679,7 +679,10 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
     const bare = (t) => t.replace(/\d+/g, '#');
     const flush = items.some(b => b !== a && b.pdf && !b.pdf.angle && b.fontKey === a.fontKey && bare(b.str) !== bare(a.str) && b.str.trim().split(/\s+/).length >= 3
       && Math.abs(b.pdf.size - a.pdf.size) < 0.02 * a.pdf.size && Math.abs(b.pdf.y - a.pdf.y) > 0.5 && Math.abs(b.pdf.y - a.pdf.y) < 3.2 * a.pdf.size
-      && Math.abs(b.pdf.x - a.pdf.x) < 1 && Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 1.5);
+      && Math.abs(b.pdf.x - a.pdf.x) < 1 && Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75);
+    // (ending within three quarters of a point: at a point and a half two
+    // lines of a ragged block of four passed for flush by chance — spread
+    // to their old width once changed, and no longer re-broken as ragged)
     if (flush) a.just = { width: a.pdf.width, whole: true };
   });
   // A paragraph's first line, set in: justified when it's a row of its own
@@ -859,6 +862,10 @@ function markAligned(items, pageMid, walls = []) {
       if (row.length < 2) return;
       const first = row.reduce((m, b) => (b.pdf.x < m.pdf.x ? b : m));
       const end = a.pdf.x + a.pdf.width;
+      // (never a line of six words or more: the widest line of a block of
+      // prose beside another block reaches furthest right on the page —
+      // it grew leftwards into the gap between the two)
+      if (a.str.trim().split(/\s+/).length >= 6) return;
       if (first === a || row.some(b => b !== a && b.pdf.x + b.pdf.width > a.pdf.x - 2 * a.pdf.size)) return;
       // (or ending where the page's words reach furthest right, or past
       // it: a header's "Draft 3" at a right tab stop set outside the
@@ -3805,7 +3812,12 @@ export default function PdfEditor({ active }) {
         // closer than words that run on — and the columns' words were
         // mixed on the next change)
         const hard = Math.min(next ? next.pdf.x - 1 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - 0.25 * q.pdf.size, beside - 0.5 * q.pdf.size) - q.pdf.x - tail;
-        const soft = next || wall !== null || Number.isFinite(beside) ? hard : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail, columnOf(q) + 0.05 * q.pdf.size - q.pdf.x - tail);
+        // (its paragraph's edge counts with something beside it too — the
+        // next column, another block of prose: a block's last line made
+        // longer was narrowed out to an em from the block beside it, far
+        // past its own lines, where it had room to go on a second line)
+        const col = columnOf(q) + 0.05 * q.pdf.size - q.pdf.x - tail;
+        const soft = next || wall !== null || Number.isFinite(beside) ? Math.min(hard, col) : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail, col);
         return { soft, hard, tail };
       };
       // A row of several pieces (a sentence's plain words, its bold ones,

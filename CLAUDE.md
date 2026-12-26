@@ -1134,6 +1134,26 @@ Editing in the PDF editor:
   off, "city. The third" short in the third. They come back to the
   page's own line breaks now, word for word.
   chrome4's hyphenated words come back whole on other lines (fine).
+- The round trip's line breaks (scratch `rt.py <original> <saved>`:
+  `pdftotext -layout` of the two, line by line): lo2, rl4, chrome,
+  chrome2 come back line for line; lo, rl, rl7, word2, rl9 with a word
+  on the next line here and there (the column a saved ragged paragraph
+  shows is its widest line now: fine, the paragraphs even). Two blocks
+  of ragged prose side by side (rl8.pdf) came back wrong, three causes:
+  two of a block's four lines ended 1.1pt from each other and were
+  "justified by a neighbour" (now within 0.75pt: `itemsOf`'s flush
+  rule; rl7's list entries were taken so too); the widest line of the
+  right-hand block, reaching furthest right on the page, was a
+  "header's right-hand words", held by its right end (`markAligned`:
+  never a line of six words or more — four of word3.pdf's column lines
+  were held so too); and a line's room stopped at its paragraph's edge
+  only with nothing beside it (`roomFor`'s soft room: `columnOf` counts
+  beside another block or column too) — the left block's last line,
+  made longer, was narrowed out to an em from the right block where it
+  had room for a second line. Changed, both blocks re-break and wrap
+  inside their own width.
+  Left: the lines a wrap added stay lines of their own on the next
+  save (rl8's "after your region", "writing").
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
