@@ -696,6 +696,11 @@ function markAligned(items, pageMid) {
       if (Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75) rights++;
       if (Math.abs(b.pdf.x + b.pdf.width / 2 - mid) < 0.75) mids++;
     });
+    // (a justified line is flush both ways: held by its start, as a
+    // paragraph's line is — in a newsletter's last column, whose right
+    // edge more lines share than its left, they grew leftwards into the
+    // gutter and weren't run on)
+    if (a.just) return;
     if (rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
     // Centred: its middle lines up with other lines' middles and neither
     // end does with theirs — or, on its own, with the page's middle
@@ -4686,9 +4691,29 @@ export default function PdfEditor({ active }) {
       const under = (row) => {
         const l = row[row.length - 1];
         const em = l.pdf.size;
-        const b = rows.find(r => r !== row && r[0].fontKey === l.fontKey && Math.abs(r[0].pdf.size - em) < 0.02 * em
+        let b = rows.find(r => r !== row && r[0].fontKey === l.fontKey && Math.abs(r[0].pdf.size - em) < 0.02 * em
           && l.pdf.y - r[0].pdf.y > 0.9 * em && l.pdf.y - r[0].pdf.y < 1.7 * em
           && row[0].pdf.x - r[0].pdf.x > -1 && row[0].pdf.x - r[0].pdf.x < 3 * em);
+        // A column's last line runs on to the top of the next column: a
+        // full line, not ended by a full stop, with nothing under it; the
+        // nearest row to its right that starts level with its own column's
+        // top, about as wide, in its font. (It was narrowed and set
+        // smaller, with nowhere to send its words.)
+        if (!b && !/[.!?:]$/.test(l.str.trim())) {
+          const like = (r, o) => r[0].fontKey === o[0].fontKey && Math.abs(r[0].pdf.size - o[0].pdf.size) < 0.02 * em;
+          let top = row;
+          for (let n = 0; n < 200; n++) {
+            const up = rows.find(r => r !== top && like(r, top) && r[0].pdf.y - top[0].pdf.y > 0.9 * em && r[0].pdf.y - top[0].pdf.y < 1.7 * em && Math.abs(r[0].pdf.x - top[0].pdf.x) < 3 * em);
+            if (!up) break;
+            top = up;
+          }
+          const wide0 = span(top);
+          if (top !== row && span(row) > 0.85 * wide0) {
+            b = rows.filter(r => like(r, row) && r[0].pdf.x > row[0].pdf.x + span(row) && r[0].pdf.x < row[0].pdf.x + span(row) + 0.5 * wide0
+              && Math.abs(r[0].pdf.y - top[0].pdf.y) < 0.5 * em && Math.abs(span(r) - wide0) < 0.3 * wide0)
+              .sort((p, q) => p[0].pdf.x - q[0].pdf.x)[0];
+          }
+        }
         if (!b || fixed(l) || fixed(b[0])) return null;
         // (a sentence going on, not a list's next entry or a new paragraph:
         // a line starting with a capital after one ended by a full stop, a
@@ -4709,6 +4734,11 @@ export default function PdfEditor({ active }) {
         // (the column: as wide as the wider of the two; and a full line)
         const column = Math.max(span(row), span(b));
         if (span(row) < 0.9 * column || !broken(row, b, column)) return;
+        // (a line of prose: five words or more, unless it's justified — an
+        // address's lines, one under the other and about as long, passed
+        // for a paragraph: the widest of them is its own "column", and
+        // "Acme Trading Ltd" made longer ran on into the street's line)
+        if (!row.some(q => q.just) && row.reduce((n, q) => n + q.str.trim().split(/\s+/).length, 0) < 5) return;
         for (let n = 0; n < 60 && row && b; n++) {
           done.add(row);
           const l = row[row.length - 1];

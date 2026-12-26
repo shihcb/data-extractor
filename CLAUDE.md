@@ -555,6 +555,24 @@ Editing in the PDF editor:
   it, and stayed behind when the link moved: a gap of 40pt on the second
   save (`e12.mjs chrome.pdf`, read with `pdftotext`). Not the whole
   line's words: the written font has no space to measure.
+- Saved files are checked word by word (scratch `gaps.py <saved>
+  <original>`: `pdftotext -bbox`'s words row by row, flagging two that
+  overlap or stand 0.75–3 heights apart where the original's didn't):
+  the editor's own text hides a gap or an overlap. Run over every test
+  PDF after "the" → "the very" and "and" → "&" everywhere. What it and
+  the pictures showed, now put right:
+  an address's lines (one under the other, about as long) passed for a
+  paragraph — the widest is its own "column" — and "Acme Trading Ltd"
+  made longer ran on into the street's line: a row not justified must
+  have five words or more to start a re-break. A justified line is never
+  taken for flush right (`markAligned`): in a newsletter's last column,
+  whose right edge more lines share than its left, they grew leftwards
+  into the gutter and weren't run on. And a column's last line runs on
+  to the top of the next column (`under`: a full line not ended by a
+  full stop with nothing under it; the nearest row to its right that
+  starts level with its own column's top, about as wide, in its font):
+  three columns re-break as one story. The story's very last line, with
+  no room under it, is narrowed and runs over as before.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
