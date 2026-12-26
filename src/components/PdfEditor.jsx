@@ -4925,6 +4925,13 @@ export default function PdfEditor({ active }) {
   // line's indent back) in its font, a line's depth down. Each line it
   // touches is a change like any other, in the same undo step.
   const reflow = (next, was) => {
+    // One typeface: the same font, or the PDF's own and the copy of it
+    // this editor wrote on an earlier save ("BAAAAA+DejaVuSerif",
+    // "DejaVuSerif-205"). A saved file's paragraph is in both — the lines
+    // that save changed in the copy — and its words went neither up nor
+    // down past a line in the other.
+    const faceOf = (key) => String(doc.fonts?.[key]?.name || key).replace(/^[A-Z]{6}\+/, '').replace(/-\d{3,}$/, '').toLowerCase();
+    const kin = (a, b) => a === b || faceOf(a) === faceOf(b);
     if (!doc) return;
     const natural = (q, text) => {
       if (!text) return 0;
@@ -4982,7 +4989,7 @@ export default function PdfEditor({ active }) {
       const blockOf = (r) => {
         // (in its font: any piece of either — a row that starts with a bold
         // run is still the paragraph's)
-        const near = (o, q, way) => o !== q && (o.some(x => x.fontKey === q[0].fontKey) || q.some(x => x.fontKey === o[0].fontKey)) && Math.abs(o[0].pdf.x - q[0].pdf.x) < 3.5 * q[0].pdf.size
+        const near = (o, q, way) => o !== q && (o.some(x => kin(x.fontKey, q[0].fontKey)) || q.some(x => kin(x.fontKey, o[0].fontKey))) && Math.abs(o[0].pdf.x - q[0].pdf.x) < 3.5 * q[0].pdf.size
           && way * (o[0].pdf.y - q[0].pdf.y) > 0.9 * q[0].pdf.size && way * (o[0].pdf.y - q[0].pdf.y) < 1.7 * q[0].pdf.size;
         const block = [r];
         [1, -1].forEach((way) => {
@@ -5001,7 +5008,7 @@ export default function PdfEditor({ active }) {
         const em = l.pdf.size;
         // (set in or out by up to three ems: a paragraph's first line, a
         // numbered entry's lines after its first)
-        let b = rows.find(r => r !== row && r[0].fontKey === l.fontKey && Math.abs(r[0].pdf.size - em) < 0.02 * em
+        let b = rows.find(r => r !== row && kin(r[0].fontKey, l.fontKey) && Math.abs(r[0].pdf.size - em) < 0.02 * em
           && l.pdf.y - r[0].pdf.y > 0.9 * em && l.pdf.y - r[0].pdf.y < 1.7 * em
           && Math.abs(row[0].pdf.x - r[0].pdf.x) < 3 * em);
         // (nor the next paragraph: further down than the lines of either
@@ -5010,7 +5017,7 @@ export default function PdfEditor({ active }) {
         // numbered list a paragraph's space under it)
         if (b) {
           const pitchOf = (r, way) => {
-            const o = rows.find(x => x !== r && x !== row && x !== b && x[0].fontKey === r[0].fontKey && Math.abs(x[0].pdf.size - em) < 0.02 * em
+            const o = rows.find(x => x !== r && x !== row && x !== b && kin(x[0].fontKey, r[0].fontKey) && Math.abs(x[0].pdf.size - em) < 0.02 * em
               && way * (x[0].pdf.y - r[0].pdf.y) > 0.9 * em && way * (x[0].pdf.y - r[0].pdf.y) < 1.7 * em && Math.abs(x[0].pdf.x - r[0].pdf.x) < 3 * em);
             return o ? Math.abs(o[0].pdf.y - r[0].pdf.y) : Infinity;
           };
@@ -5027,7 +5034,7 @@ export default function PdfEditor({ active }) {
         // top, about as wide, in its font. (It was narrowed and set
         // smaller, with nowhere to send its words.)
         if (!b && !/[.!?:]$/.test(l.str.trim())) {
-          const like = (r, o) => r[0].fontKey === o[0].fontKey && Math.abs(r[0].pdf.size - o[0].pdf.size) < 0.02 * em;
+          const like = (r, o) => kin(r[0].fontKey, o[0].fontKey) && Math.abs(r[0].pdf.size - o[0].pdf.size) < 0.02 * em;
           let top = row;
           for (let n = 0; n < 200; n++) {
             const up = rows.find(r => r !== top && like(r, top) && r[0].pdf.y - top[0].pdf.y > 0.9 * em && r[0].pdf.y - top[0].pdf.y < 1.7 * em && Math.abs(r[0].pdf.x - top[0].pdf.x) < 3 * em);
@@ -5059,7 +5066,11 @@ export default function PdfEditor({ active }) {
       // (wrapped by the page: the row under it couldn't have started on it
       // — its first word wouldn't have fitted in the column; a justified
       // line is wrapped by its nature: its spaces are stretched)
-      const broken = (row, b, column) => row.some(q => q.just) || wide(row, q => q.str) + natural(b[0], ` ${b[0].str.trim().split(/\s+/)[0]}`) > column;
+      // (or set wider than its words are — its spaces stretched, though no
+      // line near it ends where it does to say it's justified: a first
+      // line this editor wrote justified on an earlier save)
+      const broken = (row, b, column) => row.some(q => q.just) || span(row) > wide(row, q => q.str) * 1.04
+        || wide(row, q => q.str) + natural(b[0], ` ${b[0].str.trim().split(/\s+/)[0]}`) > column;
       const done = new Set();
       touched.sort((a, b) => b.pdf.y - a.pdf.y).forEach((first) => {
         let row = rowOf.get(first.id);
@@ -5089,10 +5100,17 @@ export default function PdfEditor({ active }) {
           const wide0 = ends.length >= 3 && ends[0] - ends[1] > 1.5 * r[0].pdf.size ? ends[1] : ends[0];
           return { base, column: wide0, edge: base + wide0 };
         };
-        const full = (r, e) => r[0].pdf.x + span(r) >= e.base + 0.85 * e.column;
+        // (or a line this editor left short on an earlier save — in a font
+        // it wrote — whose sentence goes on in the row under it: no full
+        // stop at its end, a small letter next. Its words made shorter
+        // again, "city. The third" stayed alone in the middle of a column.)
+        const leftShort = (r, u) => !!u && /-\d{3,}$/.test(doc.fonts?.[r[r.length - 1].fontKey]?.name || '') && !/[.!?:;]$/.test(r[r.length - 1].str.trim())
+          && /^\p{Ll}/u.test(u[0].str.trim()) && r[0].pdf.x + span(r) >= e0(r, u).base + 0.6 * e0(r, u).column;
+        const e0 = (r, u) => edgeOf(r, u);
+        const full = (r, e, u) => r[0].pdf.x + span(r) >= e.base + 0.85 * e.column || leftShort(r, u);
         let col = edgeOf(row, b);
         let column = col.edge - row[0].pdf.x;
-        if (!full(row, col) || !broken(row, b, column)) return;
+        if (!full(row, col, b) || !broken(row, b, column)) return;
         // (a line of prose: five words or more, unless it's justified — an
         // address's lines, one under the other and about as long, passed
         // for a paragraph: the widest of them is its own "column", and
@@ -5103,7 +5121,7 @@ export default function PdfEditor({ active }) {
           if (n) {
             col = edgeOf(row, b);
             column = col.edge - row[0].pdf.x;
-            if (!full(row, col)) return;
+            if (!full(row, col, b)) return;
           }
           const l = row[row.length - 1];
           const f = b[0];

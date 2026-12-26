@@ -831,6 +831,23 @@ Editing in the PDF editor:
   made short it's one line again at full size.
   The preview server for the checks is started per command now
   (scratch `t/srv.sh '<commands>'`: it ends with them).
+- A saved file's paragraph, changed again (word.pdf's, "the" → "the
+  very" saved, then "very" taken out): it breaks as the original did
+  again. In `reflow`: the PDF's own font and this editor's copy of it
+  are one typeface (`kin`: the names less the subset tag and the
+  copy's -digits) — the lines an earlier save changed are in the copy,
+  the rest in the PDF's own, and words went neither up nor down past a
+  line in the other; a row set wider than its words are (4% and more)
+  is wrapped by the page (`broken`) — a first line this editor wrote
+  justified isn't told as justified when no line near it ends where it
+  does, and by its words alone the row under it "would have fitted";
+  a line in a written font left short on an earlier save, its sentence
+  going on in the row under it (no full stop, a small letter next), is
+  not a paragraph's last line (`full`'s `leftShort`).
+  Left: such a paragraph's lines are written ragged the second time (a
+  justified line is only known by a neighbour ending where it does).
+  Screen against save on files saved once (chrome.pdf's, word.pdf's):
+  every changed line within 2pt but one (2.5pt).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
