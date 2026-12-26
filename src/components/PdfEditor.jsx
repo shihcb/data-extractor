@@ -701,6 +701,10 @@ function markAligned(items, pageMid) {
     // edge more lines share than its left, they grew leftwards into the
     // gutter and weren't run on)
     if (a.just) return;
+    // (nor a line of prose — six words or more: a justified paragraph's
+    // first line, set in, shares its right end with the lines under it and
+    // its start with none: it grew leftwards, out past the margin)
+    if (a.str.trim().split(/\s+/).length >= 6) return;
     if (rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
     // Centred: its middle lines up with other lines' middles and neither
     // end does with theirs — or, on its own, with the page's middle
@@ -4773,9 +4777,39 @@ export default function PdfEditor({ active }) {
         if (!row || done.has(row)) return;
         let b = under(row);
         if (!b) return;
-        // (the column: as wide as the wider of the two; and a full line)
-        const column = Math.max(span(row), span(b));
-        if (span(row) < 0.9 * column || !broken(row, b, column)) return;
+        // The column: from where the paragraph's lines start (the row
+        // under it: its own first line may be set in) to as far as the
+        // widest row starting there reaches, in its font — two ragged
+        // lines alone don't say how wide their column is. A row's room is
+        // from its own start to that edge; a full line reaches 85% of the
+        // way across (a paragraph's last line doesn't: nothing runs on
+        // from it, nor up into it — a list's entry took the next one's
+        // words, a paragraph the next paragraph's).
+        const sameColumn = (r, o) => Math.abs(r[0].pdf.x - o[0].pdf.x) < 3.5 * o[0].pdf.size;
+        const edgeOf = (r, under0) => {
+          const base = under0 && sameColumn(under0, r) ? under0[0].pdf.x : r[0].pdf.x;
+          // (the rows of its own block: one under another a line's depth
+          // apart — a contents line further down the page starts at the
+          // same margin and runs right across it)
+          const near = (o, q, way) => o !== q && o[0].fontKey === q[0].fontKey && Math.abs(o[0].pdf.x - q[0].pdf.x) < 3.5 * q[0].pdf.size
+            && way * (o[0].pdf.y - q[0].pdf.y) > 0.9 * q[0].pdf.size && way * (o[0].pdf.y - q[0].pdf.y) < 1.7 * q[0].pdf.size;
+          const block = [r];
+          [1, -1].forEach((way) => {
+            let at = r;
+            for (let k = 0; k < 80; k++) {
+              const o = rows.find(x => near(x, at, way));
+              if (!o) break;
+              block.push(o);
+              at = o;
+            }
+          });
+          const wide0 = Math.max(span(r) + r[0].pdf.x - base, ...block.filter(o => Math.abs(o[0].pdf.x - base) < 1).map(span));
+          return { base, column: wide0, edge: base + wide0 };
+        };
+        const full = (r, e) => r[0].pdf.x + span(r) >= e.base + 0.85 * e.column;
+        let col = edgeOf(row, b);
+        let column = col.edge - row[0].pdf.x;
+        if (!full(row, col) || !broken(row, b, column)) return;
         // (a line of prose: five words or more, unless it's justified — an
         // address's lines, one under the other and about as long, passed
         // for a paragraph: the widest of them is its own "column", and
@@ -4783,6 +4817,11 @@ export default function PdfEditor({ active }) {
         if (!row.some(q => q.just) && row.reduce((n, q) => n + q.str.trim().split(/\s+/).length, 0) < 5) return;
         for (let n = 0; n < 60 && row && b; n++) {
           done.add(row);
+          if (n) {
+            col = edgeOf(row, b);
+            column = col.edge - row[0].pdf.x;
+            if (!full(row, col)) return;
+          }
           const l = row[row.length - 1];
           const f = b[0];
           const text = cur(l).trim();
@@ -4801,7 +4840,7 @@ export default function PdfEditor({ active }) {
             // whole again: joined to its other half, the hyphen gone)
             const moved = words.slice(keep).join(' ');
             putText(next, f, !rest ? moved : BREAK.test(moved) && /^\p{Ll}/u.test(rest) ? moved.slice(0, -1) + rest : `${moved} ${rest}`);
-          } else {
+          } else if (wide(row) < wide(row, q => q.str) - 0.5) {
             // Made shorter: words come up from the row under it while they
             // fit, and that row takes from the next, to the paragraph's end
             // (its first piece keeps a word while others follow it)
@@ -4814,7 +4853,7 @@ export default function PdfEditor({ active }) {
             if (!took) return;
             putText(next, l, line);
             putText(next, f, below.slice(took).join(' '));
-          }
+          } else return;
           row = b;
           b = under(row);
         }

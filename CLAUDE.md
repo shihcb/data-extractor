@@ -609,6 +609,30 @@ Editing in the PDF editor:
   line over the first, when there's one within 0.9–1.7 × the size; `step`
   in the fit), else 1.2 × the size: at 1.2 a 14pt paragraph's wrapped
   lines stood 13.2pt apart.
+- A Word-like document (python-docx → LibreOffice: scratch `mkdocx.py`
+  → word.pdf: paragraphs with a first-line indent, justified and ragged,
+  a bold run, bullets, tab stops, a header and footer), stressed. What it
+  showed, now put right:
+  a line of six words or more is never taken for flush right
+  (`markAligned`): a justified paragraph's first line, set in, shares
+  its right end with the lines under it and its start with none — it
+  grew leftwards, out past the margin, and wasn't run on;
+  the column a paragraph re-breaks to runs from where its lines start
+  (the row under the changed one: a first line may be set in) to as far
+  as the widest row of its own block reaches (`edgeOf`: rows one under
+  another a line's depth apart, starting at that margin) — by the wider
+  of two ragged lines alone, a ragged paragraph was re-broken too narrow
+  or not at all; a row's room is from its own start to that edge;
+  a paragraph's last line (not reaching 85% of the way across: `full`)
+  neither sends its words on nor takes any up, and a row that was only
+  given words doesn't take more up from the next — a bullet's entry
+  took the next entry's words, since nothing but its being short tells a
+  list's entries apart when they end without a full stop.
+  Left: a row whose last piece has given all its words and is still too
+  long (plain words before a bold run: they can't go down into the bold
+  piece under it) is narrowed, as before.
+  (The scripts' find button is `button[aria-label^="Find"]`: `*="ind"`
+  hit a line reading "findings".)
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
