@@ -657,6 +657,13 @@ Editing in the PDF editor:
   the word before it, so a row ending in one keeps its words (narrowed)
   — as a row of its own it was left behind after another word ("…the
   very¹" for "…another year.¹").
+- More typefaces are known for serifs by name (`pickStandard`'s `SERIF`:
+  Caladea — what LibreOffice writes for Word's Cambria —, Gelasio,
+  Libertine, Bookman, Goudy, Crimson, Computer Modern's cmr…): a
+  document from Word had its changed lines, when they needed a letter
+  the subset hasn't ("&"), written in Helvetica among serif text.
+  Left: at the narrowing's floor such a stand-in line's words come out a
+  few points wider than its box (and over a footnote's mark at its end).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

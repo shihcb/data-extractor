@@ -100,7 +100,9 @@ export function pickStandard(name = '', family = '', flags = {}) {
   // (by its own name first: a font this editor wrote into a PDF comes back
   // from pdf.js as "sans-serif" whatever it is — "DejaVuSerif-5845" was
   // taken for Helvetica, and words changed a second time came out sans)
-  const SERIF = /serif|times|georgia|garamond|roman|cambria|minion|baskerville|palatino|book ?antiqua|caslon|bodoni|didot|charter|merriweather|playfair|lora|century|constantia|sabon|utopia|tinos/;
+  const SERIF = /serif|times|georgia|garamond|roman|cambria|minion|baskerville|palatino|book ?antiqua|caslon|bodoni|didot|charter|merriweather|playfair|lora|century|constantia|sabon|utopia|tinos|caladea|gelasio|libertin|bookman|goudy|perpetua|rockwell|crimson|cormorant|spectral|alegreya|vollkorn|cardo|plantin|sitka|stix|antiqua|mincho|^cmr\d|\+cmr\d|lmroman/;
+  // (Caladea is what LibreOffice writes for Cambria — a document from Word
+  // through pandoc: its changed lines came out in Helvetica)
   const serifByName = !/sans/.test(own) && SERIF.test(own);
   const bold = !!flags.bold || /\b(bold|black|heavy|semi ?bold|demi ?bold|extra ?bold|ultra ?bold|bd|w[6-9])\b/.test(n);
   const italic = !!flags.italic || /\b(italic|oblique|slanted|it)\b/.test(n);
