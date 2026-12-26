@@ -948,6 +948,37 @@ function markAligned(items, pageMid, walls = []) {
       group.forEach((b) => { delete b.align; b.rowMid = id; });
     });
   }
+  // A row of several pieces set flush right — an invoice's "No." and its
+  // number in bold, under the word INVOICE: it ends where two and more
+  // right-held lines end, starts right of the page's middle, and nothing
+  // else starts where it does. Held by its right end as one (`rowEnd`:
+  // the pushes move each piece left by what it and the pieces after it
+  // grew) — the number, made longer, ran out past the margin.
+  if (pageMid !== undefined) {
+    const seen = new Set();
+    [...lines].sort((p, q) => p.pdf.x - q.pdf.x).forEach((a) => {
+      if (seen.has(a) || a.rowMid) return;
+      const group = [a];
+      let more = true;
+      while (more) {
+        more = false;
+        const last = group[group.length - 1];
+        const next = lines.filter(b => !group.includes(b) && !seen.has(b) && !b.rowMid && Math.abs(b.pdf.y - a.pdf.y) < 0.6 * Math.max(a.pdf.size, b.pdf.size)
+          && b.pdf.x - last.pdf.x - last.pdf.width > -0.15 * a.pdf.size && b.pdf.x - last.pdf.x - last.pdf.width < 0.6 * a.pdf.size).sort((p, q) => p.pdf.x - q.pdf.x)[0];
+        if (next) { group.push(next); more = true; }
+      }
+      group.forEach(b => seen.add(b));
+      if (group.length < 2 || group.some(b => b.just || LEADS.test(b.str))) return;
+      const x0 = group[0].pdf.x;
+      const end = group[group.length - 1].pdf.x + group[group.length - 1].pdf.width;
+      if (x0 < pageMid || group.reduce((n, b) => n + b.str.trim().split(/\s+/).length, 0) > 8) return;
+      if (lines.filter(b => !group.includes(b) && b.align === 'right' && Math.abs(b.pdf.x + b.pdf.width - end) < 0.75).length < 2) return;
+      // (near it: a table's cell further down the page may start there by chance)
+      if (lines.some(b => !group.includes(b) && Math.abs(b.pdf.x - x0) < 1 && Math.abs(b.pdf.y - a.pdf.y) < 4 * a.pdf.size)) return;
+      const id = group[0].id;
+      group.forEach((b) => { delete b.align; b.rowEnd = id; });
+    });
+  }
 
   if (pageMid !== undefined) {
     lines.forEach((a) => {
@@ -4117,7 +4148,7 @@ export default function PdfEditor({ active }) {
         while (follows(j + 1)) j++;
         const chain = row.slice(i, j + 1);
         const own = (q) => { const e = edits[q.id]; return e && e.text !== q.str ? e : null; };
-        if (!chain.some(own) || chain.some(q => q.rowMid || (q.align && q.align !== 'left') || edits[q.id]?.style?.move || edits[q.id]?.style?.size)) continue;
+        if (!chain.some(own) || chain.some(q => q.rowMid || q.rowEnd || (q.align && q.align !== 'left') || edits[q.id]?.style?.move || edits[q.id]?.style?.size)) continue;
         // (a row an earlier save narrowed as one — every piece of it by one
         // `Tz` — goes back as one when its words fit at full width again:
         // piece by piece only its last did, and "though the delay in the
@@ -4204,7 +4235,17 @@ export default function PdfEditor({ active }) {
         // (a centred row of pieces is held by its middle: each piece by
         // what those before it grew, less half of what the whole row did)
         if (labelPush.has(q.id)) out.set(q.id, labelPush.get(q.id));
-        if (q.rowMid) {
+        if (q.rowEnd) {
+          by = 0;
+          movers = [];
+          try {
+            const mates = row.filter(o => o.rowEnd === q.rowEnd).sort((m, n) => m.pdf.x - n.pdf.x);
+            const grew = mates.map((o) => { const e = edits[o.id]; return e && !e.style && e.text !== o.str ? widthOf(o, e.text) - widthOf(o, o.str) : 0; });
+            const at = mates.indexOf(q);
+            const shift = -grew.slice(at).reduce((t, v) => t + v, 0);
+            if (Math.abs(shift) > 0.01) out.set(q.id, shift);
+          } catch { /* (stays) */ }
+        } else         if (q.rowMid) {
           by = 0;
           movers = [];
           try {
@@ -4340,7 +4381,7 @@ export default function PdfEditor({ active }) {
           const held = Math.min(was, q.pdf.width);
           const room = Math.max(held, rooms.soft - by);
           // (a centred row's piece makes its own room: the row moves apart)
-          if (now > was && now > room + 0.5 && !q.rowMid && !labelFree.has(q.id)) {
+          if (now > was && now > room + 0.5 && !q.rowMid && !q.rowEnd && !labelFree.has(q.id)) {
             const squeeze = Math.max(0.75, room / now);
             const most = Math.max(held, rooms.hard - by);
             const smaller = now * squeeze > most + 0.5 ? Math.max(0.7, most / (now * squeeze)) : 1;
@@ -6152,7 +6193,7 @@ export default function PdfEditor({ active }) {
   useEffect(() => {
     window.__pdfEditorLines = () => (docRef.current ? docRef.current.pages.flatMap(p => p.items.map(q => ({
       str: q.str, page: p.num, font: q.font, fontKey: q.fontKey, own: !!docRef.current.fonts?.[q.fontKey]?.family, fontName: docRef.current.fonts?.[q.fontKey]?.name, space: docRef.current.fonts?.[q.fontKey]?.spaceWidth, guess: docRef.current.fonts?.[q.fontKey]?.spaceGuess, pdf: q.pdf, ink: q.ink, align: q.align,
-      rule: q.rule ? [q.rule.x0, q.rule.x1, q.rule.y] : undefined, struck: !!q.struck, parts: q.parts?.length, just: q.just ? (q.just.whole ? 'whole' : 'words') : undefined, hscale: q.hscale,
+      rule: q.rule ? [q.rule.x0, q.rule.x1, q.rule.y] : undefined, struck: !!q.struck, parts: q.parts?.length, just: q.just ? (q.just.whole ? 'whole' : 'words') : undefined, hscale: q.hscale, rowMid: q.rowMid, rowEnd: q.rowEnd,
     }))) : []);
     return () => { delete window.__pdfEditorLines; };
   }, []);

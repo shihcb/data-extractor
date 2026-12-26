@@ -1529,6 +1529,22 @@ Editing in the PDF editor:
   A leader's dots are left as they are when the words before them
   change by under 0.6pt (a same-width swap lost dots to the 0.35em
   spare).
+- An invoice as an accounting app prints it (Chromium, scratch
+  `mkinv2.mjs` → inv2.pdf: a logo, INVOICE and its number at the right,
+  bill-to / ship-to blocks side by side, a table whose descriptions
+  wrap, tax lines, a bank-details box), ten replacements: the blocks,
+  the table's amounts, the wrapped description and the totals come out
+  right. Put right: "No." and the invoice's number in bold, a row of
+  two pieces set flush right under INVOICE — the number, made longer,
+  ran out past the margin (a piece that runs on is never "right-held").
+  A row of several pieces that ends where two and more right-held lines
+  end, starts right of the page's middle and has no line starting where
+  it does within four lines is held by its right end as one
+  (`markAligned` marks them `rowEnd`: pieces under 0.6em apart, eight
+  words at most; the pushes move each piece left by what it and the
+  pieces after it grew; not fitted to "its room"). The row ends where
+  it did (559.0 for 558.7). `__pdfEditorLines()` gives `rowMid` /
+  `rowEnd`.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
