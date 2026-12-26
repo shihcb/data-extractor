@@ -765,6 +765,22 @@ Editing in the PDF editor:
   `__pdfEditorLines()` gives `just` and `hscale` too.
   Left (BD): the words before a bold run that wraps can't go down in
   front of it — the row is narrowed (inside its paragraph now).
+- Three saves, the rest (word2.pdf: "the" → "the very", " very" taken
+  out, "quarter" → "three months"; lo3.pdf's cells made long and short
+  again). Put right: a row doesn't run on into, or take words up from,
+  the next paragraph (`under`: the row under it is further down than
+  the lines of either are from one another, by an eighth and more) — a
+  block quote's last line, full width once an earlier save had made it
+  long, took "Finish the" out of the numbered list a paragraph's space
+  below it, and on the next save ran on into it.
+  Left (UF): a line narrowed and set smaller to fit long words (a narrow
+  cell's "Fragile and very heavy goods": 7.5pt at 75% beside 11pt
+  neighbours) stays so when it's opened again from the saved file and
+  made short — the file doesn't say what it was. To undo: tell such a
+  line as it's read (a `Tz` of 0.75–0.99 in a font this editor writes;
+  smaller than the rest of its row) and fit its new words from the
+  row's size at full width — every fitting path (`now > was`) and the
+  room's floor (`held`) go by the line as it is on the page.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

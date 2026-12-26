@@ -4943,6 +4943,19 @@ export default function PdfEditor({ active }) {
         let b = rows.find(r => r !== row && r[0].fontKey === l.fontKey && Math.abs(r[0].pdf.size - em) < 0.02 * em
           && l.pdf.y - r[0].pdf.y > 0.9 * em && l.pdf.y - r[0].pdf.y < 1.7 * em
           && Math.abs(row[0].pdf.x - r[0].pdf.x) < 3 * em);
+        // (nor the next paragraph: further down than the lines of either
+        // are from one another — a block quote's last line, made full
+        // width by an earlier save, took "Finish the" up out of the
+        // numbered list a paragraph's space under it)
+        if (b) {
+          const pitchOf = (r, way) => {
+            const o = rows.find(x => x !== r && x !== row && x !== b && x[0].fontKey === r[0].fontKey && Math.abs(x[0].pdf.size - em) < 0.02 * em
+              && way * (x[0].pdf.y - r[0].pdf.y) > 0.9 * em && way * (x[0].pdf.y - r[0].pdf.y) < 1.7 * em && Math.abs(x[0].pdf.x - r[0].pdf.x) < 3 * em);
+            return o ? Math.abs(o[0].pdf.y - r[0].pdf.y) : Infinity;
+          };
+          const pitch = Math.min(pitchOf(row, 1), pitchOf(b, -1));
+          if (l.pdf.y - b[0].pdf.y > 1.12 * pitch) b = undefined;
+        }
         // (not a table's cell: something else stands on its line, further
         // along and under this row — a list's last entry ran on into the
         // heading row of the table under it)
