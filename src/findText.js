@@ -112,8 +112,13 @@ export function findIn(text, query, { ocr = false, whole = false, loose = false 
     // (a number's thousands are part of it: "250" isn't whole in "1,250")
     const numBefore = DIGIT.test(q[0]) && THOUSANDS.test(text[a - 1] || '') && DIGIT.test(text[a - 2] || '');
     const numAfter = DIGIT.test(q[q.length - 1]) && THOUSANDS.test(text[b] || '') && /^\d{3}(?!\d)/.test(text.slice(b + 1));
-    const inside = whole && ((a > 0 && WORD_CHAR.test(text[a - 1]) && WORD_CHAR.test(q[0])) || numBefore || numAfter
-      || (b < text.length && WORD_CHAR.test(text[b]) && WORD_CHAR.test(q[q.length - 1])));
+    // (a space typed first or last asks for a word's edge on that side:
+    // " very" isn't in "delivery" — the space was dropped in the
+    // comparing, and "very" taken out of the middle of words)
+    const edged = (/^\s/.test(query) && a > 0 && WORD_CHAR.test(text[a - 1]) && WORD_CHAR.test(q[0]))
+      || (/\s$/.test(query) && b < text.length && WORD_CHAR.test(text[b]) && WORD_CHAR.test(q[q.length - 1]));
+    const inside = edged || (whole && ((a > 0 && WORD_CHAR.test(text[a - 1]) && WORD_CHAR.test(q[0])) || numBefore || numAfter
+      || (b < text.length && WORD_CHAR.test(text[b]) && WORD_CHAR.test(q[q.length - 1]))));
     // (nor, in OCR'd words, from half-way through a letter spread in two:
     // "no" isn't in "more" for the "rn" its "m" is compared as)
     const split = ocr && (t.from[k - 1] === a || t.from[k + q.length] === t.from[k + q.length - 1]);

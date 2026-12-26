@@ -895,9 +895,12 @@ Editing in the PDF editor:
   ends where it does. And a narrowed line's gaps are taken at full
   width (÷ its `Tz`), for the font's space (`spaceGaps`) as for the
   test — a narrowed line's small gaps passed for the space.
+  A space typed first or last in the find box asks for a word's edge
+  on that side (`findIn`'s `edged`): " very" is no longer found inside
+  "delivery" — the space was dropped in the comparing, and " very" →
+  "" made it "deli".
   Left: a phrase wrapped over a column's end ("found the" / "very
-  final" at the next column's top) isn't found; the find box drops a
-  space typed first (" very" finds "very" inside "delivery").
+  final" at the next column's top) isn't found.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
