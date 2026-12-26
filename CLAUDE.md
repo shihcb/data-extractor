@@ -737,6 +737,14 @@ Editing in the PDF editor:
   line was written an eighth wider.
   Left: a justified whole line's words drift up to 0.4pt (the line's
   width as pdf.js gives it).
+  A justified line the page gave whole isn't stretched in its stand-in
+  to fill the line (`fitWidth`'s stretch, in `lookOf` and the save): it
+  is wider than its letters by its stretched spaces, and those are
+  spread again — in ReportLab's Times, the stand-in itself, the letters
+  came out 1–2% wide and every word half a point off (rl4.pdf: 1,560
+  words, none moves now). A piece that starts with a comma right after a
+  bold word reads as two words to `pdftotext` once it's written apart
+  ("EUR" "," for "EUR,"): the checker's, the places are the same.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

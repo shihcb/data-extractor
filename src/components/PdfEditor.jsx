@@ -3130,7 +3130,12 @@ export default function PdfEditor({ active }) {
           // write, a minus sign say, threw and the whole save failed)
           const was = item.str ? encodable(font, item.str).text : '';
           const fitTo = raw.just && !raw.just.whole && !item.moved ? raw.just.words + raw.just.gaps * drawnWidth(font, ' ', size) : width;
-          const fit = was && !item.restyled ? fitWidth(fitTo, drawnWidth(font, was, size), [...was].length, raw.tracked) : { squeeze: 1, track: 0 };
+          let fit = was && !item.restyled ? fitWidth(fitTo, drawnWidth(font, was, size), [...was].length, raw.tracked) : { squeeze: 1, track: 0 };
+          // (a justified line the page gave whole is wider than its letters
+          // by its stretched spaces: they aren't stretched to fill it — its
+          // spaces are, again; in the font's own standard face the letters
+          // came out 1–2% wide and every word half a point off)
+          if (raw.just?.whole && !fit.track && fit.squeeze > 1) fit = { squeeze: 1, track: 0 };
           squeeze = fit.squeeze;
           track = fit.track;
           if (safe.text) runs = [{ text: safe.text, along: 0 }];
@@ -3350,7 +3355,8 @@ export default function PdfEditor({ active }) {
     // (a justified line's stand-in is fitted to its words, not to the line
     // with its stretched spaces: it was stretched an eighth to fill them)
     const room = item.just && !item.just.whole ? (item.just.words + item.just.gaps * cssWidthEm(stand, ' ') * item.pdf.size) / item.pdf.size : item.pdf.width / item.pdf.size;
-    const fit = item.restyled ? { squeeze: 1, track: 0 } : fitWidth(room, cssWidthEm(stand, item.str), [...item.str].length, item.tracked);
+    let fit = item.restyled ? { squeeze: 1, track: 0 } : fitWidth(room, cssWidthEm(stand, item.str), [...item.str].length, item.tracked);
+    if (item.just?.whole && !fit.track && fit.squeeze > 1) fit = { squeeze: 1, track: 0 };
     // (spaced out like the original: letter-spaced print stays letter-spaced)
     return spaced({ css: fit.track ? { ...stand, letterSpacing: `${fit.track.toFixed(4)}em` } : stand, text, squeeze: fit.squeeze, track: fit.track });
   };
