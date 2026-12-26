@@ -1731,6 +1731,15 @@ Editing in the PDF editor:
   Left: "2.  Budget…": pdf.js gives the two spaces after the number as
   one, and the heading's words stand 2.5pt left after a change; a cell
   given far too many words is set tiny (`over`).
+- The lines told as justified, looked through on 21 files (scratch
+  `jv.py`: each `just` line's end against the lines around it): the
+  hair rule takes no ragged line. One old fault showed: two lines of a
+  table's cell in min.pdf ended 0.6pt from each other and were
+  "justified by a neighbour" — changed, their words were spread to the
+  cell's old width. The flush rule isn't for a line set in one run with
+  a space left as it is: a hair of kerning somewhere in the run (moves
+  of 2 thousandths and under, or a run with one space unmoved: the
+  runs' `loose`) isn't a stretch.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

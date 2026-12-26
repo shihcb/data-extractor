@@ -713,7 +713,10 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
     // "Standing order Rent" less its last word was spread out to its old
     // width.)
     const whole = runs?.find(r => Math.abs(r.y - a.pdf.y) < 0.5 && Math.abs(r.x - a.pdf.x) < 0.5);
-    if (whole && !whole.tw && !whole.adj && whole.x1 !== undefined && Math.abs(whole.x1 - a.pdf.x - a.pdf.width) < 0.5 + 0.01 * a.pdf.width && /\S \S/.test(whole.t || '')) return;
+    // (or with a space left as it is — `loose`: a hair of kerning somewhere
+    // in the run isn't a stretch; two lines of a table's cell ended 0.6pt
+    // from each other and were spread to their old width when changed)
+    if (whole && !whole.tw && (!whole.adj || whole.adj <= 2 || whole.loose) && whole.x1 !== undefined && Math.abs(whole.x1 - a.pdf.x - a.pdf.width) < 0.5 + 0.01 * a.pdf.width && /\S \S/.test(whole.t || '')) return;
     const flush = items.some(b => b !== a && b.pdf && !b.pdf.angle && b.fontKey === a.fontKey && bare(b.str) !== bare(a.str) && b.str.trim().split(/\s+/).length >= 3
       && Math.abs(b.pdf.size - a.pdf.size) < 0.02 * a.pdf.size && Math.abs(b.pdf.y - a.pdf.y) > 0.5 && Math.abs(b.pdf.y - a.pdf.y) < 3.2 * a.pdf.size
       && Math.abs(b.pdf.x - a.pdf.x) < 1 && Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75);
@@ -1155,6 +1158,7 @@ async function picturesOf(page, OPS) {
     // paragraph of two lines has one justified line and its last)
     let js = false;
     let js1 = false;
+    let loose = false;
     // (a little is enough — a line stretched by a twenty-fifth of an em a
     // space: an abstract's second line came back ragged)
     if (adj > 2 && Array.isArray(glyphs)) {
@@ -1181,12 +1185,13 @@ async function picturesOf(page, OPS) {
       // paragraph, "1.  Minutes of the last meeting." with its two spaces
       // after the number — its letters were stretched to the old width)
       if (moves.length) js1 = Math.max(...moves) < -8;
+      if (moves.length >= 2) loose = Math.max(...moves) > -0.5;
     }
     if (mode !== 3 && mode !== 7 && said) {
       const m = compose(ctm, tm);
       // (every run with what it says, spaces too: letter-spaced words are
       // read back from them)
-      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null), ...(wordSpace > 0.01 ? { tw: wordSpace } : null), ...(charSpace > 0.01 ? { tc: charSpace } : null), ...(js1 ? { js1 } : null), ...(adj > 0.5 ? { adj } : null), ...(js ? { js } : null) });
+      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null), ...(wordSpace > 0.01 ? { tw: wordSpace } : null), ...(charSpace > 0.01 ? { tc: charSpace } : null), ...(js1 ? { js1 } : null), ...(loose ? { loose } : null), ...(adj > 0.5 ? { adj } : null), ...(js ? { js } : null) });
       // (`lead`: the spaces it starts with — its first letter is that far in)
       if (fill && n) inks.push({ x: m[4], y: m[5], ink: fill, n, lead: said.length - said.trimStart().length });
     }
