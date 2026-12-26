@@ -1154,6 +1154,7 @@ async function picturesOf(page, OPS) {
     // processor's justified line, told with no neighbour to go by: a
     // paragraph of two lines has one justified line and its last)
     let js = false;
+    let js1 = false;
     // (a little is enough — a line stretched by a twenty-fifth of an em a
     // space: an abstract's second line came back ragged)
     if (adj > 10 && Array.isArray(glyphs)) {
@@ -1171,12 +1172,14 @@ async function picturesOf(page, OPS) {
         const hi = Math.max(...moves);
         js = hi < -8 && hi - lo < 0.15 * -hi + 3;
       }
+      // (one or two spaces, each moved: enough beside a justified piece)
+      if (moves.length && moves.length < 3) js1 = Math.max(...moves) < -8 && Math.max(...moves) - Math.min(...moves) < 0.15 * -Math.max(...moves) + 3;
     }
     if (mode !== 3 && mode !== 7 && said) {
       const m = compose(ctm, tm);
       // (every run with what it says, spaces too: letter-spaced words are
       // read back from them)
-      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null), ...(wordSpace > 0.01 ? { tw: wordSpace } : null), ...(charSpace > 0.01 ? { tc: charSpace } : null), ...(adj > 0.5 ? { adj } : null), ...(js ? { js } : null) });
+      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null), ...(wordSpace > 0.01 ? { tw: wordSpace } : null), ...(charSpace > 0.01 ? { tc: charSpace } : null), ...(js1 ? { js1 } : null), ...(adj > 0.5 ? { adj } : null), ...(js ? { js } : null) });
       // (`lead`: the spaces it starts with — its first letter is that far in)
       if (fill && n) inks.push({ x: m[4], y: m[5], ink: fill, n, lead: said.length - said.trimStart().length });
     }
@@ -2715,7 +2718,7 @@ export default function PdfEditor({ active }) {
           const words = it.str.trim().split(/\s+/).length;
           // (two words are enough where the page's `Tw` says it: a bold run
           // of three in a justified row was stretched to its width)
-          if (words < 2 || (words < 4 && !it.just && !pictures.runs.some(r => r.tw > 0.02 * it.pdf.size && Math.abs(r.y - it.pdf.y) < 0.5 && Math.abs(r.x - it.pdf.x) < 0.5))) return;
+          if (words < 2 || (words < 4 && !it.just && !pictures.runs.some(r => (r.tw > 0.02 * it.pdf.size || r.js1) && Math.abs(r.y - it.pdf.y) < 0.5 && Math.abs(r.x - it.pdf.x) < 0.5))) return;
           const on = pictures.runs.filter(r => Math.abs(r.y - it.pdf.y) < 0.5 && r.x > it.pdf.x - 0.5 && r.x < it.pdf.x + it.pdf.width - 0.5 && (r.t || '').trim()).sort((a, b) => a.x - b.x);
           if (!on.length) return;
           const info = fonts?.[it.fontKey];
@@ -2731,6 +2734,10 @@ export default function PdfEditor({ active }) {
             return;
           }
           if (on.length === 1 && (on[0].tw > 0.02 * it.pdf.size || on[0].js) && Math.abs(on[0].x - it.pdf.x) < 0.5) { it.just = { width: it.pdf.width, whole: true }; return; }
+          // (a short piece in a justified row — a bold name of two words
+          // between the row's plain words: its one space is stretched too.
+          // Written back with a plain space, "Carter" stood 4pt to the left.)
+          if (on.length === 1 && on[0].js1 && Math.abs(on[0].x - it.pdf.x) < 0.5 && items.some(o => o !== it && o.just && o.pdf && Math.abs(o.pdf.y - it.pdf.y) < 0.5 && Math.abs(o.pdf.size - it.pdf.size) < 0.5)) { it.just = { width: it.pdf.width, whole: true }; return; }
           // (a browser's justified line: a run a word, each with its own
           // space, set a little further apart than they'd run on — by the
           // same bit after every word. Its ragged lines are one run.)
@@ -5962,6 +5969,10 @@ export default function PdfEditor({ active }) {
       // line this editor wrote justified on an earlier save)
       const broken = (row, b, column) => row.some(q => q.just) || span(row) > wide(row, q => q.str) * 1.04
         || wide(row, q => q.str) + natural(b[0], ` ${b[0].str.trim().split(BREAKS)[0]}`) > column;
+      // (a hyphen at a line's end is the page's own break only where the
+      // page breaks words: two such line ends and more. One alone is a
+      // word's own hyphen — "set-" / "off" came back "setoff" — and stays.)
+      const soft = plain.filter(q => BREAK.test(q.str.trimEnd())).length >= 2;
       const done = new Set();
       touched.sort((a, b) => b.pdf.y - a.pdf.y).forEach((first) => {
         let row = rowOf.get(first.id);
@@ -6115,7 +6126,7 @@ export default function PdfEditor({ active }) {
             // (a word the page broke at the line's end — "infor-" — goes down
             // whole again: joined to its other half, the hyphen gone)
             const moved = words.slice(keep).join(' ');
-            putText(next, f, !rest ? moved : BREAK.test(moved) && /^\p{Ll}/u.test(rest) ? moved.slice(0, -1) + rest : `${moved} ${rest}`);
+            putText(next, f, !rest ? moved : BREAK.test(moved) && /^\p{Ll}/u.test(rest) ? (soft ? moved.slice(0, -1) : moved) + rest : `${moved} ${rest}`);
           } else if (wide(row) < wide(row, q => q.str) - 0.5) {
             // Made shorter: words come up from the row under it while they
             // fit, and that row takes from the next, to the paragraph's end
@@ -6126,7 +6137,7 @@ export default function PdfEditor({ active }) {
             // right under it only, once one row of a column was emptied
             // every row after it took the whole of the next: the column
             // moved up a line, no row filled out, a blank at its foot)
-            const up = (t, w) => (!t ? w : BREAK.test(t) && /^\p{Ll}/u.test(w) ? t.slice(0, -1) + w : `${t} ${w}`);
+            const up = (t, w) => (!t ? w : BREAK.test(t) && /^\p{Ll}/u.test(w) ? (soft ? t.slice(0, -1) : t) + w : `${t} ${w}`);
             let line = text;
             let any = false;
             let src = b;

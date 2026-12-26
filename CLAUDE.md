@@ -1622,6 +1622,27 @@ Editing in the PDF editor:
   Left: the signature line's "Date:" loses the two spaces before it
   when its leader is made up again; a one-line sub-clause made longer
   with the next entry right under it is narrowed (no room to wrap).
+- rent.pdf, the rest (a round trip, same-width swaps, "TENANT" made a
+  long phrase on every row: that one comes out right). Put right:
+  old words were left in the file: LibreOffice's justified run after a
+  bold name starts "[<space> -404 <of> …]" — a space set as a string of
+  its own and a move after it — so the run "began" a space and 4pt
+  before its line, wasn't wholly on it, and stayed under the patch;
+  after the next save "of 41 Queen Street, London (the" was there
+  twice. `spacesOf` (pdfText.js) goes through the spaces a run starts or
+  ends with however they're set: strings of nothing but spaces and the
+  moves beside them too.
+  A word's own hyphen at a line's end stays when its line is re-broken:
+  "set-" / "off" came back "setoff". A hyphen at a line's end is the
+  page's own break only where the page breaks words — two such line
+  ends and more on the page (`reflow`'s `soft`).
+  A short piece in a justified row — the bold name, two words — has its
+  one space stretched too: told as justified where a piece on its row
+  is and its run moves every space alike (`picturesOf`'s `js1`: one or
+  two spaces). A same-width swap in the name moved "Carter" 4.4pt left;
+  nothing moves now, in a clause, the name or the table.
+  Left: after the round trip the first row's last piece and clause (c)
+  come back ragged (a few points short of the margin).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

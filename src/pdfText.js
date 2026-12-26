@@ -326,30 +326,36 @@ export function removeText(lib, page, boxes) {
   // (how far a run's spaces at its start / end carry it: a one-byte font's)
   const spacesOf = (parts, atEnd) => {
     const m = metricsFor(ts.font);
-    if (!m) return 0;
-    const strs = parts.filter(p => p && p.str && p.str.length);
-    const part = atEnd ? strs[strs.length - 1] : strs[0];
-    if (!part || (atEnd ? parts[parts.length - 1] !== part : parts[0] !== part)) return 0;
-    let n = 0;
-    const s0 = part.str;
+    if (!m || (m.bytes !== 1 && m.bytes !== 2)) return 0;
     // (a two-byte font's — a word processor's: an author's name set after
     // three spaces in its run, "   John Smith", reached back past its line
     // and stayed in the file under its patch)
-    if (m.bytes === 2) {
-      if (m.space == null) return 0;
-      const pairs = s0.length >> 1;
-      const at = (k) => (s0[2 * k] << 8) | s0[2 * k + 1];
-      while (n < pairs && at(atEnd ? pairs - 1 - n : n) === m.space) n++;
-      if (!n || n === pairs) return 0;
-      const w2 = m.width(m.space);
-      return w2 == null ? 0 : n * ((w2 / 1000) * ts.size + ts.Tc) * ts.Th;
-    }
-    if (m.bytes !== 1) return 0;
-    const sp = m.space ?? 32;
-    while (n < s0.length && s0[atEnd ? s0.length - 1 - n : n] === sp) n++;
-    if (!n || n === s0.length) return 0;
+    if (m.bytes === 2 && m.space == null) return 0;
+    const sp = m.bytes === 2 ? m.space : m.space ?? 32;
     const w = m.width(sp);
-    return w == null ? 0 : n * ((w / 1000) * ts.size + ts.Tc + (sp === 32 ? ts.Tw : 0)) * ts.Th;
+    if (w == null) return 0;
+    const one = ((w / 1000) * ts.size + ts.Tc + (m.bytes === 1 && sp === 32 ? ts.Tw : 0)) * ts.Th;
+    const count = (str) => (m.bytes === 2 ? str.length >> 1 : str.length);
+    const at = (str, k) => (m.bytes === 2 ? (str[2 * k] << 8) | str[2 * k + 1] : str[k]);
+    // (through a space set as a string of its own and the moves beside it
+    // — a word processor's justified run, "[<space> -404 <of> …]": the
+    // run "started" a space and a move before its line, and stayed in the
+    // file under its patch — its words found twice after the next save)
+    const list = atEnd ? [...parts].reverse() : parts;
+    let total = 0;
+    let words = false;
+    let any = false;
+    for (const part of list) {
+      if (typeof part === 'number') { total -= (part / 1000) * ts.size * ts.Th; continue; }
+      if (!part || !part.str || !part.str.length) continue;
+      const len = count(part.str);
+      let n = 0;
+      while (n < len && at(part.str, atEnd ? len - 1 - n : n) === sp) n++;
+      total += n * one;
+      if (n) any = true;
+      if (n < len) { words = true; break; }
+    }
+    return words && any ? total : 0;
   };
   // One run: taken out when it lies wholly inside a box
   const show = (o, parts, lead) => {
