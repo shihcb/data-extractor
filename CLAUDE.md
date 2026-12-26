@@ -671,6 +671,19 @@ Editing in the PDF editor:
   words, which can be a little more: a footnote's mark was drawn back
   over the last letters. (Scratch `e27.mjs <file> <find> <replace>…`:
   each changed line's box against its words.)
+- What's on screen ends where the saved file's does (scratch `e28.mjs
+  <file> <page width in pt> <find> <replace>…` then `python3 e28.py`:
+  each changed line's right end on screen against `pdftotext -bbox` of
+  the save, within 2pt). In the PDF's own font the browser's space isn't
+  the PDF's (the save writes the PDF's own, `info.spaceWidth`; the
+  browser draws the loaded font's, or a fall-back's when the font has
+  none): a full line came out 5pt longer on screen than saved in a
+  LibreOffice document, up to 12pt shorter in a Chromium one — and the
+  room, the pushes and the re-breaking were reckoned by the screen's. The
+  difference is the look's word spacing (`lookOf`'s `base`, with the
+  justified spread on top; `widthOf` and `reflow`'s `natural` count it).
+  word2 / word / lo / chrome2: every changed line within 2pt; chrome:
+  under 3pt (was 12).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

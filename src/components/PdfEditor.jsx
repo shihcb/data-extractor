@@ -3245,20 +3245,25 @@ export default function PdfEditor({ active }) {
     // spread over its spaces (`word`, in ems, as the look's squeeze scales
     // it) — when they take 60% of its width or more, and no more than all
     // of it. Not while it's typed in (the caret would jump about).
-    const spread = (css, squeeze, track) => {
+    const spread = (css, squeeze, track, base = 0) => {
       if (!item.just || typing || item.moved || item.restyled) return 0;
       const gaps = (text.trim().match(/ +/g) || []).length;
       const room = item.just.width / item.pdf.size;
-      const natural = cssWidthEm(css, text) * squeeze + (track || 0) * Math.max(0, [...text].length - 1);
+      const natural = (cssWidthEm(css, text) + base * gaps) * squeeze + (track || 0) * Math.max(0, [...text].length - 1);
       return gaps && natural < room && natural >= room * 0.6 ? (room - natural) / gaps / squeeze : 0;
     };
-    const spaced = (look) => {
-      const word = spread(look.css, look.squeeze, look.track);
-      return word ? { ...look, css: { ...look.css, wordSpacing: `${word.toFixed(4)}em` }, word } : look;
+    // (`base`: what the PDF's own space is wider or narrower by than the
+    // browser's for its font — the save writes the PDF's, and a full line
+    // came out 5pt longer on screen than in the saved file)
+    const spaced = (look, base = 0) => {
+      const word = spread(look.css, look.squeeze, look.track, base) + base;
+      return Math.abs(word) > 0.0005 ? { ...look, css: { ...look.css, wordSpacing: `${word.toFixed(4)}em` }, word } : look;
     };
     if (info?.family && (typing || originalCanWrite(info, text))) {
       // (slanted by the page: its upright letters, slanted here too)
-      return spaced({ css: { fontFamily: `"${info.family}", ${stand.fontFamily}`, fontWeight: 400, fontStyle: item.slant ? 'oblique' : 'normal' }, text, squeeze: 1 });
+      const css = { fontFamily: `"${info.family}", ${stand.fontFamily}`, fontWeight: 400, fontStyle: item.slant ? 'oblique' : 'normal' };
+      const off = info.spaceWidth > 0 ? info.spaceWidth - cssWidthEm(css, ' ') : 0;
+      return spaced({ css, text, squeeze: 1 }, Math.abs(off) < 0.2 ? off : 0);
     }
     // (a justified line's stand-in is fitted to its words, not to the line
     // with its stretched spaces: it was stretched an eighth to fill them)
@@ -4733,7 +4738,7 @@ export default function PdfEditor({ active }) {
     const natural = (q, text) => {
       if (!text) return 0;
       const look = lookOf({ ...q, just: undefined }, text);
-      return (cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, [...text].length - 1)) * q.pdf.size;
+      return ((cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) + (look.word || 0) * (text.trim().match(/ +/g) || []).length) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, [...text].length - 1)) * q.pdf.size;
     };
     const cur = (q) => next[q.id]?.text ?? q.str;
     doc.pages.forEach((p) => {
