@@ -8,7 +8,7 @@ import { baseName, canvasToBlob, isPdfFile, loadLibrary, dragLeft, saveFiles, sh
 import { MOTION, MOTION_MS, canAnimate, motionEase, prefersReducedMotion } from '../motion';
 import { whenStill } from '../engine';
 import { useToast } from '../toastContext';
-import { capHeightOf, cssFont, cssWidthEm, fitWidth, fontInfoOf, originalCanWrite, standardFontKey, unicodeFontOf } from '../pdfFonts';
+import { capHeightOf, cssFont, cssWidthEm, fitWidth, fontInfoOf, ligatedFor, originalCanWrite, standardFontKey, unicodeFontOf, writerKey } from '../pdfFonts';
 import { checkPage, cloudKey, setCloudKey, setSmart, sizeFor, smartOn } from '../cloud';
 import Modal from './Modal';
 import SlideSwap from './SlideSwap';
@@ -3286,16 +3286,20 @@ export default function PdfEditor({ active }) {
         const patch = (o) => { if (pass === 0) page.drawRectangle(o); };
 
         // Best: the PDF's own font (its real-letter copy), when it has every letter
-        const info = doc.fonts?.[item.fontKey];
-        let original = originalCanWrite(info, edit.text) ? await getOriginal(item.fontKey) : null;
+        // (or another subset of its typeface that has the letters: `writerKey`)
+        const ownKey = writerKey(doc.fonts, item.fontKey, edit.text) || item.fontKey;
+        const info = doc.fonts?.[ownKey];
+        // (with the subset's ligatures where it hasn't the letters: `ligatedFor`)
+        const ownText = ligatedFor(info, edit.text);
+        let original = ownText ? await getOriginal(ownKey) : null;
         const kit = original?.embedder?.font;
-        if (original && kit?.hasGlyphForCodePoint && [...edit.text].some(ch => ch !== ' ' && ch !== '\u00a0' && !kit.hasGlyphForCodePoint(ch.codePointAt(0)))) original = null;
+        if (original && kit?.hasGlyphForCodePoint && [...ownText].some(ch => ch !== ' ' && ch !== '\u00a0' && !kit.hasGlyphForCodePoint(ch.codePointAt(0)))) original = null;
 
         let runs = []; // [{ text, along }] to write, and how wide it all is
         let newWidth = 0;
         let font;
         // (in the order it's drawn: right-to-left words were saved backwards)
-        const { text: drawnText, rtl } = visualOrder(edit.text);
+        const { text: drawnText, rtl } = visualOrder(original && ownText ? ownText : edit.text);
         let squeeze = 1;
         let track = 0; // space after each letter (letter-spaced print)
         // (a justified line's words spread over its width again: see lookOf)
@@ -3571,7 +3575,10 @@ export default function PdfEditor({ active }) {
   // squeezed or stretched to take the original's room
   const lookOf = (item, text, typing = false, fonts = doc?.fonts) => {
     const stand = cssFont(item.font);
-    const info = fonts?.[item.fontKey];
+    // (or another subset of its typeface that has the letters: `writerKey`)
+    const info = fonts?.[(!typing && text && writerKey(fonts, item.fontKey, text)) || item.fontKey];
+    // (with the subset's ligatures where it hasn't the letters)
+    if (!typing && info?.family && text && !originalCanWrite(info, text)) text = ligatedFor(info, text) || text;
     // The PDF's own font (its real-letter copy): when it has every letter, or
     // while typing (any letter it lacks shows in the stand-in meanwhile)
     // A justified line stays justified: the room its new words leave is

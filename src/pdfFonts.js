@@ -371,6 +371,41 @@ export function unicodeFontOf(info) {
   return result;
 }
 
+// The text as the real-letter copy can write it: as it is, or with the
+// ligatures the subset has in place of letters it hasn't ("five" set with
+// an fi ligature: the subset holds "ﬁ" and no "f" — pdf.js reads it back
+// as "fi", and the words, unchanged, couldn't be written in their own
+// font: a piece only moved along its line came out in Times). Null when
+// it can't.
+const LIGATURES = [['ffi', '\ufb03'], ['ffl', '\ufb04'], ['fi', '\ufb01'], ['fl', '\ufb02'], ['ff', '\ufb00']];
+export function ligatedFor(info, text) {
+  if (originalCanWrite(info, text)) return text;
+  const u = info?.unicode;
+  if (!u || !text) return null;
+  let t = text;
+  LIGATURES.forEach(([seq, lig]) => { if (u.letters.has(lig.codePointAt(0))) t = t.split(seq).join(lig); });
+  return t !== text && originalCanWrite(info, t) ? t : null;
+}
+
+// The font to write these words in: the line's own when its subset has
+// the letters, else another subset of the same typeface in the file that
+// has them (a browser cuts one font into several: the slanted words' copy
+// held "adeinv", the paragraph's the whole alphabet — "nine" made "ten"
+// went into Times-Italic). The fonts' key, or null.
+const bare = (name) => String(name || '').replace(/^[A-Z]{6}\+/, '');
+export function writerKey(fonts, key, text) {
+  const info = fonts?.[key];
+  if (!info || !text) return null;
+  if (ligatedFor(info, text)) return key;
+  if (!info.name || /-\d{3,}$/.test(info.name)) return null;
+  const name = bare(info.name);
+  for (const k of Object.keys(fonts)) {
+    const o = fonts[k];
+    if (k !== key && o?.family && o.name && bare(o.name) === name && ligatedFor(o, text)) return k;
+  }
+  return null;
+}
+
 // Whether the real-letter copy can write all of this text (spaces aside)
 export function originalCanWrite(info, text) {
   const u = info?.unicode;

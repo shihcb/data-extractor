@@ -1194,6 +1194,27 @@ Editing in the PDF editor:
   the next row doesn't come back up when the row above is shortened
   (word.pdf's first paragraph after a round trip), and a row ending in
   a footnote mark is narrowed where it can't send words down.
+- chrome4.pdf with ten replacements at once (names with "Dr.", "ë",
+  "’" and a hyphen, an amount with other separators, a word in
+  capitals, a word taken out, a date, an address, an "&" put in; the
+  save read back and looked at): all in place, the table's cells and
+  the list re-broken right. One fault, in the contact line: the italic
+  "nine and five" — only moved along by the link before it — was
+  written in Times-Italic, narrower, the full stop after it left 8pt
+  off. Its subset holds "adeinv" and an fi ligature, no "f": pdf.js
+  reads the ligature back as "fi", and the words as read couldn't be
+  written in their own font. `ligatedFor` (pdfFonts.js) gives the text
+  with the subset's ligatures (ﬁ ﬂ ﬀ ﬃ ﬄ) in place of letters it
+  hasn't: the save and `lookOf` write that.
+  And where a subset hasn't a letter, another subset of the same
+  typeface in the file that has them all is written in (`writerKey`:
+  the same name less the subset tag — a browser cuts one font into
+  several; the slanted words keep their slant): "nine" → "ten" in that
+  line is DejaVu, slanted, where it was Times-Italic.
+  Left (MX): a line given a letter no subset of its typeface has ("&")
+  goes whole into the stand-in (Merriweather for DejaVu Serif: heavier
+  beside its neighbours) — only that letter could (the `mixed` way),
+  but mixed lines aren't justified or fitted yet.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
