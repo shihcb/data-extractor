@@ -1091,6 +1091,27 @@ Editing in the PDF editor:
   made longer and isn't made up when they're shorter; small capitals'
   spaces come out half a point narrow after a change (the page sets
   them at the big letters' size).
+- The sweep for lost words (scratch `lost.py`: `pick <file>` chooses
+  six of a file's own words, each made "word zebX quaX okaX" in one
+  replace all, then `check <file> <saved> <words…>` counts the tokens
+  and all the words in `pdftotext` of the save; `gone` for words taken
+  out): 24 test PDFs, every token there as often as it was put in, the
+  word counts up by exactly that; twelve with four words taken out,
+  down by exactly that (a word the page hyphenated is one word again).
+  chrome3's narrow heading cells ("Notes" + three words) run over their
+  neighbours — said, `over` — and read as joined to them.
+- word3.pdf saved three times ("the" → "the very", back, "board" →
+  "committee"): the two columns' words came out mixed on the second
+  save. A line fitted against the next thing on its row stopped a
+  third of an em short of it — closer than words that run on (0.6em;
+  0.75em for `reflow`'s rows) — so the saved file read a column's line
+  and the next column's as one sentence. The room ends a whole em
+  short of the next piece (`roomFor`'s `hard`). And a line an earlier
+  save narrowed is measured at full width when its paragraph is
+  re-broken (`reflow`'s `natural`: `unfit`): made shorter it took more
+  words up and stayed narrow — it goes back to full width with the
+  words it has room for. After the three saves the columns read as
+  they did, at full width, the same line breaks.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

@@ -3799,7 +3799,12 @@ export default function PdfEditor({ active }) {
           if (dy <= 0.5 || dy > 0.75 * Math.max(o.pdf.size, q.pdf.size) || o.pdf.x < end - 1) return;
           if (o.pdf.x < beside) beside = o.pdf.x;
         });
-        const hard = Math.min(next ? next.pdf.x - 0.3 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - 0.25 * q.pdf.size, beside - 0.5 * q.pdf.size) - q.pdf.x - tail;
+        // (an em short of the next thing on its line: at
+        // a third, a column's line fitted up against the next column read
+        // as one sentence with it when the saved file was opened again —
+        // closer than words that run on — and the columns' words were
+        // mixed on the next change)
+        const hard = Math.min(next ? next.pdf.x - 1 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - 0.25 * q.pdf.size, beside - 0.5 * q.pdf.size) - q.pdf.x - tail;
         const soft = next || wall !== null || Number.isFinite(beside) ? hard : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail, columnOf(q) + 0.05 * q.pdf.size - q.pdf.x - tail);
         return { soft, hard, tail };
       };
@@ -5249,8 +5254,11 @@ export default function PdfEditor({ active }) {
       // line with its stretched spaces, an eighth too wide, and nothing
       // "fitted" on the line above)
       const look = lookOf(q.just ? { ...q, just: { ...q.just, width: 0 } } : q, text);
-      return ((cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) + (look.word || 0) * (text.trim().match(/ +/g) || []).length) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, [...text].length - 1)) * q.pdf.size;
+      return ((cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) + (look.word || 0) * (text.trim().match(/ +/g) || []).length) * (q.unfit ? 1 : look.squeeze || 1) + (look.track || 0) * Math.max(0, [...text].length - 1)) * q.pdf.size;
     };
+    // (a line an earlier save narrowed to fit is measured at full width:
+    // made shorter it took more words up and stayed narrow, where it
+    // should go back to full width with the words it has room for)
     const cur = (q) => next[q.id]?.text ?? q.str;
     // A line that ends in a tab's leader (dots up to an amount or a page
     // number, a piece of its own after it): its words changed, it takes as
