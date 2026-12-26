@@ -125,6 +125,25 @@ const apply = (m, x, y) => [x * m[0] + y * m[2] + m[4], x * m[1] + y * m[3] + m[
 function metricsOf(lib, context, fontDict) {
   const { PDFName, PDFArray, PDFNumber } = lib;
   const get = (d, k) => (d ? context.lookup(d.get(PDFName.of(k))) : undefined);
+  // (which of its codes is the space, by the font's own letter map — a
+  // word processor's subset numbers its letters as they come, the space 6
+  // or 3: a run is judged by its words, the spaces at its ends left out)
+  const spaceCode = () => {
+    try {
+      const tu = get(fontDict, 'ToUnicode');
+      const text = tu && lib.decodePDFRawStream ? Array.from(lib.decodePDFRawStream(tu).decode(), b => String.fromCharCode(b)).join('') : '';
+      if (!text) return null;
+      const one = /<([0-9a-fA-F]{2,4})>\s*<0020>/.exec(text.replace(/beginbfrange[\s\S]*?endbfrange/g, ''));
+      if (one) return parseInt(one[1], 16);
+      for (const m of text.matchAll(/<([0-9a-fA-F]{2,4})>\s*<([0-9a-fA-F]{2,4})>\s*<([0-9a-fA-F]{4})>/g)) {
+        const a0 = parseInt(m[1], 16);
+        const b0 = parseInt(m[2], 16);
+        const u0 = parseInt(m[3], 16);
+        if (u0 <= 32 && 32 - u0 <= b0 - a0) return a0 + 32 - u0;
+      }
+    } catch { /* (not known) */ }
+    return null;
+  };
   const num = (v) => (v instanceof PDFNumber ? v.asNumber() : undefined);
   const subtype = get(fontDict, 'Subtype')?.toString();
   if (subtype === '/Type0') {
@@ -153,7 +172,8 @@ function metricsOf(lib, context, fontDict) {
         }
       }
     }
-    return { bytes: 2, width: (code) => widths.get(code) ?? dw };
+    const space = spaceCode();
+    return { bytes: 2, width: (code) => widths.get(code) ?? dw, space };
   }
   if (subtype === '/Type3') return null; // its own glyph space
   const widthsArr = get(fontDict, 'Widths');
@@ -162,7 +182,7 @@ function metricsOf(lib, context, fontDict) {
   const first = num(get(fontDict, 'FirstChar')) ?? 0;
   const list = widthsArr.asArray().map(v => num(context.lookup(v)) ?? 0);
   const missing = num(get(get(fontDict, 'FontDescriptor'), 'MissingWidth')) ?? 0;
-  return { bytes: 1, width: (code) => (code >= first && code < first + list.length ? list[code - first] : missing) };
+  return { bytes: 1, width: (code) => (code >= first && code < first + list.length ? list[code - first] : missing), space: spaceCode() };
 }
 
 // The 14 standard fonts' widths (pdf-lib's copies of Adobe's metrics), for
@@ -296,16 +316,30 @@ export function removeText(lib, page, boxes) {
   // (how far a run's spaces at its start / end carry it: a one-byte font's)
   const spacesOf = (parts, atEnd) => {
     const m = metricsFor(ts.font);
-    if (!m || m.bytes !== 1) return 0;
+    if (!m) return 0;
     const strs = parts.filter(p => p && p.str && p.str.length);
     const part = atEnd ? strs[strs.length - 1] : strs[0];
     if (!part || (atEnd ? parts[parts.length - 1] !== part : parts[0] !== part)) return 0;
     let n = 0;
     const s0 = part.str;
-    while (n < s0.length && s0[atEnd ? s0.length - 1 - n : n] === 32) n++;
+    // (a two-byte font's — a word processor's: an author's name set after
+    // three spaces in its run, "   John Smith", reached back past its line
+    // and stayed in the file under its patch)
+    if (m.bytes === 2) {
+      if (m.space == null) return 0;
+      const pairs = s0.length >> 1;
+      const at = (k) => (s0[2 * k] << 8) | s0[2 * k + 1];
+      while (n < pairs && at(atEnd ? pairs - 1 - n : n) === m.space) n++;
+      if (!n || n === pairs) return 0;
+      const w2 = m.width(m.space);
+      return w2 == null ? 0 : n * ((w2 / 1000) * ts.size + ts.Tc) * ts.Th;
+    }
+    if (m.bytes !== 1) return 0;
+    const sp = m.space ?? 32;
+    while (n < s0.length && s0[atEnd ? s0.length - 1 - n : n] === sp) n++;
     if (!n || n === s0.length) return 0;
-    const w = m.width(32);
-    return w == null ? 0 : n * ((w / 1000) * ts.size + ts.Tc + ts.Tw) * ts.Th;
+    const w = m.width(sp);
+    return w == null ? 0 : n * ((w / 1000) * ts.size + ts.Tc + (sp === 32 ? ts.Tw : 0)) * ts.Th;
   };
   // One run: taken out when it lies wholly inside a box
   const show = (o, parts, lead) => {

@@ -1368,6 +1368,36 @@ Editing in the PDF editor:
   middle is the page's or two others'). The eighteen older files'
   marks are as they were; the menu's small print, the receipt's last
   lines and a form's footer are centred now too.
+- A timetable (ReportLab: a grid with merged day headings, two-line
+  entries in the cells, shaded rows — scratch `mktt.py` → tt.pdf), ten
+  replacements: every entry stays inside its cell (narrowed where it
+  must), the merged headings keep their middles. Nothing to put right.
+- An academic paper's first page (python-docx → LibreOffice, `mkpaper.py`
+  → paper.pdf: a centred title, authors with raised marks, an abstract
+  set in, justified paragraphs, references with hanging indents), ten
+  replacements. Put right:
+  "John Smith" → "J. A. Smith" left "John" in the saved file under its
+  patch (found by copy and search): the name is set after three spaces
+  in its run, "   John Smith", which reached back past the line — and
+  the spaces weren't told as spaces, the subset's own code for one
+  being 6, not 32. A font's space is the code its letter map
+  (`ToUnicode`) gives for U+0020, one-byte and two-byte fonts alike
+  (`metricsOf`'s `space`, `spacesOf` in pdfText.js);
+  a reference made longer wasn't run on to its second line ("[1] J.
+  Smith …" / "12(3):41–58, 2019."): the guard against stacked lines (a
+  widest row isn't run on into a line starting with a capital or a
+  figure) holds only where the line under starts where the row does —
+  a line set in or out is the row's own second line;
+  the authors' row — names and raised marks, centred as one — stood off
+  to the left once a name was longer (its first piece "right-held",
+  the rest in place, then the name set tiny for want of room). A
+  centred row of several pieces is held by its middle as one
+  (`markAligned` marks them `rowMid`: pieces up to 1.2em apart, the
+  row's middle the page's, starting two ems and more in from the
+  margin where nothing else starts; the pushes move each piece by what
+  those before it grew less half of what the row did, and such a piece
+  isn't fitted to "its room"). Screen and save agree; the row's middle
+  is where it was to the tenth of a point.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

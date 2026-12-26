@@ -879,6 +879,38 @@ function markAligned(items, pageMid, walls = []) {
   // before it, ending as far from the page's right edge as the row's first
   // piece starts from its left — held by its right end. Nothing else ends
   // just there, and made longer it ran off the paper.
+  // A centred row of several pieces — a paper's authors, each name with
+  // its raised mark; a line with a bold word in it: its middle is the
+  // page's, it starts well in from the margin, and nothing else starts
+  // where it does. Its pieces are held as one (`rowMid`: the pushes move
+  // each by what the pieces before it grew, less half of what the row
+  // did) — a name made longer left the row standing off to one side.
+  if (pageMid !== undefined) {
+    const margin = Math.min(...lines.map(b => b.pdf.x));
+    const seen = new Set();
+    [...lines].sort((p, q) => p.pdf.x - q.pdf.x).forEach((a) => {
+      if (seen.has(a)) return;
+      const group = [a];
+      let more = true;
+      while (more) {
+        more = false;
+        const last = group[group.length - 1];
+        const next = lines.filter(b => !group.includes(b) && !seen.has(b) && Math.abs(b.pdf.y - a.pdf.y) < 0.6 * Math.max(a.pdf.size, b.pdf.size)
+          && b.pdf.x - last.pdf.x - last.pdf.width > -0.15 * a.pdf.size && b.pdf.x - last.pdf.x - last.pdf.width < 1.2 * a.pdf.size).sort((p, q) => p.pdf.x - q.pdf.x)[0];
+        if (next) { group.push(next); more = true; }
+      }
+      group.forEach(b => seen.add(b));
+      if (group.length < 2 || group.some(b => b.just || LEADS.test(b.str))) return;
+      const x0 = group[0].pdf.x;
+      const end = group[group.length - 1].pdf.x + group[group.length - 1].pdf.width;
+      if (Math.abs((x0 + end) / 2 - pageMid) > 1.5 || x0 - margin < 2 * a.pdf.size) return;
+      if (lines.some(b => !group.includes(b) && Math.abs(b.pdf.x - x0) < 1)) return;
+      if (group.reduce((n, b) => n + b.str.trim().split(/\s+/).length, 0) > 16) return;
+      const id = group[0].id;
+      group.forEach((b) => { delete b.align; b.rowMid = id; });
+    });
+  }
+
   if (pageMid !== undefined) {
     lines.forEach((a) => {
       if (a.align) return;
@@ -3981,7 +4013,7 @@ export default function PdfEditor({ active }) {
         while (follows(j + 1)) j++;
         const chain = row.slice(i, j + 1);
         const own = (q) => { const e = edits[q.id]; return e && e.text !== q.str ? e : null; };
-        if (!chain.some(own) || chain.some(q => (q.align && q.align !== 'left') || edits[q.id]?.style?.move || edits[q.id]?.style?.size)) continue;
+        if (!chain.some(own) || chain.some(q => q.rowMid || (q.align && q.align !== 'left') || edits[q.id]?.style?.move || edits[q.id]?.style?.size)) continue;
         // (a row an earlier save narrowed as one — every piece of it by one
         // `Tz` — goes back as one when its words fit at full width again:
         // piece by piece only its last did, and "though the delay in the
@@ -4040,7 +4072,19 @@ export default function PdfEditor({ active }) {
             try { const own = widthOf(nx, nx.str) - widthOf(nx, ne.text); if (Math.abs(own) > 0.01) out.set(q.id, own); } catch { /* (stays) */ }
           }
         }
-        if (Math.abs(by) > 0.01) { out.set(q.id, by); fromMap.set(q.id, movers.slice()); }
+        // (a centred row of pieces is held by its middle: each piece by
+        // what those before it grew, less half of what the whole row did)
+        if (q.rowMid) {
+          by = 0;
+          movers = [];
+          try {
+            const mates = row.filter(o => o.rowMid === q.rowMid).sort((m, n) => m.pdf.x - n.pdf.x);
+            const grew = mates.map((o) => { const e = edits[o.id]; return e && !e.style && e.text !== o.str ? widthOf(o, e.text) - widthOf(o, o.str) : 0; });
+            const at = mates.indexOf(q);
+            const shift = grew.slice(0, at).reduce((t, v) => t + v, 0) - grew.reduce((t, v) => t + v, 0) / 2;
+            if (Math.abs(shift) > 0.01) out.set(q.id, shift);
+          } catch { /* (stays) */ }
+        } else if (Math.abs(by) > 0.01) { out.set(q.id, by); fromMap.set(q.id, movers.slice()); }
         const edit = edits[q.id];
         if (rowFit.has(q.id)) {
           // (narrowed with its row: a piece with no change of its own is
@@ -4165,7 +4209,8 @@ export default function PdfEditor({ active }) {
           // past it, over a footnote's mark)
           const held = Math.min(was, q.pdf.width);
           const room = Math.max(held, rooms.soft - by);
-          if (now > was && now > room + 0.5) {
+          // (a centred row's piece makes its own room: the row moves apart)
+          if (now > was && now > room + 0.5 && !q.rowMid) {
             const squeeze = Math.max(0.75, room / now);
             const most = Math.max(held, rooms.hard - by);
             const smaller = now * squeeze > most + 0.5 ? Math.max(0.7, most / (now * squeeze)) : 1;
@@ -5726,7 +5771,9 @@ export default function PdfEditor({ active }) {
         // that starts with a capital or a figure: a form's options one
         // under the other, an address. "Individual — £45 a year" made
         // "£48.50" sent "year" down to start the "Joint — …" option.)
-        if (!row.some(q => q.just) && Math.abs(column - wide(row, q => q.str)) < 0.5 && !/^[^\p{L}\p{N}]*\p{Ll}/u.test(b[0].str.trim())) return;
+        // (a line set in or out from it is its own second line — a reference's
+        // hanging indent: "[1] J. Smith …" / "12(3):41–58, 2019.")
+        if (!row.some(q => q.just) && Math.abs(column - wide(row, q => q.str)) < 0.5 && Math.abs(b[0].pdf.x - row[0].pdf.x) < 0.3 * row[0].pdf.size && !/^[^\p{L}\p{N}]*\p{Ll}/u.test(b[0].str.trim())) return;
         for (let n = 0; n < 60 && row && b; n++) {
           done.add(row);
           if (n) {
