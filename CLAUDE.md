@@ -745,6 +745,26 @@ Editing in the PDF editor:
   words, none moves now). A piece that starts with a comma right after a
   bold word reads as two words to `pdftotext` once it's written apart
   ("EUR" "," for "EUR,"): the checker's, the places are the same.
+- Three saves of a Word-like document (scratch `e12g.mjs <file> <f1>
+  <r1> <f2> <r2> <f3> <r3>` → twice-1/2/3.pdf, a replace all and a save
+  each; `rowsof.py <n> <files>`: each row's reach by `pdftotext -bbox`):
+  "the" → "the very", then "very" taken out again. What it showed, now
+  put right: a line's room ends where its paragraph does (`columnOf` in
+  the pushes, `roomFor`'s soft room: the rows it stands among, one under
+  the other a line's depth apart — three or more, two of them prose
+  reaching 85% of the way across; a row may start with a bold run), not
+  only at the page's margin — a paragraph's last line made longer, and
+  a line with a bold run that couldn't send its words down, ran out
+  36pt past the paragraph to where the header's right-hand words end.
+  And such a line, once saved, passed for the column's width, so the
+  paragraph was never re-broken again (every line "would have fitted"
+  one more word): one row far longer than the next longest (1.5em)
+  isn't the column's edge (`edgeOf`, `columnOf`), rows are compared by
+  where they end (a first line set in counts), and a row starting with
+  a bold run is still of its paragraph's block (`blockOf`).
+  `__pdfEditorLines()` gives `just` and `hscale` too.
+  Left (BD): the words before a bold run that wraps can't go down in
+  front of it — the row is narrowed (inside its paragraph now).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

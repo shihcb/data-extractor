@@ -3495,6 +3495,52 @@ export default function PdfEditor({ active }) {
         while (j > 0 && follows(j)) j--;
         return Math.min(row[j].pdf.x, row[i].pdf.x);
       };
+      // (and no further than its own paragraph does: the rows it stands
+      // among, one under the other a line's depth apart in its font — three
+      // or more, two of them prose reaching most of the way across. By the
+      // page's margin alone, a paragraph's last line made longer ran out to
+      // where the header's right-hand words end, 36pt past its paragraph —
+      // and, saved, that one long line passed for the column's width: the
+      // paragraph was no longer re-broken. One row far longer than the next
+      // longest — such a line — doesn't count.)
+      let columns = null;
+      const columnOf = (q) => {
+        if (!columns) {
+          columns = new Map();
+          const heads = [];
+          row.forEach((o, i) => {
+            if (follows(i)) return;
+            let j = i;
+            while (follows(j + 1)) j++;
+            let words = 0;
+            for (let k = i; k <= j; k++) words += row[k].str.trim().split(/\s+/).length;
+            heads.push({ o, ids: row.slice(i, j + 1).map(r => r.id), fonts: new Set(row.slice(i, j + 1).map(r => r.fontKey)), end: row[j].pdf.x + row[j].pdf.width, words, block: null });
+          });
+          // (`row` is in reading order: top to bottom)
+          heads.forEach((h, i) => {
+            const em = h.o.pdf.size;
+            for (let k = i + 1; k < heads.length && k < i + 40; k++) {
+              const u = heads[k];
+              const dy = base(h.o) - base(u.o);
+              if (dy > 1.7 * em) break;
+              if (dy < 0.9 * em || !(u.fonts.has(h.o.fontKey) || h.fonts.has(u.o.fontKey)) || Math.abs(u.o.pdf.x - h.o.pdf.x) > 3.5 * em) continue;
+              const block = h.block || u.block || [];
+              [h, u].forEach((x) => { if (x.block && x.block !== block) { x.block.forEach((y) => { y.block = block; block.push(y); }); } else if (!x.block) { x.block = block; block.push(x); } });
+              break;
+            }
+          });
+          new Set(heads.map(h => h.block).filter(Boolean)).forEach((block) => {
+            if (block.length < 3) return;
+            const ends = block.map(h => h.end).sort((a, b) => b - a);
+            const em = block[0].o.pdf.size;
+            const end = ends[0] - ends[1] > 1.5 * em ? ends[1] : ends[0];
+            const left = Math.min(...block.map(h => h.o.pdf.x));
+            if (block.filter(h => h.words >= 5 && h.end - left >= 0.85 * (end - left)).length < 2) return;
+            block.forEach(h => h.ids.forEach(id => columns.set(id, end)));
+          });
+        }
+        return columns.get(q.id) ?? Infinity;
+      };
       const roomFor = (i) => {
         const q = row[i];
         let j = i;
@@ -3516,7 +3562,7 @@ export default function PdfEditor({ active }) {
         // (or a table's upright rule, when the cell beside it is empty)
         const wall = wallBy(last, 1);
         const hard = Math.min(next ? next.pdf.x - 0.3 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - 0.25 * q.pdf.size) - q.pdf.x - tail;
-        const soft = next || wall !== null ? hard : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail);
+        const soft = next || wall !== null ? hard : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail, columnOf(q) + 0.05 * q.pdf.size - q.pdf.x - tail);
         return { soft, hard };
       };
       row.forEach((q, i) => {
@@ -4873,7 +4919,9 @@ export default function PdfEditor({ active }) {
       // A row's block: the rows one under another a line's depth apart, in
       // its font, starting within a few ems of where it does
       const blockOf = (r) => {
-        const near = (o, q, way) => o !== q && o[0].fontKey === q[0].fontKey && Math.abs(o[0].pdf.x - q[0].pdf.x) < 3.5 * q[0].pdf.size
+        // (in its font: any piece of either — a row that starts with a bold
+        // run is still the paragraph's)
+        const near = (o, q, way) => o !== q && (o.some(x => x.fontKey === q[0].fontKey) || q.some(x => x.fontKey === o[0].fontKey)) && Math.abs(o[0].pdf.x - q[0].pdf.x) < 3.5 * q[0].pdf.size
           && way * (o[0].pdf.y - q[0].pdf.y) > 0.9 * q[0].pdf.size && way * (o[0].pdf.y - q[0].pdf.y) < 1.7 * q[0].pdf.size;
         const block = [r];
         [1, -1].forEach((way) => {
@@ -4958,7 +5006,13 @@ export default function PdfEditor({ active }) {
           // (the rows of its own block: a contents line further down the
           // page starts at the same margin and runs right across it)
           const block = blockOf(r);
-          const wide0 = Math.max(span(r) + r[0].pdf.x - base, ...block.filter(o => Math.abs(o[0].pdf.x - base) < 1).map(span));
+          // (by where they end, a first line set in too; one row far
+          // longer than the next longest — a line this editor wrote out
+          // past its paragraph on an earlier save — isn't the column's
+          // width: with it, every line "would have fitted" one more word,
+          // and the paragraph wasn't re-broken again)
+          const ends = [...new Set([r, ...block])].map(o => o[0].pdf.x + span(o) - base).sort((a, b) => b - a);
+          const wide0 = ends.length >= 3 && ends[0] - ends[1] > 1.5 * r[0].pdf.size ? ends[1] : ends[0];
           return { base, column: wide0, edge: base + wide0 };
         };
         const full = (r, e) => r[0].pdf.x + span(r) >= e.base + 0.85 * e.column;
@@ -5137,7 +5191,7 @@ export default function PdfEditor({ active }) {
   useEffect(() => {
     window.__pdfEditorLines = () => (docRef.current ? docRef.current.pages.flatMap(p => p.items.map(q => ({
       str: q.str, page: p.num, font: q.font, fontKey: q.fontKey, own: !!docRef.current.fonts?.[q.fontKey]?.family, fontName: docRef.current.fonts?.[q.fontKey]?.name, space: docRef.current.fonts?.[q.fontKey]?.spaceWidth, pdf: q.pdf, ink: q.ink, align: q.align,
-      rule: q.rule ? [q.rule.x0, q.rule.x1, q.rule.y] : undefined, struck: !!q.struck, parts: q.parts?.length,
+      rule: q.rule ? [q.rule.x0, q.rule.x1, q.rule.y] : undefined, struck: !!q.struck, parts: q.parts?.length, just: q.just ? (q.just.whole ? 'whole' : 'words') : undefined, hscale: q.hscale,
     }))) : []);
     return () => { delete window.__pdfEditorLines; };
   }, []);
