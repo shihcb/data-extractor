@@ -518,6 +518,15 @@ Editing in the PDF editor:
   isn't run on. (LibreOffice's justified paragraph, ReportLab's
   three-page report: read back right with `pdftotext`; a 3,600-line
   replace all takes as long as before.)
+  Columns: the line beside it in the next column, a gutter away, doesn't
+  stop it (`alone`: only something within 0.75em of its ends — it took
+  anything within two ems, and a newsletter's columns never ran on); a
+  justified line counts as wrapped by its nature (its spaces are
+  stretched: by its natural width the next word "would have fitted"). A
+  word the page broke at the line's end ("infor-") goes down whole
+  again: joined to its other half, the hyphen gone. A column's last line
+  has nowhere to run on to (the next column's top isn't followed): it's
+  narrowed and set smaller, as before. Typing checked (r7), as is.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

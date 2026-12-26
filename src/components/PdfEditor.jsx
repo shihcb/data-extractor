@@ -4632,7 +4632,9 @@ export default function PdfEditor({ active }) {
       const touched = p.items.filter(q => next[q.id] && next[q.id] !== was[q.id] && next[q.id].text.length > q.str.length && !next[q.id].style);
       if (!touched.length) return;
       const plain = p.items.filter(q => q.pdf && !q.added && !q.picture && !q.scan && !q.annot && !q.pdf.angle && q.pdf.width > 0);
-      const alone = (q) => !plain.some(o => o !== q && Math.abs(o.pdf.y - q.pdf.y) < q.pdf.size * 0.5 && o.pdf.x < q.pdf.x + q.pdf.width + 2 * q.pdf.size && o.pdf.x + o.pdf.width > q.pdf.x - 2 * q.pdf.size);
+      // (nothing running on from it or into it on its row: the next column's
+      // line, a gutter away, is another matter)
+      const alone = (q) => !plain.some(o => o !== q && Math.abs(o.pdf.y - q.pdf.y) < q.pdf.size * 0.5 && o.pdf.x < q.pdf.x + q.pdf.width + 0.75 * q.pdf.size && o.pdf.x + o.pdf.width > q.pdf.x - 0.75 * q.pdf.size);
       const under = (q) => {
         if (q.align && q.align !== 'left') return null;
         const b = plain.find(o => o !== q && o.fontKey === q.fontKey && Math.abs(o.pdf.size - q.pdf.size) < 0.02 * q.pdf.size
@@ -4647,7 +4649,8 @@ export default function PdfEditor({ active }) {
       };
       // (wrapped by the page: the line under it couldn't have started on it
       // — its first word wouldn't have fitted in the column)
-      const broken = (q, b, column) => natural(q, `${q.str} ${b.str.trim().split(/\s+/)[0]}`) > column;
+      // (a justified line is wrapped by its nature: its spaces are stretched)
+      const broken = (q, b, column) => !!q.just || natural(q, `${q.str} ${b.str.trim().split(/\s+/)[0]}`) > column;
       touched.sort((a, b) => b.pdf.y - a.pdf.y).forEach((first) => {
         if (!alone(first) || first.rule || first.struck || first.parts) return;
         let q = first;
@@ -4664,7 +4667,11 @@ export default function PdfEditor({ active }) {
           while (keep > 1 && natural(q, words.slice(0, keep).join(' ')) > column) keep--;
           if (keep === words.length) return;
           putText(next, q, words.slice(0, keep).join(' '));
-          putText(next, b, `${words.slice(keep).join(' ')} ${next[b.id]?.text ?? b.str}`);
+          // (a word the page broke at the line's end — "infor-" — goes down
+          // whole again: joined to its other half, the hyphen gone)
+          const moved = words.slice(keep).join(' ');
+          const rest = next[b.id]?.text ?? b.str;
+          putText(next, b, BREAK.test(moved) && /^\p{Ll}/u.test(rest) ? moved.slice(0, -1) + rest : `${moved} ${rest}`);
           q = b;
           b = under(q);
         }
