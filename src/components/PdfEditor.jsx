@@ -752,7 +752,10 @@ function markAligned(items, pageMid) {
     // end lines up: grown leftwards, it was written over that word)
     const em = a.pdf.size;
     if (lines.some((b) => { const gap = a.pdf.x - (b.pdf.x + b.pdf.width); return b !== a && Math.abs(b.pdf.y - a.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em; })) return;
+    // (nor one after a raised mark — a footnote's words after its number)
+    if (lines.some((b) => { const gap = a.pdf.x - (b.pdf.x + b.pdf.width); return b !== a && b.pdf.size < 0.85 * em && b.pdf.y - a.pdf.y > 0.5 && b.pdf.y - a.pdf.y < 0.6 * em && gap > -0.15 * em && gap < 0.6 * em; })) return;
     let lefts = 0;
+    let near = 0;
     let rights = 0;
     let mids = 0;
     const mid = a.pdf.x + a.pdf.width / 2;
@@ -760,7 +763,10 @@ function markAligned(items, pageMid) {
       if (b === a) return;
       if (Math.abs(b.pdf.x - a.pdf.x) < 0.75) lefts++;
       if (Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75) rights++;
-      if (Math.abs(b.pdf.x + b.pdf.width / 2 - mid) < 0.75) mids++;
+      if (Math.abs(b.pdf.x + b.pdf.width / 2 - mid) < 0.75) {
+        mids++;
+        if (Math.abs(b.pdf.y - a.pdf.y) < 4 * Math.max(em, b.pdf.size)) near++;
+      }
     });
     // (a justified line is flush both ways: held by its start, as a
     // paragraph's line is — in a newsletter's last column, whose right
@@ -774,7 +780,10 @@ function markAligned(items, pageMid) {
     if (rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
     // Centred: its middle lines up with other lines' middles and neither
     // end does with theirs — or, on its own, with the page's middle
-    else if (!lefts && !rights && (mids || (pageMid !== undefined && Math.abs(mid - pageMid) < 1))) a.align = 'center';
+    // (one line's middle somewhere else on the page is chance: two, or one
+    // close over or under it — a footnote whose middle met a table cell's
+    // was "centred", and made long ran off the paper's left edge)
+    else if (!lefts && !rights && (mids >= 2 || near || (pageMid !== undefined && Math.abs(mid - pageMid) < 1))) a.align = 'center';
   });
   // A number ending within 8pt of where a column of right-held lines ends
   // (a boxed total, set in from the amounts over it) is held by its right
@@ -3593,7 +3602,7 @@ export default function PdfEditor({ active }) {
         // size, or else its own — it goes back to that. Opened from the
         // saved file and made short again, "Fragile" stayed 7.5pt at 75%
         // beside 11pt neighbours.)
-        if (q.unfit && !follows(i) && !follows(i + 1) && !edit.style && edit.text) {
+        if (q.unfit && (!follows(i) || !q.align || q.align === 'left') && !follows(i + 1) && !edit.style && edit.text) {
           try {
             const look = lookOf(q, edit.text);
             const plain = widthOf(q, edit.text) / (look.squeeze || 1);

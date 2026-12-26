@@ -788,6 +788,16 @@ Editing in the PDF editor:
   stayed tiny: now 11pt where the original stood, to the hundredth
   (scratch fit1.pdf / fit3.pdf). A same-width swap on the fitted line
   moves nothing. Not grown part-way: a little shorter, it stays fitted.
+- Centred, by other lines' middles (`markAligned`): one line somewhere
+  on the page with the same middle is chance — two, or one within four
+  lines over or under it (a title and its subtitle), or the page's own
+  middle. And a piece after a raised mark (a footnote's words after its
+  number) is held by its start. A footnote whose middle met a table
+  cell's was "centred": made a long sentence, it grew both ways, off the
+  paper's left edge, set tiny (lo3.pdf; the three saves: long, shorter,
+  short — left-held now, narrowed to the margin, and back at full width
+  as it shortens: `unfit` also for a left-held piece that runs on from
+  another, when nothing runs on from it).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
