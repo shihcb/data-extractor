@@ -478,6 +478,19 @@ Editing in the PDF editor:
   words stay inside their cell, a phrase over two cells ("A-100 Widget",
   "Fragile 14") is found and replaced along the row. A six-page grid of
   2,880 cells (`mkrl6.py`) opens in 0.85s, a replace all over it 0.9s.
+- Two lines (`wrap` in a line's fit, `wrapped` in the pushes): a changed
+  line still over its room once narrowed to 75% — a cell too narrow for
+  its new words — goes on two lines sooner than be set smaller, when
+  there's nothing under it for a line's depth (no line of the page's, no
+  level rule: the page keeps its `rules`), it's the last piece of its
+  sentence, and both lines then fit (split where the longer of the two is
+  shortest, narrowed to 75% at most). The second line starts under the
+  first (flush right under a right-held one), 1.2 × its size down: on
+  screen a span inside the words' run (`.pdf-wrap`, so it fades and is
+  narrowed with them), in the save a line of its own written a new
+  line's way, covering nothing. Else as before: smaller, to 70%, and run
+  over past that (a cell too narrow for two lines; a line with one right
+  under it). Not centred lines, nor ones with a drawn underline.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

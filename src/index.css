@@ -1374,6 +1374,20 @@ kbd {
   vertical-align: top;
 }
 
+/* Words gone onto a second line (a cell too narrow for them): under the
+   first, from its start */
+.pdf-run { position: relative; }
+.pdf-wrap {
+  position: absolute;
+  left: 0;
+  top: 1.2em;
+  white-space: pre;
+}
+.pdf-wrap.right {
+  left: auto;
+  right: 0;
+}
+
 /* A mark on the words' baseline (measured to line them up) */
 .pdf-base {
   display: inline-block;

@@ -2308,7 +2308,7 @@ export default function PdfEditor({ active }) {
           // No annotations read: the page's own text
         }
         page.cleanup();
-        pages.push({ num: n, url, px, items, scan, scanBox, scanDots, walls: pictures?.walls || [], view: pageView, width: viewport.width, height: viewport.height });
+        pages.push({ num: n, url, px, items, scan, scanBox, scanDots, walls: pictures?.walls || [], rules: (pictures?.rules || []).filter(r => !r.tall), view: pageView, width: viewport.width, height: viewport.height });
         // How many are left, said in the stats (a few times a second: a
         // long PDF takes seconds, with only the button's spinner to show)
         if (view.numPages - n > 0 && performance.now() - said > 150) {
@@ -2909,12 +2909,24 @@ export default function PdfEditor({ active }) {
       const written = new Map(); // (each written line's new width)
       // (and between the two, the highlights carried along with a line:
       // over the patches, under the words — pass 2)
+      // Words gone onto two lines (`wrap`): the second is written as a line
+      // of its own under the first — a new line's way, covering nothing
+      fits.current.forEach((fit, id) => {
+        const raw = fit.wrap && !id.endsWith('~w') ? all.find(q => q.id === id) : null;
+        const e = raw && edits[id];
+        if (!e || e.style?.move || e.style?.size) return;
+        const st = styled(raw, e.style);
+        all.push({ ...raw, id: `${id}~w`, added: true, str: '', rule: null, struck: null, parts: null, just: null, annot: null, run: null, pdf: { ...st.pdf, y: st.pdf.y - 1.2 * st.pdf.size }, font: st.font, wrapEdit: { ...e, text: fit.wrap[1], style: { ...e.style, match: false, mark: false } } });
+        fits.current.set(`${id}~w`, { squeeze: fit.squeeze, size: 0 });
+      });
       for (const pass of [0, 2, 1]) for (const raw of all) {
         // (an unchanged line of an annotation taken off: written back as it was)
         const kept = !edits[raw.id] && raw.annot && dropped.has(`${raw.page}:${raw.annot.id}`);
         // (or a piece pushed along its line by a longer one before it)
-        const edit = edits[raw.id] || (kept ? { text: raw.str, ink: raw.annot.ink || [0, 0, 0], bg: [255, 255, 255] } : null) || pushedEdit(raw);
+        let edit = edits[raw.id] || raw.wrapEdit || (kept ? { text: raw.str, ink: raw.annot.ink || [0, 0, 0], bg: [255, 255, 255] } : null) || pushedEdit(raw);
         if (!edit) continue;
+        const two = !raw.wrapEdit && !edit.style?.move && !edit.style?.size ? fits.current.get(raw.id)?.wrap : null;
+        if (two) edit = { ...edit, text: two[0] };
         // (a new line as its panel set it: font, size, place)
         // (pushed along its line: by the widths written, once they're known)
         const movers = pushFrom.current.get(raw.id);
@@ -3287,6 +3299,29 @@ export default function PdfEditor({ active }) {
         });
         return best;
       };
+      const wrapped = (q, edit, most, from = q.pdf.x) => {
+        const words = edit.text.trim().split(/\s+/);
+        if (words.length < 2) return null;
+        const em = q.pdf.size;
+        const y2 = q.pdf.y - 1.2 * em;
+        const x1 = from + most;
+        const over = (a0, a1) => a0 < x1 && a1 > from;
+        if (p.items.some(r => r !== q && r.pdf && !r.added && over(r.pdf.x, r.pdf.x + r.pdf.width) && r.pdf.y - 0.25 * r.pdf.size < y2 + 0.8 * em && r.pdf.y + 0.8 * r.pdf.size > y2 - 0.25 * em)) return null;
+        if ((p.rules || []).some(r => over(r.x0, r.x1) && r.y > y2 - 0.3 * em && r.y < q.pdf.y - 0.25 * em)) return null;
+        const st = styled(q, edit.style);
+        // (as even as the two can be: the split with the shorter longest line)
+        let best = null;
+        for (let k = 1; k < words.length; k++) {
+          const a = words.slice(0, k).join(' ');
+          const b = words.slice(k).join(' ');
+          const wa = widthOf(st, a);
+          const wide = Math.max(wa, widthOf(st, b));
+          if (!best || wide < best.wide) best = { a, b, wa, wide };
+        }
+        const squeeze = Math.min(1, Math.max(0.75, most / best.wide));
+        if (best.wide * squeeze > most * 1.05) return null;
+        return { squeeze, size: 0, wrap: [best.a, best.b], width: best.wa * squeeze };
+      };
       const roomFor = (i) => {
         const q = row[i];
         let j = i;
@@ -3331,7 +3366,10 @@ export default function PdfEditor({ active }) {
               const need = Math.max(room, was) / now;
               const squeeze = Math.max(0.75, need);
               const smaller = need < 0.75 ? Math.max(0.7, need / 0.75) : 1;
-              fitMap.set(q.id, { squeeze, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0 });
+              // (on two lines sooner than smaller, the second flush right too)
+              const most = Math.max(room, was);
+              const two = smaller < 1 && !q.rule && !q.struck && !q.parts && !q.just ? wrapped(q, edit, most, q.pdf.x + q.pdf.width - most) : null;
+              fitMap.set(q.id, two || { squeeze, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0 });
             }
           } catch {
             // (not measured: as it is)
@@ -3382,7 +3420,19 @@ export default function PdfEditor({ active }) {
             const most = Math.max(was, rooms.hard - by);
             const smaller = now * squeeze > most + 0.5 ? Math.max(0.7, most / (now * squeeze)) : 1;
             fitMap.set(q.id, { squeeze, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0 });
-            now *= squeeze * (smaller < 1 ? (Math.round(q.pdf.size * smaller * 2) / 2) / q.pdf.size : 1);
+            const fitted = now * squeeze * (smaller < 1 ? (Math.round(q.pdf.size * smaller * 2) / 2) / q.pdf.size : 1);
+            // Narrowed as far as it goes and still over its room (a cell
+            // too narrow for its new words): they go on two
+            // lines, the second under the first, when there's nothing there
+            // — no line of the page's, no rule — and both then fit (`wrap`)
+            // (rather than set smaller, too: two lines at their own size
+            // read better than one at 70%)
+            const two = smaller < 1 && !by && !follows(i + 1) && !q.rule && !q.struck && !q.parts && !q.just
+              ? wrapped(q, edit, most) : null;
+            if (two) {
+              fitMap.set(q.id, two);
+              now = two.width;
+            } else now = fitted;
           }
           by += now - was;
           movers.push(q);
@@ -5111,9 +5161,10 @@ export default function PdfEditor({ active }) {
                     // (A new line with nothing in it, undone, stays drawn — empty, so
                     // nothing shows and nothing's there to tap — so its words fade
                     // out on undo and back in on redo, like any line's)
-                    const look0 = lookOf(item, typing ? draft : (edit ? edit.text : item.str), !!typing, gone ? gone.fonts : doc?.fonts);
                     // (fitted to the room it has: its letters narrowed)
                     const fit = !gone && !typing && edit && !edit.style?.move && !edit.style?.size ? fits.current.get(raw.id) : null;
+                    // (or its words on two lines: the first here, the second under it)
+                    const look0 = lookOf(item, typing ? draft : (edit ? (fit?.wrap ? fit.wrap[0] : edit.text) : item.str), !!typing, gone ? gone.fonts : doc?.fonts);
                     // (the whole box with them — its patch too: narrowed inside a
                     // box left as wide, a right-held amount's patch lay over
                     // the end of the amount beside it)
@@ -5359,7 +5410,7 @@ export default function PdfEditor({ active }) {
                           // their baseline: measured once drawn, they're nudged so it
                           // lands exactly on the PDF's (whatever the font's proportions)
                           <span className="pdf-run" style={flushRight || centred ? { ...ruleCss(ruledStyle), transformOrigin: flushRight ? '100% 0' : '50% 0' } : ruleCss(ruledStyle) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
-                            {look.text}<span className="pdf-base" />
+                            {look.text}{fit?.wrap ? <span className={`pdf-wrap ${flushRight ? 'right' : ''}`}>{fit.wrap[1]}</span> : null}<span className="pdf-base" />
                           </span>
                         ) : null}
                       />
