@@ -861,6 +861,29 @@ Editing in the PDF editor:
   in ReportLab's and LibreOffice's justified lines still moves nothing.
   Left: LibreOffice's justified rows of several pieces (plain words and
   a bold run) aren't known as justified at all.
+- A web page printed with a box floated beside its first paragraph,
+  hyphenated justified text, small capitals, a nested list and a table
+  with merged cells (scratch `mk10.mjs` → chrome4.pdf), "the" → "the
+  very" everywhere. What it showed, now put right:
+  the lines beside the box were written over it — only what stands on
+  a line's own baseline was in its way: what stands beside it on a line
+  of its own, under three quarters of a line off, bounds its room too
+  (`roomFor`'s `beside`, `reflow`'s `roomOf`: a floated box, the next
+  column when its lines aren't level); a justified line is a full one
+  however far it reaches (`full`), and its room is to its own end —
+  so the paragraph re-breaks round the box, short lines beside it and
+  long ones under it, the words the page hyphenated joined again;
+  a list's next entry is told by its mark too ("b. …", "2) …", a
+  bullet: `under`) — entry a. ran on into b.'s line;
+  one row far longer than the next longest isn't the column's edge
+  only when this editor wrote it (narrowed, a font named …-1234, or a
+  standard one): a list whose one long entry is its only full line was
+  held to its next longest, and that entry cut down to it.
+  Left: small capitals — "The" found over "T" + "HE" and written
+  "THEvery"; the cells' centred headings aren't known as centred (one
+  alone over its column); (WT2) chrome2.pdf's story end, "the" → "the
+  very" then "and" → "&": the last line is narrowed past its column
+  where it used to go on two lines (so before this change too).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

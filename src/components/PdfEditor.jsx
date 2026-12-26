@@ -3597,7 +3597,11 @@ export default function PdfEditor({ active }) {
             if (block.length < 3) return;
             const ends = block.map(h => h.end).sort((a, b) => b - a);
             const em = block[0].o.pdf.size;
-            const end = ends[0] - ends[1] > 1.5 * em ? ends[1] : ends[0];
+            // (only a line this editor wrote: a list whose one long entry
+            // is its only full line was held to its next longest)
+            const longest = block.find(h => h.end === ends[0]);
+            const ours = !!longest && (longest.o.hscale < 0.99 || /-\d{3,}$/.test(doc.fonts?.[longest.o.fontKey]?.name || '') || !doc.fonts?.[longest.o.fontKey]?.family);
+            const end = ours && ends[0] - ends[1] > 1.5 * em ? ends[1] : ends[0];
             const left = Math.min(...block.map(h => h.o.pdf.x));
             if (block.filter(h => h.words >= 5 && h.end - left >= 0.85 * (end - left)).length < 2) return;
             block.forEach(h => h.ids.forEach(id => columns.set(id, end)));
@@ -3625,8 +3629,20 @@ export default function PdfEditor({ active }) {
         // margin, made longer, came out tiny to stay inside it)
         // (or a table's upright rule, when the cell beside it is empty)
         const wall = wallBy(last, 1);
-        const hard = Math.min(next ? next.pdf.x - 0.3 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - 0.25 * q.pdf.size) - q.pdf.x - tail;
-        const soft = next || wall !== null ? hard : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail, columnOf(q) + 0.05 * q.pdf.size - q.pdf.x - tail);
+        // (or what stands beside it on a line of its own — a box of text the
+        // paragraph wraps round, the next column's lines when they aren't
+        // level with this one: only what's on its baseline was seen, and
+        // the lines beside a floated box were written over it)
+        const end = last.pdf.x + last.pdf.width;
+        let beside = Infinity;
+        row.forEach((o, k) => {
+          if (k >= i && k <= j) return;
+          const dy = Math.abs(base(o) - base(q));
+          if (dy <= 0.5 || dy > 0.75 * Math.max(o.pdf.size, q.pdf.size) || o.pdf.x < end - 1) return;
+          if (o.pdf.x < beside) beside = o.pdf.x;
+        });
+        const hard = Math.min(next ? next.pdf.x - 0.3 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - 0.25 * q.pdf.size, beside - 0.5 * q.pdf.size) - q.pdf.x - tail;
+        const soft = next || wall !== null || Number.isFinite(beside) ? hard : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail, columnOf(q) + 0.05 * q.pdf.size - q.pdf.x - tail);
         return { soft, hard };
       };
       row.forEach((q, i) => {
@@ -5082,6 +5098,9 @@ export default function PdfEditor({ active }) {
         // "…for another year." / "The detail of…" is one paragraph)
         const ended = (r) => /[.!?:;\d]$/.test(r[r.length - 1].str.trim());
         if (/^\p{Lu}/u.test(b[0].str.trim()) && ended(row) && blockOf(row).every(ended)) return null;
+        // (nor a list's next entry by its mark: "b. Order the materials"
+        // under "a. Clear the ground…" took its last words)
+        if (/^(\(?[a-z\d]{1,3}[.)]|[•◦▪‣–—*-])\s/iu.test(b[0].str.trim()) && !/^\d{1,3}\.\d/.test(b[0].str.trim())) return null;
         return b;
       };
       // (wrapped by the page: the row under it couldn't have started on it
@@ -5117,8 +5136,11 @@ export default function PdfEditor({ active }) {
           // past its paragraph on an earlier save — isn't the column's
           // width: with it, every line "would have fitted" one more word,
           // and the paragraph wasn't re-broken again)
-          const ends = [...new Set([r, ...block])].map(o => o[0].pdf.x + span(o) - base).sort((a, b) => b - a);
-          const wide0 = ends.length >= 3 && ends[0] - ends[1] > 1.5 * r[0].pdf.size ? ends[1] : ends[0];
+          const all = [...new Set([r, ...block])];
+          const ends = all.map(o => o[0].pdf.x + span(o) - base).sort((a, b) => b - a);
+          const longest = all.find(o => o[0].pdf.x + span(o) - base === ends[0]);
+          const ours = !!longest && longest.some(q => q.hscale < 0.99 || /-\d{3,}$/.test(doc.fonts?.[q.fontKey]?.name || '') || !doc.fonts?.[q.fontKey]?.family);
+          const wide0 = ours && ends.length >= 3 && ends[0] - ends[1] > 1.5 * r[0].pdf.size ? ends[1] : ends[0];
           return { base, column: wide0, edge: base + wide0 };
         };
         // (or a line this editor left short on an earlier save — in a font
@@ -5128,9 +5150,26 @@ export default function PdfEditor({ active }) {
         const leftShort = (r, u) => !!u && /-\d{3,}$/.test(doc.fonts?.[r[r.length - 1].fontKey]?.name || '') && !/[.!?:;]$/.test(r[r.length - 1].str.trim())
           && /^\p{Ll}/u.test(u[0].str.trim()) && r[0].pdf.x + span(r) >= e0(r, u).base + 0.6 * e0(r, u).column;
         const e0 = (r, u) => edgeOf(r, u);
-        const full = (r, e, u) => r[0].pdf.x + span(r) >= e.base + 0.85 * e.column || leftShort(r, u);
+        // (a justified line is a full one, however far it reaches: beside
+        // a floated box the paragraph's lines are short of its width)
+        const full = (r, e, u) => r[0].pdf.x + span(r) >= e.base + 0.85 * e.column || r.some(q => q.just) || leftShort(r, u);
+        // A row's room: to its column's edge — a justified line's own end
+        // is that — and no further than what stands beside it on a line
+        // of its own (the box a paragraph wraps round)
+        const roomOf = (r, e) => {
+          const end = r[0].pdf.x + span(r);
+          let to = r.length === 1 && r[0].just ? end : e.edge;
+          const em = r[0].pdf.size;
+          plain.forEach((o) => {
+            if (r.includes(o) || o.pdf.x < end - 1) return;
+            const dy = Math.abs(o.pdf.y - r[0].pdf.y);
+            if (dy <= 0.5 || dy > 0.75 * Math.max(o.pdf.size, em)) return;
+            if (o.pdf.x - 0.5 * em < to) to = Math.max(end, o.pdf.x - 0.5 * em);
+          });
+          return to - r[0].pdf.x;
+        };
         let col = edgeOf(row, b);
-        let column = col.edge - row[0].pdf.x;
+        let column = roomOf(row, col);
         if (!full(row, col, b) || !broken(row, b, column)) return;
         // (a line of prose: five words or more, unless it's justified — an
         // address's lines, one under the other and about as long, passed
@@ -5141,7 +5180,7 @@ export default function PdfEditor({ active }) {
           done.add(row);
           if (n) {
             col = edgeOf(row, b);
-            column = col.edge - row[0].pdf.x;
+            column = roomOf(row, col);
             if (!full(row, col, b)) return;
           }
           const l = row[row.length - 1];
