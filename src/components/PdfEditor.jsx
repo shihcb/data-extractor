@@ -2704,6 +2704,26 @@ export default function PdfEditor({ active }) {
           }
         }
         if (!(viewport.rotation % 360)) markAligned(items, (page.view[0] + page.view[2]) / 2, pictures?.walls || []);
+        // (turned lines too — a table set sideways: the lines of one angle in
+        // their own frame, so a turned amount is held by its right end. Not
+        // by the page's middle or its rules: those are the upright page's.)
+        if (!(viewport.rotation % 360)) {
+          const turned = new Map();
+          items.forEach((it) => {
+            if (!it.pdf || it.picture || it.added || Math.abs(it.pdf.angle || 0) < 0.01 || !(it.pdf.width > 0)) return;
+            const key = Math.round(it.pdf.angle * 100);
+            if (!turned.has(key)) turned.set(key, []);
+            turned.get(key).push(it);
+          });
+          turned.forEach((group) => {
+            if (group.length < 3) return;
+            const cos = Math.cos(group[0].pdf.angle);
+            const sin = Math.sin(group[0].pdf.angle);
+            const flat = group.map(it => ({ id: it.id, str: it.str, just: it.just, pdf: { ...it.pdf, angle: 0, x: it.pdf.x * cos + it.pdf.y * sin, y: -it.pdf.x * sin + it.pdf.y * cos } }));
+            markAligned(flat, undefined, []);
+            flat.forEach((f, k) => { if (f.align === 'right') group[k].align = 'right'; });
+          });
+        }
         // A line this editor narrowed (and set smaller) to fit long words
         // on an earlier save — a `Tz` of 75–99% in a font it writes: a
         // standard one, or one of its own, named …-1234 — is known as such

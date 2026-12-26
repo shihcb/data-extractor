@@ -1478,6 +1478,17 @@ Editing in the PDF editor:
   Left: a sidebar entry with a bold date ("8 April — Work starts…"
   made "Tuesday 23 April") is narrowed as a row where its neighbours
   wrap.
+- A product data sheet (Chromium, scratch `mkds.mjs` → ds.pdf: a spec
+  table with units, a features list, a warning box, footnotes with
+  daggers, a revision line at the right), ten replacements: all right
+  (values keep their right ends, the revision line grows leftwards,
+  the warning re-breaks inside its box).
+- Turned lines are held by their right ends too: `markAligned` is run
+  on the lines of one angle in their own frame (the open, after the
+  upright lines; three lines and more of that angle; right ends only —
+  the page's middle and its upright rules are the upright page's). In a
+  table set sideways (rot.pdf) "1,250.00" → "11,250.00" and "455.50" →
+  "5.50" end where the amounts under them do, on screen and in the save.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
