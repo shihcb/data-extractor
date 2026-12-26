@@ -588,6 +588,16 @@ Editing in the PDF editor:
 - A word replaced by nothing leaves one space where it stood, not two,
   and none at the line's start (`replaceIn`): "runs down  page",
   " first column" — in a justified line the double space showed.
+- The wrap is as many lines as there's room for (`wrap` is a list; six
+  at most, down to the first line of the page's or rule in the way):
+  filled line by line, the letters narrowed only as far as it takes to
+  get every word in (100 / 92 / 84 / 75%), each no wider than the page's
+  own margin allows (`roomFor`'s soft room: by the hard one a
+  paragraph's last line made three lines came out wider than the
+  paragraph). A long sentence typed on to a paragraph's last line was
+  set tiny on one line and ran off the paper. With no room under it (a
+  table right below) it still is. In the save each further line is a
+  line of its own (`~w0`, `~w1`…).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

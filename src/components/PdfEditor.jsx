@@ -2944,12 +2944,14 @@ export default function PdfEditor({ active }) {
       // Words gone onto two lines (`wrap`): the second is written as a line
       // of its own under the first — a new line's way, covering nothing
       fits.current.forEach((fit, id) => {
-        const raw = fit.wrap && !id.endsWith('~w') ? all.find(q => q.id === id) : null;
+        const raw = fit.wrap && !id.includes('~w') ? all.find(q => q.id === id) : null;
         const e = raw && edits[id];
         if (!e || e.style?.move || e.style?.size) return;
         const st = styled(raw, e.style);
-        all.push({ ...raw, id: `${id}~w`, added: true, str: '', rule: null, struck: null, parts: null, just: null, annot: null, run: null, pdf: { ...st.pdf, x: st.pdf.x - (fit.lead || 0), y: st.pdf.y - 1.2 * st.pdf.size }, font: st.font, wrapEdit: { ...e, text: fit.wrap[1], style: { ...e.style, match: false, mark: false } } });
-        fits.current.set(`${id}~w`, { squeeze: fit.squeeze, size: 0 });
+        fit.wrap.slice(1).forEach((words, n) => {
+        all.push({ ...raw, id: `${id}~w${n}`, added: true, str: '', rule: null, struck: null, parts: null, just: null, annot: null, run: null, pdf: { ...st.pdf, x: st.pdf.x - (fit.lead || 0), y: st.pdf.y - 1.2 * st.pdf.size * (n + 1) }, font: st.font, wrapEdit: { ...e, text: words, style: { ...e.style, match: false, mark: false } } });
+        fits.current.set(`${id}~w${n}`, { squeeze: fit.squeeze, size: 0 });
+        });
       });
       for (const pass of [0, 2, 1]) for (const raw of all) {
         // (an unchanged line of an annotation taken off: written back as it was)
@@ -3337,25 +3339,45 @@ export default function PdfEditor({ active }) {
         const words = edit.text.trim().split(/\s+/);
         if (words.length < 2) return null;
         const em = q.pdf.size;
-        const y2 = q.pdf.y - 1.2 * em;
         const x1 = from + most;
         const over = (a0, a1) => a0 < x1 && a1 > from - lead;
-        if (p.items.some(r => r !== q && r.pdf && !r.added && over(r.pdf.x, r.pdf.x + r.pdf.width) && r.pdf.y - 0.25 * r.pdf.size < y2 + 0.8 * em && r.pdf.y + 0.8 * r.pdf.size > y2 - 0.25 * em)) return null;
-        if ((p.rules || []).some(r => over(r.x0, r.x1) && r.y > y2 - 0.3 * em && r.y < q.pdf.y - 0.25 * em)) return null;
+        // (as many lines as there's room for under it, six at most: down to
+        // the first line of the page's, or rule, in the way)
+        const free = (k) => {
+          const y = q.pdf.y - 1.2 * em * k;
+          if (p.items.some(r => r !== q && r.pdf && !r.added && over(r.pdf.x, r.pdf.x + r.pdf.width) && r.pdf.y - 0.25 * r.pdf.size < y + 0.8 * em && r.pdf.y + 0.8 * r.pdf.size > y - 0.25 * em)) return false;
+          return !(p.rules || []).some(r => over(r.x0, r.x1) && r.y > y - 0.3 * em && r.y < y + 0.95 * em);
+        };
+        let lines = 1;
+        while (lines < 6 && free(lines)) lines++;
+        if (lines < 2) return null;
         const st = styled(q, edit.style);
-        // (as even as the two can be: the split with the shorter longest line)
-        let best = null;
-        for (let k = 1; k < words.length; k++) {
-          const a = words.slice(0, k).join(' ');
-          const b = words.slice(k).join(' ');
-          const wa = widthOf(st, a);
-          // (how full the fuller of the two would be)
-          const wide = Math.max(wa / most, widthOf(st, b) / (most + lead));
-          if (!best || wide < best.wide) best = { a, b, wa, wide };
+        const each = words.map(w => widthOf(st, w));
+        const space = Math.max(0, widthOf(st, `${words[0]} ${words[1]}`) - each[0] - each[1]);
+        // (filled line by line, the letters narrowed only as far as it
+        // takes to get them all in — to 75% at most)
+        for (const squeeze of [1, 0.92, 0.84, 0.75]) {
+          const out = [];
+          let cur = [];
+          let wide = 0;
+          let ok = true;
+          words.forEach((w, k) => {
+            const room = (out.length ? most + lead : most) / squeeze;
+            const next = wide + (cur.length ? space : 0) + each[k];
+            if (cur.length && next > room) {
+              out.push(cur.join(' '));
+              cur = [w];
+              wide = each[k];
+            } else {
+              cur.push(w);
+              wide = next;
+            }
+            if (wide > room * 1.05 || out.length >= lines) ok = false;
+          });
+          out.push(cur.join(' '));
+          if (ok && out.length >= 2 && out.length <= lines) return { squeeze, size: 0, wrap: out, width: widthOf(st, out[0]) * squeeze, lead };
         }
-        const squeeze = Math.min(1, Math.max(0.75, 1 / best.wide));
-        if (best.wide * squeeze > 1.05) return null;
-        return { squeeze, size: 0, wrap: [best.a, best.b], width: best.wa * squeeze, lead };
+        return null;
       };
       const sentenceStart = (i) => {
         let j = i;
@@ -3475,7 +3497,10 @@ export default function PdfEditor({ active }) {
             // (rather than set smaller, too: two lines at their own size
             // read better than one at 70%)
             const two = smaller < 1 && !by && !follows(i + 1) && !q.rule && !q.struck && !q.parts && !q.just
-              ? wrapped(q, edit, most, q.pdf.x, q.pdf.x - sentenceStart(i)) : null;
+              // (as wide as the page's own margin allows, not out to the
+              // paper's edge: a paragraph's last line made three lines
+              // came out wider than the paragraph)
+              ? wrapped(q, edit, room, q.pdf.x, q.pdf.x - sentenceStart(i)) : null;
             if (two) {
               fitMap.set(q.id, two);
               now = two.width;
@@ -5594,7 +5619,7 @@ export default function PdfEditor({ active }) {
                           // their baseline: measured once drawn, they're nudged so it
                           // lands exactly on the PDF's (whatever the font's proportions)
                           <span className="pdf-run" style={flushRight || centred ? { ...ruleCss(ruledStyle), transformOrigin: flushRight ? '100% 0' : '50% 0' } : ruleCss(ruledStyle) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
-                            {look.text}{fit?.wrap ? <span className={`pdf-wrap ${flushRight ? 'right' : ''}`} style={fit.lead ? { left: `${-fit.lead / item.pdf.size / (fit.squeeze || 1)}em` } : undefined}>{fit.wrap[1]}</span> : null}<span className="pdf-base" />
+                            {look.text}{fit?.wrap ? fit.wrap.slice(1).map((words, n) => <span key={n} className={`pdf-wrap ${flushRight ? 'right' : ''}`} style={{ top: `${1.2 * (n + 1)}em`, ...(fit.lead ? { left: `${-fit.lead / item.pdf.size / (fit.squeeze || 1)}em` } : null) }}>{words}</span>) : null}<span className="pdf-base" />
                           </span>
                         ) : null}
                       />
