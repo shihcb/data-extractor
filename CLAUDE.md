@@ -798,6 +798,39 @@ Editing in the PDF editor:
   short — left-held now, narrowed to the margin, and back at full width
   as it shortens: `unfit` also for a left-held piece that runs on from
   another, when nothing runs on from it).
+- Three saves of the three-column newsletter (chrome2.pdf: "the" →
+  "the very", " very" taken out, "column" → "section"). On the second
+  save nothing was re-broken: the columns kept the first save's lines,
+  their spaces stretched wide. Three causes, each put right:
+  a font this editor wrote has no space, and the browser draws its
+  missing letter there, a whole em wide in DejaVu's: the correction
+  (`lookOf`'s `base`) was dropped as too far off to believe (over
+  0.2em), so every line measured a fifth too wide and no word "fitted"
+  on the line above — for a font with a guessed space it's taken
+  however far off (1.2em); that guess is the narrow end of the gaps of
+  all its lines (`info.spaceGaps`, the tenth of a hundred), not the
+  first line's — a justified line's gaps are stretched;
+  `reflow`'s `natural` keeps a line known as justified (its `just` with
+  no width to spread to), so a whole justified line's stand-in isn't
+  stretched to fill it;
+  and a filled box in white (`picturesOf`'s `tall` rules) is a cover —
+  this editor's own patch from the earlier save — not a highlight: read
+  as one behind some of a line's words (`parts`), the line was "fixed"
+  and the paragraph stopped re-breaking there, leaving a blank row.
+  Now the first two columns come back justified, as they were set.
+  Left: the lines a wrap added at a story's end (`~w`) are lines of
+  their own once saved; a short line can stay in the middle of the
+  third column. Lines the first save didn't touch are still in the
+  PDF's own font, the changed ones in the written one: words don't
+  pass between the two (`under` wants one font).
+  A raised or lowered mark itself ("st" of "1st") is never taken for
+  centred (`markAligned`). Every line marked right or centred in the
+  test PDFs was looked through: no other wrong one.
+  A wrapped cell saved and opened again (lo3's "Bolt" made a long
+  description, two lines): the phrase is found across both lines, and
+  made short it's one line again at full size.
+  The preview server for the checks is started per command now
+  (scratch `t/srv.sh '<commands>'`: it ends with them).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

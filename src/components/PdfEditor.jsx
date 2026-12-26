@@ -576,13 +576,21 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
         // end, as the browser measures the word, to where the next starts
         // in the file. By the usual 0.278em each word after a change stood
         // half a point further left.)
-        if (info && !(info.spaceWidth > 0) && info.spaceGuess === undefined && document.fonts.check(face)) {
+        // (over all its lines, the narrow end of them: a justified line's
+        // gaps are stretched — by the first line met, a column's stretched
+        // space was the font's, every line's words "took" a fifth more
+        // room, and a paragraph made shorter took no words up)
+        if (info && !(info.spaceWidth > 0) && (info.spaceGaps || (info.spaceGaps = [])).length < 300 && document.fonts.check(face)) {
           const along = runs.filter(q => Math.abs(q.y - f) < 0.5 && q.x > e - 0.5 && q.x < e + width - 0.5 && (q.t || '').trim() && !/\s/.test(q.t.trim())).sort((p, q) => p.x - q.x);
           const ctx = (itemsOf.canvas || (itemsOf.canvas = document.createElement('canvas'))).getContext('2d');
           ctx.font = face;
-          for (let k = 1; k < along.length && info.spaceGuess === undefined; k++) {
+          for (let k = 1; k < along.length; k++) {
             const gap = (along[k].x - along[k - 1].x - (ctx.measureText(along[k - 1].t.trim()).width / 100) * size) / size;
-            if (gap > 0.12 && gap < 0.5) info.spaceGuess = gap;
+            if (gap > 0.12 && gap < 0.5) info.spaceGaps.push(gap);
+          }
+          if (info.spaceGaps.length) {
+            const sorted = info.spaceGaps.slice().sort((p, q) => p - q);
+            info.spaceGuess = sorted[Math.floor(sorted.length * 0.1)];
           }
         }
       } catch {
@@ -754,6 +762,8 @@ function markAligned(items, pageMid) {
     if (lines.some((b) => { const gap = a.pdf.x - (b.pdf.x + b.pdf.width); return b !== a && Math.abs(b.pdf.y - a.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em; })) return;
     // (nor one after a raised mark — a footnote's words after its number)
     if (lines.some((b) => { const gap = a.pdf.x - (b.pdf.x + b.pdf.width); return b !== a && b.pdf.size < 0.85 * em && b.pdf.y - a.pdf.y > 0.5 && b.pdf.y - a.pdf.y < 0.6 * em && gap > -0.15 * em && gap < 0.6 * em; })) return;
+    // (nor a raised or lowered mark itself — the "st" of "1st")
+    if (lines.some((b) => { const gap = a.pdf.x - (b.pdf.x + b.pdf.width); return b !== a && em < 0.85 * b.pdf.size && Math.abs(b.pdf.y - a.pdf.y) > 0.5 && Math.abs(b.pdf.y - a.pdf.y) < 0.6 * b.pdf.size && gap > -0.15 * b.pdf.size && gap < 0.4 * b.pdf.size; })) return;
     let lefts = 0;
     let near = 0;
     let rights = 0;
@@ -876,6 +886,10 @@ async function picturesOf(page, OPS) {
     if (!colour || thick <= 0 || x1 - x0 < 3) return;
     // (a taller filled box may be a highlight behind some words: `tall`)
     if (thick > 2 && (!filled || thick > 40)) return;
+    // (not one in white: the paper's colour — a cover, this editor's own
+    // from an earlier save; read as a "highlight" behind some of a line's
+    // words, the line was no longer re-broken with its paragraph)
+    if (thick > 2 && Array.isArray(colour) && colour.length >= 3 && colour.slice(0, 3).every(c => c >= (Math.max(...colour.slice(0, 3)) > 1 ? 247 : 0.97))) return;
     rules.push({ x0, x1, y: (a[1] + b[1]) / 2, h: thick, ink: colour, ...(thick > 2 ? { tall: true } : null) });
   };
   let ctm = [1, 0, 0, 1, 0, 0];
@@ -3372,9 +3386,14 @@ export default function PdfEditor({ active }) {
           info.spaceGuess = guess > 0.12 && guess < 0.5 ? guess : null;
         }
       }
+      // (a font this editor wrote has no space at all: the browser draws
+      // its missing letter there, 0.6 or a whole em wide — however far off,
+      // it's put right. Taken for too far off to be believed, every line
+      // of a saved file measured a fifth too wide: a paragraph made
+      // shorter took no words up, and on screen its words stood apart.)
       const own = info.spaceWidth > 0 ? info.spaceWidth : info.spaceGuess || 0;
       const off = own > 0 ? own - cssWidthEm(css, ' ') : 0;
-      return spaced({ css, text, squeeze: item.hscale && !item.restyled && !fits.current.get(item.id)?.unfit ? item.hscale : 1 }, Math.abs(off) < 0.2 ? off : 0);
+      return spaced({ css, text, squeeze: item.hscale && !item.restyled && !fits.current.get(item.id)?.unfit ? item.hscale : 1 }, Math.abs(off) < (info.spaceWidth > 0 ? 0.2 : 1.2) ? off : 0);
     }
     // (a justified line's stand-in is fitted to its words, not to the line
     // with its stretched spaces: it was stretched an eighth to fill them)
@@ -4909,7 +4928,11 @@ export default function PdfEditor({ active }) {
     if (!doc) return;
     const natural = (q, text) => {
       if (!text) return 0;
-      const look = lookOf({ ...q, just: undefined }, text);
+      // (a justified line's look less its spread — but still known as
+      // justified: as a plain line, its stand-in was stretched to fill the
+      // line with its stretched spaces, an eighth too wide, and nothing
+      // "fitted" on the line above)
+      const look = lookOf(q.just ? { ...q, just: { ...q.just, width: 0 } } : q, text);
       return ((cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) + (look.word || 0) * (text.trim().match(/ +/g) || []).length) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, [...text].length - 1)) * q.pdf.size;
     };
     const cur = (q) => next[q.id]?.text ?? q.str;
@@ -5241,7 +5264,7 @@ export default function PdfEditor({ active }) {
   // place, ink, and the rules that go with it)
   useEffect(() => {
     window.__pdfEditorLines = () => (docRef.current ? docRef.current.pages.flatMap(p => p.items.map(q => ({
-      str: q.str, page: p.num, font: q.font, fontKey: q.fontKey, own: !!docRef.current.fonts?.[q.fontKey]?.family, fontName: docRef.current.fonts?.[q.fontKey]?.name, space: docRef.current.fonts?.[q.fontKey]?.spaceWidth, pdf: q.pdf, ink: q.ink, align: q.align,
+      str: q.str, page: p.num, font: q.font, fontKey: q.fontKey, own: !!docRef.current.fonts?.[q.fontKey]?.family, fontName: docRef.current.fonts?.[q.fontKey]?.name, space: docRef.current.fonts?.[q.fontKey]?.spaceWidth, guess: docRef.current.fonts?.[q.fontKey]?.spaceGuess, pdf: q.pdf, ink: q.ink, align: q.align,
       rule: q.rule ? [q.rule.x0, q.rule.x1, q.rule.y] : undefined, struck: !!q.struck, parts: q.parts?.length, just: q.just ? (q.just.whole ? 'whole' : 'words') : undefined, hscale: q.hscale,
     }))) : []);
     return () => { delete window.__pdfEditorLines; };
