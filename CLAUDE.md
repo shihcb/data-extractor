@@ -573,6 +573,11 @@ Editing in the PDF editor:
   starts level with its own column's top, about as wide, in its font):
   three columns re-break as one story. The story's very last line, with
   no room under it, is narrowed and runs over as before.
+  The next column is only run on into where its first word starts with
+  a small letter (a sentence going on): two blocks of prose side by
+  side, level at the top — "Our offer…" beside "Their offer…" (scratch
+  `mkrl8.py`) — were joined into one story. A column that ends where a
+  sentence does is left as it was (narrowed, or on two lines).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

@@ -4712,6 +4712,10 @@ export default function PdfEditor({ active }) {
             b = rows.filter(r => like(r, row) && r[0].pdf.x > row[0].pdf.x + span(row) && r[0].pdf.x < row[0].pdf.x + span(row) + 0.5 * wide0
               && Math.abs(r[0].pdf.y - top[0].pdf.y) < 0.5 * em && Math.abs(span(r) - wide0) < 0.3 * wide0)
               .sort((p, q) => p[0].pdf.x - q[0].pdf.x)[0];
+            // (only into a sentence going on — a small letter first: two
+            // blocks side by side, "Our offer…" beside "Their offer…",
+            // were joined into one story)
+            if (b && !/^\p{Ll}/u.test(b[0].str.trim())) b = undefined;
           }
         }
         if (!b || fixed(l) || fixed(b[0])) return null;
