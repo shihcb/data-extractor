@@ -605,6 +605,10 @@ Editing in the PDF editor:
   once as it happens) and the line is underlined in amber, its title
   saying so (`over` in the line's fit; scratch `e25.mjs`). Not said for
   a line that fits or wraps.
+- Wrapped lines are a line's depth apart as their paragraph has it (the
+  line over the first, when there's one within 0.9–1.7 × the size; `step`
+  in the fit), else 1.2 × the size: at 1.2 a 14pt paragraph's wrapped
+  lines stood 13.2pt apart.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

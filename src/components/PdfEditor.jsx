@@ -2949,7 +2949,7 @@ export default function PdfEditor({ active }) {
         if (!e || e.style?.move || e.style?.size) return;
         const st = styled(raw, e.style);
         fit.wrap.slice(1).forEach((words, n) => {
-        all.push({ ...raw, id: `${id}~w${n}`, added: true, str: '', rule: null, struck: null, parts: null, just: null, annot: null, run: null, pdf: { ...st.pdf, x: st.pdf.x - (fit.lead || 0), y: st.pdf.y - 1.2 * st.pdf.size * (n + 1) }, font: st.font, wrapEdit: { ...e, text: words, style: { ...e.style, match: false, mark: false } } });
+        all.push({ ...raw, id: `${id}~w${n}`, added: true, str: '', rule: null, struck: null, parts: null, just: null, annot: null, run: null, pdf: { ...st.pdf, x: st.pdf.x - (fit.lead || 0), y: st.pdf.y - (fit.step || 1.2) * st.pdf.size * (n + 1) }, font: st.font, wrapEdit: { ...e, text: words, style: { ...e.style, match: false, mark: false } } });
         fits.current.set(`${id}~w${n}`, { squeeze: fit.squeeze, size: 0 });
         });
       });
@@ -3343,8 +3343,12 @@ export default function PdfEditor({ active }) {
         const over = (a0, a1) => a0 < x1 && a1 > from - lead;
         // (as many lines as there's room for under it, six at most: down to
         // the first line of the page's, or rule, in the way)
+        // (a line's depth as the paragraph has it — the line over this one,
+        // when there's one — else 1.2 × the size)
+        const over0 = p.items.find(r => r !== q && r.pdf && !r.added && Math.abs(r.pdf.size - em) < 0.05 * em && r.pdf.y - q.pdf.y > 0.9 * em && r.pdf.y - q.pdf.y < 1.7 * em && r.pdf.x < q.pdf.x + 2 * em && r.pdf.x + r.pdf.width > from - lead);
+        const step = over0 ? (over0.pdf.y - q.pdf.y) / em : 1.2;
         const free = (k) => {
-          const y = q.pdf.y - 1.2 * em * k;
+          const y = q.pdf.y - step * em * k;
           if (p.items.some(r => r !== q && r.pdf && !r.added && over(r.pdf.x, r.pdf.x + r.pdf.width) && r.pdf.y - 0.25 * r.pdf.size < y + 0.8 * em && r.pdf.y + 0.8 * r.pdf.size > y - 0.25 * em)) return false;
           return !(p.rules || []).some(r => over(r.x0, r.x1) && r.y > y - 0.3 * em && r.y < y + 0.95 * em);
         };
@@ -3375,7 +3379,7 @@ export default function PdfEditor({ active }) {
             if (wide > room * 1.05 || out.length >= lines) ok = false;
           });
           out.push(cur.join(' '));
-          if (ok && out.length >= 2 && out.length <= lines) return { squeeze, size: 0, wrap: out, width: widthOf(st, out[0]) * squeeze, lead };
+          if (ok && out.length >= 2 && out.length <= lines) return { squeeze, size: 0, wrap: out, width: widthOf(st, out[0]) * squeeze, lead, step };
         }
         return null;
       };
@@ -5633,7 +5637,7 @@ export default function PdfEditor({ active }) {
                           // their baseline: measured once drawn, they're nudged so it
                           // lands exactly on the PDF's (whatever the font's proportions)
                           <span className="pdf-run" style={flushRight || centred ? { ...ruleCss(ruledStyle), transformOrigin: flushRight ? '100% 0' : '50% 0' } : ruleCss(ruledStyle) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
-                            {look.text}{fit?.wrap ? fit.wrap.slice(1).map((words, n) => <span key={n} className={`pdf-wrap ${flushRight ? 'right' : ''}`} style={{ top: `${1.2 * (n + 1)}em`, ...(fit.lead ? { left: `${-fit.lead / item.pdf.size / (fit.squeeze || 1)}em` } : null) }}>{words}</span>) : null}<span className="pdf-base" />
+                            {look.text}{fit?.wrap ? fit.wrap.slice(1).map((words, n) => <span key={n} className={`pdf-wrap ${flushRight ? 'right' : ''}`} style={{ top: `${(fit.step || 1.2) * (n + 1)}em`, ...(fit.lead ? { left: `${-fit.lead / item.pdf.size / (fit.squeeze || 1)}em` } : null) }}>{words}</span>) : null}<span className="pdf-base" />
                           </span>
                         ) : null}
                       />
