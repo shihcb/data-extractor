@@ -167,6 +167,13 @@ export function cased(replacement, was, query = '') {
     const plain = replacement.split(/[^\p{L}\p{N}]+/u).filter(Boolean).every(w => w.slice(1) === w.slice(1).toLowerCase());
     if (caps && plain && replacement !== replacement.toLowerCase()) return replacement.toUpperCase();
   }
+  // Both typed all in capitals — "LEEDS" → "MANCHESTER", copied from a
+  // dateline — where the words found aren't ("Leeds", in the sentences
+  // after it): the new ones take the case of what they replace, as words
+  // typed small do. Every "Leeds" on the page came out "MANCHESTER".
+  // (three letters and more each: not "UK" → "EU")
+  const shout = (t) => { const l = t.match(/\p{L}/gu) || []; return l.length >= 3 && l.every(ch => ch === ch.toUpperCase()) && l.some(ch => ch !== ch.toLowerCase()); };
+  if (replacement && query && shout(replacement) && shout(query) && (was.match(/\p{L}/gu) || []).some(ch => ch !== ch.toUpperCase())) return cased(replacement.toLowerCase(), was, '');
   if (!replacement || replacement !== replacement.toLowerCase() || replacement === replacement.toUpperCase()) return replacement;
   const letters = was.match(/\p{L}/gu) || [];
   if (!letters.length) return replacement;

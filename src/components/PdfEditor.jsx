@@ -1322,7 +1322,7 @@ function styled(item, style) {
   const restyled = own && (fontKey !== item.fontKey || font !== item.font);
   if (own && !moved && !restyled) return item;
   // (`shoved`: moved along its line by the pieces before it, not by hand)
-  return { ...item, pdf, font, fontKey, box: boxFor(pdf, item.view), ...(own ? { moved, restyled, ...(style.shove ? { shoved: true } : null) } : {}) };
+  return { ...item, pdf, font, fontKey, box: boxFor(pdf, item.view), ...(own ? { moved, restyled, ...(style.shove ? { shoved: style.shove } : null) } : {}) };
 }
 // How wide pdf-lib writes `text`: letter after letter. Its own measure of a
 // standard font takes the font's kerning pairs off, but it writes the
@@ -3605,7 +3605,8 @@ export default function PdfEditor({ active }) {
         let squeeze = 1;
         let track = 0; // space after each letter (letter-spaced print)
         // (a justified line's words spread over its width again: see lookOf)
-        const justTo = raw.just && (!item.moved || item.shoved) && !item.restyled ? raw.just.width : 0;
+        // (pushed along its row, it still ends where it did: that much less wide)
+        const justTo = raw.just && (!item.moved || item.shoved) && !item.restyled ? Math.max(0, raw.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0;
         const gapsIn = (t) => (t.trim().match(/ +/g) || []).length;
         let wordGap = 0; // (added to each space: `Tw`, or the words placed apart)
         if (original) {
@@ -3900,7 +3901,10 @@ export default function PdfEditor({ active }) {
     const spread = (css, squeeze, track, base = 0) => {
       if (!item.just || typing || (item.moved && !item.shoved) || item.restyled) return 0;
       const gaps = (text.trim().match(/ +/g) || []).length;
-      const room = item.just.width / item.pdf.size;
+      // (pushed along its row by the pieces before it, a justified piece
+      // still ends where it did — its margin: that much less wide. Spread
+      // to its old width, it ran 40pt past the margin.)
+      const room = Math.max(0, item.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) / item.pdf.size;
       const natural = (cssWidthEm(css.letterSpacing ? { ...css, letterSpacing: undefined } : css, text) + base * gaps) * squeeze + (track || 0) * Math.max(0, [...text].length - 1);
       return gaps && natural < room && natural >= room * 0.6 ? (room - natural) / gaps / squeeze : 0;
     };
@@ -4184,6 +4188,13 @@ export default function PdfEditor({ active }) {
         let tail = last.pdf.x + last.pdf.width - q.pdf.x - q.pdf.width;
         for (let k = i + 1; k <= j; k++) {
           const e = edits[row[k].id];
+          // (a justified piece after it by its words alone: its stretched
+          // spaces give way before the letters before it are narrowed — a
+          // bold name made longer was set narrow beside words spread wide)
+          if (row[k].just && !e?.style) {
+            try { tail -= Math.max(0, row[k].pdf.width - (e && !e.text ? 0 : widthOf({ ...row[k], just: undefined }, e ? e.text : row[k].str))); } catch { /* (as it was) */ }
+            continue;
+          }
           if (!e || e.text === row[k].str || e.style) continue;
           try { tail -= Math.max(0, row[k].pdf.width - (e.text ? widthOf(row[k], e.text) : 0)); } catch { /* (as it was) */ }
         }
@@ -4257,7 +4268,11 @@ export default function PdfEditor({ active }) {
         }
         if (chain.some(q => q.unfit)) continue;
         try {
-          const nows = chain.map((q) => { const e = own(q); return e ? (e.text ? widthOf(styled(q, e.style), e.text) : 0) : q.pdf.width; });
+          // (a justified piece by its words alone, its spaces unspread: they
+          // give way before any letter is narrowed — a bold dateline made
+          // longer was narrowed to 85% beside plain words spread 10pt apart)
+          const bare = (q) => (q.just ? { ...q, just: undefined } : q);
+          const nows = chain.map((q) => { const e = own(q); return e ? (e.text ? widthOf(styled(bare(q), e.style), e.text) : 0) : q.just ? Math.min(q.pdf.width, widthOf(bare(q), q.str)) : q.pdf.width; });
           const sum = nows.reduce((t, w) => t + w, 0);
           const was = chain.reduce((t, q) => t + q.pdf.width, 0);
           const gaps = chain[chain.length - 1].pdf.x + chain[chain.length - 1].pdf.width - chain[0].pdf.x - was;
@@ -4523,7 +4538,7 @@ export default function PdfEditor({ active }) {
     const [r = 0, u = 0] = st?.move || [];
     // (only pushed along, with no move or size of its own: it stays
     // justified — its spaces spread to its width — as a line in place does)
-    return { ...st, move: [r + by, u], ...(!r && !u && !st?.size ? { shove: true } : null) };
+    return { ...st, move: [r + by, u], ...(!r && !u && !st?.size ? { shove: by || true } : null) };
   };
   // (a pushed piece with no change of its own: its words as they are, in
   // its own colours — read from the page once)
@@ -5856,7 +5871,14 @@ export default function PdfEditor({ active }) {
       });
       const span = (row) => row[row.length - 1].pdf.x + row[row.length - 1].pdf.width - row[0].pdf.x;
       // (as wide as its words are now, the gaps between its pieces as they were)
-      const wide = (row, text = cur) => row.reduce((w, q, k) => w + natural(q, text(q)) + (k ? q.pdf.x - (row[k - 1].pdf.x + row[k - 1].pdf.width) : 0), 0);
+      // (a justified piece before the row's first changed one stays as it
+      // is on the page, its spaces stretched: it gives no room — by its
+      // words alone the row "fitted", and the bold name after it was
+      // narrowed where a word more could have gone down)
+      const wide = (row, text = cur) => {
+        const first = text === cur ? row.findIndex(q => cur(q) !== q.str) : -1;
+        return row.reduce((w, q, k) => w + (k < first && q.just ? Math.max(q.pdf.width, natural(q, text(q))) : natural(q, text(q))) + (k ? q.pdf.x - (row[k - 1].pdf.x + row[k - 1].pdf.width) : 0), 0);
+      };
       // (a rule or a highlight on only some of a line's words — `parts` —
       // follows its words, so such a line re-breaks too: but the words a
       // part is on stay on their line — `partEnds`: how many of the line's

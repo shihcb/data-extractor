@@ -1679,6 +1679,29 @@ Editing in the PDF editor:
   Left: lines written in a standard font aren't marked (there `Tw` is
   the spread itself: rl9's rows come back ragged); word.pdf's first
   paragraph (a bold run that went down a row doesn't come back up).
+- A press release from Word (python-docx → LibreOffice, scratch
+  `mkpr.py` → pr.pdf: a dateline in bold at the start of a justified
+  paragraph, a pull quote in italics set in both sides, a link in a
+  sentence, small print), ten replacements: the quote re-breaks inside
+  its indents, the link keeps its underline and colour, the small print
+  stays justified. Put right:
+  the bold dateline made longer was narrowed beside plain words spread
+  10pt apart (and rent.pdf's bold name was narrow again since its
+  pieces were told as justified): a justified piece's stretched spaces
+  give way before any letter is narrowed. The room a piece has counts
+  the justified pieces after it by their words alone (`roomFor`'s
+  `tail`), as the row's fit does (`rowFit`'s `nows`); a justified piece
+  pushed along its row still ends where it did — it's as much narrower
+  as it was pushed (`style.shove` is the amount; the look's `spread`
+  and the save's `justTo`); and `reflow` counts a justified piece
+  before the row's first changed one as wide as it is on the page (it
+  doesn't move: by its words alone the row "fitted").
+  "LEEDS" → "MANCHESTER", both typed in capitals from the dateline,
+  made every "Leeds" on the page "MANCHESTER": words and replacement
+  both all in capitals (three letters and more), the new ones take the
+  case of what they replace where that isn't in capitals (`cased`).
+  Left: a pushed justified piece's dashed outline on screen is as wide
+  as it was (it reaches past the margin; the words are right).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
