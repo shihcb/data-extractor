@@ -5109,10 +5109,12 @@ export default function PdfEditor({ active }) {
         // ran on into the next row's first
         const h = a.box.height || 1;
         let b = null;
+        const lower = [];
         rows.forEach((q) => {
           const down = q.box.top - a.box.top;
           if (q === a || !(down > h * 0.5 && down < h * 3.5)) return;
           if (!(q.box.left < a.box.left + a.box.width && q.box.left + q.box.width > a.box.left)) return;
+          lower.push(q);
           if (!b || down < b.box.top - a.box.top) b = q;
         });
         // (or, at a column's foot with nothing under it, the top of the next
@@ -5125,7 +5127,10 @@ export default function PdfEditor({ active }) {
         // (the column's foot: no line of its size right under it)
         const foot = !!a.pdf && !rows.some(q => q !== a && q.pdf && Math.abs(q.pdf.size - a.pdf.size) <= 0.02 * a.pdf.size && q.box.top - a.box.top > h * 0.5 && q.box.top - a.box.top < h * 1.8
           && q.box.left < a.box.left + a.box.width && q.box.left + q.box.width > a.box.left);
-        if (b && !across(b)) b = null;
+        // (of the pieces on the line under it — a raised footnote mark at
+        // that line's end stands a little higher than its words and was
+        // taken for "the nearest" — the one the phrase goes on in)
+        if (b && !across(b)) b = lower.filter(q => q !== b && q.box.top - b.box.top < h * 0.7).sort((p, q) => p.box.left - q.box.left).find(across) || null;
         if (!b && foot && !a.pdf.angle) {
           const over = (q, r) => q.box.left < r.box.left + r.box.width && q.box.left + q.box.width > r.box.left;
           let top = a;
@@ -5557,7 +5562,11 @@ export default function PdfEditor({ active }) {
             const up = (t, w) => (!t ? w : BREAK.test(t) && /^\p{Ll}/u.test(w) ? t.slice(0, -1) + w : `${t} ${w}`);
             let line = text;
             let took = 0;
-            while (took < most && others + natural(l, up(line, below[took])) <= column) { line = up(line, below[took]); took++; }
+            // (to the column's width and a hair — 0.6%, under what sends
+            // words down again: by the browser's measure a line the page
+            // itself had set full came out 0.3% over, and its last two
+            // words weren't taken back)
+            while (took < most && others + natural(l, up(line, below[took])) <= column * 1.006) { line = up(line, below[took]); took++; }
             if (!took) return;
             putText(next, l, line);
             putText(next, f, below.slice(took).join(' '));

@@ -1112,6 +1112,21 @@ Editing in the PDF editor:
   words up and stayed narrow — it goes back to full width with the
   words it has room for. After the three saves the columns read as
   they did, at full width, the same line breaks.
+- Three saves as a sweep ("the" → "the very", saved, "the very" →
+  "the", saved; then gaps.py and `lost.py gone <file> twice-2.pdf`: the
+  second save holds the original's words exactly) on chrome2, chrome4,
+  lo, lo2, rl, rl4, rl7, rl8, word, word2 (word3 and rl9 before). All
+  back to their words but rl4, where five "the very" were left: a
+  phrase wrapped onto a line that ends in a raised footnote mark
+  ("…Acme was the" / "very reason… ends here.¹⁰") wasn't found — the
+  mark stands a little higher than its line's words and was "the
+  nearest line below" (`spans`). Of the pieces on that line, the one
+  the phrase goes on in is taken.
+  A row takes words up to the column's width and 0.6% (`reflow`): a
+  line the page had set full measured 0.3% over by the browser.
+  Left: chrome2's third column keeps one short line after the round
+  trip ("city. The third"); chrome4's hyphenated words come back
+  whole on other lines (fine).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
