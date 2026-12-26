@@ -2323,6 +2323,21 @@ export default function PdfEditor({ active }) {
         items.forEach((it) => { it.view = pageView; });
         // (not on a turned page: its lines are drawn turned, held by their start)
         if (!(viewport.rotation % 360)) markAligned(items, (page.view[0] + page.view[2]) / 2);
+        // A line this editor narrowed (and set smaller) to fit long words
+        // on an earlier save — a `Tz` of 75–99% in a font it writes: a
+        // standard one, or one of its own, named …-1234 — is known as such
+        // (`unfit`: its narrowing, and the size the rest of its row has
+        // when it's the smaller): made short again, it goes back.
+        items.forEach((it) => {
+          if (!(it.hscale >= 0.745 && it.hscale < 0.99) || !it.pdf || it.pdf.angle) return;
+          const info = fonts?.[it.fontKey];
+          if (info?.family && !/-\d{3,}$/.test(info.name || '')) return;
+          const sizes = new Map();
+          items.forEach((o) => { if (o !== it && o.pdf && !o.pdf.angle && Math.abs(o.pdf.y - it.pdf.y) < 0.5) sizes.set(o.pdf.size, (sizes.get(o.pdf.size) || 0) + 1); });
+          const usual = [...sizes].sort((a, b) => b[1] - a[1])[0]?.[0];
+          const ratio = usual ? it.pdf.size / usual : 1;
+          it.unfit = { squeeze: it.hscale, size: ratio >= 0.66 && ratio < 0.99 ? usual : 0 };
+        });
         let scan = false;
         let scanBox = null; // (where its pictures are: only that part is read)
         let scanDots = 0; // (its largest picture's own pixels per PDF unit)
@@ -3093,7 +3108,7 @@ export default function PdfEditor({ active }) {
           lay(0);
           const gaps = gapsIn(drawnText);
           if (justTo && gaps && newWidth < justTo && newWidth >= justTo * 0.6) lay((justTo - newWidth) / gaps);
-          else if (raw.hscale && !item.restyled) {
+          else if (raw.hscale && !item.restyled && !fits.current.get(raw.id)?.unfit) {
             squeeze = raw.hscale;
             newWidth *= squeeze;
             runs.forEach((r) => { r.along *= squeeze; });
@@ -3130,7 +3145,7 @@ export default function PdfEditor({ active }) {
           // write, a minus sign say, threw and the whole save failed)
           const was = item.str ? encodable(font, item.str).text : '';
           const fitTo = raw.just && !raw.just.whole && !item.moved ? raw.just.words + raw.just.gaps * drawnWidth(font, ' ', size) : width;
-          let fit = was && !item.restyled ? fitWidth(fitTo, drawnWidth(font, was, size), [...was].length, raw.tracked) : { squeeze: 1, track: 0 };
+          let fit = was && !item.restyled && !fits.current.get(raw.id)?.unfit ? fitWidth(fitTo, drawnWidth(font, was, size), [...was].length, raw.tracked) : { squeeze: 1, track: 0 };
           // (a justified line the page gave whole is wider than its letters
           // by its stretched spaces: they aren't stretched to fill it — its
           // spaces are, again; in the font's own standard face the letters
@@ -3350,12 +3365,12 @@ export default function PdfEditor({ active }) {
       }
       const own = info.spaceWidth > 0 ? info.spaceWidth : info.spaceGuess || 0;
       const off = own > 0 ? own - cssWidthEm(css, ' ') : 0;
-      return spaced({ css, text, squeeze: item.hscale && !item.restyled ? item.hscale : 1 }, Math.abs(off) < 0.2 ? off : 0);
+      return spaced({ css, text, squeeze: item.hscale && !item.restyled && !fits.current.get(item.id)?.unfit ? item.hscale : 1 }, Math.abs(off) < 0.2 ? off : 0);
     }
     // (a justified line's stand-in is fitted to its words, not to the line
     // with its stretched spaces: it was stretched an eighth to fill them)
     const room = item.just && !item.just.whole ? (item.just.words + item.just.gaps * cssWidthEm(stand, ' ') * item.pdf.size) / item.pdf.size : item.pdf.width / item.pdf.size;
-    let fit = item.restyled ? { squeeze: 1, track: 0 } : fitWidth(room, cssWidthEm(stand, item.str), [...item.str].length, item.tracked);
+    let fit = item.restyled || fits.current.get(item.id)?.unfit ? { squeeze: 1, track: 0 } : fitWidth(room, cssWidthEm(stand, item.str), [...item.str].length, item.tracked);
     if (item.just?.whole && !fit.track && fit.squeeze > 1) fit = { squeeze: 1, track: 0 };
     // (spaced out like the original: letter-spaced print stays letter-spaced)
     return spaced({ css: fit.track ? { ...stand, letterSpacing: `${fit.track.toFixed(4)}em` } : stand, text, squeeze: fit.squeeze, track: fit.track });
@@ -3573,6 +3588,20 @@ export default function PdfEditor({ active }) {
         // (its own change moves what's after it — unless it was moved or
         // resized by hand, or is held by its right end or its middle)
         if (!edit || edit.text === q.str || edit.style?.move || edit.style?.size) return;
+        // (a line an earlier save narrowed and set smaller to fit: once
+        // its new words fit the room it takes at full width — at its row's
+        // size, or else its own — it goes back to that. Opened from the
+        // saved file and made short again, "Fragile" stayed 7.5pt at 75%
+        // beside 11pt neighbours.)
+        if (q.unfit && !follows(i) && !follows(i + 1) && !edit.style && edit.text) {
+          try {
+            const look = lookOf(q, edit.text);
+            const plain = widthOf(q, edit.text) / (look.squeeze || 1);
+            const up = q.unfit.size ? q.unfit.size / q.pdf.size : 1;
+            if (plain * up <= q.pdf.width + 0.5) { fitMap.set(q.id, { squeeze: 1, size: up > 1 ? q.unfit.size : 0, unfit: true }); return; }
+            if (up > 1 && plain <= q.pdf.width + 0.5) { fitMap.set(q.id, { squeeze: 1, size: 0, unfit: true }); return; }
+          } catch { /* (as it was) */ }
+        }
         // (held by its right end — an amount in its column: it grows
         // leftwards, and is fitted to the room it has that way, up to the
         // piece before it on its row or the page's left edge. "625.00" and

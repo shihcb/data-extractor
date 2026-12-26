@@ -773,14 +773,21 @@ Editing in the PDF editor:
   block quote's last line, full width once an earlier save had made it
   long, took "Finish the" out of the numbered list a paragraph's space
   below it, and on the next save ran on into it.
-  Left (UF): a line narrowed and set smaller to fit long words (a narrow
-  cell's "Fragile and very heavy goods": 7.5pt at 75% beside 11pt
-  neighbours) stays so when it's opened again from the saved file and
-  made short — the file doesn't say what it was. To undo: tell such a
-  line as it's read (a `Tz` of 0.75–0.99 in a font this editor writes;
-  smaller than the rest of its row) and fit its new words from the
-  row's size at full width — every fitting path (`now > was`) and the
-  room's floor (`held`) go by the line as it is on the page.
+  A line this editor narrowed and set smaller to fit long words on an
+  earlier save goes back once it's short again (`unfit`): told as it's
+  read (`itemsOf`'s caller: its run's `Tz` 75–99% in a font this editor
+  writes — a standard one, or one named …-1234 — and the size most of
+  its row has, when it's 66–99% of that); changed, with no look of its
+  own and no piece running on from or to it, its new words go in at the
+  row's size and full width when they fit the room it takes on the page
+  (else at its own size and full width, when that fits; else as it is):
+  through the fit (`{ squeeze: 1, size, unfit }` in the pushes, so
+  `pushStyle` sizes it; `lookOf` and the save leave the old narrowing
+  off). A narrow cell's "Fragile and very heavy goods" (7.5pt at 75%
+  beside 11pt neighbours), saved, opened and made "Fragile" again,
+  stayed tiny: now 11pt where the original stood, to the hundredth
+  (scratch fit1.pdf / fit3.pdf). A same-width swap on the fitted line
+  moves nothing. Not grown part-way: a little shorter, it stays fitted.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
