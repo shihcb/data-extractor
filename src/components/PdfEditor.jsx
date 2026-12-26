@@ -921,7 +921,7 @@ async function picturesOf(page, OPS) {
       const m = compose(ctm, tm);
       // (every run with what it says, spaces too: letter-spaced words are
       // read back from them)
-      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null) });
+      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null), ...(wordSpace > 0.01 ? { tw: wordSpace } : null) });
       // (`lead`: the spaces it starts with — its first letter is that far in)
       if (fill && n) inks.push({ x: m[4], y: m[5], ink: fill, n, lead: said.length - said.trimStart().length });
     }
@@ -2345,6 +2345,27 @@ export default function PdfEditor({ active }) {
         // (each line knows it too: restyled or moved, its box is worked out anew)
         items.forEach((it) => { it.view = pageView; });
         // (not on a turned page: its lines are drawn turned, held by their start)
+        // A line justified by its own spacing, with no neighbour ending
+        // where it does to say so (a paragraph's first line, set in; a
+        // line this editor wrote justified on an earlier save — changed
+        // again it came out ragged): its spaces widened by the page
+        // (`Tw`), or, in a font this editor wrote — its words placed one
+        // by one — four words or more a gap apart that's the same all
+        // along and wider than the font's space by an eighth and more.
+        items.forEach((it) => {
+          if (it.just || !it.pdf || it.pdf.angle || it.picture || it.added || !pictures?.runs) return;
+          const words = it.str.trim().split(/\s+/).length;
+          if (words < 4) return;
+          const on = pictures.runs.filter(r => Math.abs(r.y - it.pdf.y) < 0.5 && r.x > it.pdf.x - 0.5 && r.x < it.pdf.x + it.pdf.width - 0.5 && (r.t || '').trim()).sort((a, b) => a.x - b.x);
+          if (!on.length) return;
+          const info = fonts?.[it.fontKey];
+          if (on.length === 1 && on[0].tw > 0.02 * it.pdf.size && Math.abs(on[0].x - it.pdf.x) < 0.5) { it.just = { width: it.pdf.width, whole: true }; return; }
+          const space = info && !(info.spaceWidth > 0) && /-\d{3,}$/.test(info.name || '') ? info.spaceGuess : 0;
+          if (!space || on.length !== words || on.some(r => r.x1 === undefined || /\s/.test(r.t.trim()))) return;
+          const gaps = on.slice(1).map((r, k) => r.x - on[k].x1);
+          const mean = gaps.reduce((t, g) => t + g, 0) / gaps.length;
+          if (Math.max(...gaps) - Math.min(...gaps) < Math.max(0.05 * mean, 0.2) && mean > 1.12 * space * it.pdf.size && mean < 2 * it.pdf.size) it.just = { width: it.pdf.width, whole: true };
+        });
         if (!(viewport.rotation % 360)) markAligned(items, (page.view[0] + page.view[2]) / 2);
         // A line this editor narrowed (and set smaller) to fit long words
         // on an earlier save — a `Tz` of 75–99% in a font it writes: a

@@ -848,6 +848,19 @@ Editing in the PDF editor:
   justified line is only known by a neighbour ending where it does).
   Screen against save on files saved once (chrome.pdf's, word.pdf's):
   every changed line within 2pt but one (2.5pt).
+- A line justified by its own spacing is told as it's read (after
+  `itemsOf`, before `markAligned`), with no neighbour ending where it
+  does to say so: its spaces widened by the page (`Tw` on the run it
+  is: `picturesOf`'s runs keep `tw` — ReportLab's justified paragraphs,
+  this editor's own lines in a standard font), or, in a font this
+  editor wrote (its words placed one by one), four words or more a gap
+  apart that's the same all along (within 5%) and wider than the
+  font's space by an eighth and more. A first line this editor wrote
+  justified came out ragged when changed on the next save: it stays
+  flush now (word.pdf, three saves: 521.2 each time). A same-width swap
+  in ReportLab's and LibreOffice's justified lines still moves nothing.
+  Left: LibreOffice's justified rows of several pieces (plain words and
+  a bold run) aren't known as justified at all.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
