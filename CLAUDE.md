@@ -1653,6 +1653,18 @@ Editing in the PDF editor:
   and the rest of the word it ended inside stayed on the second line.
   It goes up with the new words (`replaceAcross`, when all of them go
   on the first line): "their" again.
+- The words after a bold or italic run in a justified row are told as
+  justified where their run starts with a space a little before them
+  (the open's just-by-spacing pass: `led` — a word processor's
+  "[<space> -404 <of> …]", ReportLab's styled runs): the run wasn't
+  taken for the piece's own, and the piece was written back with plain
+  spaces. rent.pdf's "of 41 Queen Street, London (the" and twelve more
+  pieces of rl9.pdf's paragraphs are justified now (rl9: 60 justified
+  pieces for 48); same-width swaps in them move nothing, the round
+  trips are as they were.
+  Left (JR3): a justified row this editor rewrote isn't told as
+  justified on the next save (rent.pdf's first row and clause (c) come
+  back a few points short of the margin).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

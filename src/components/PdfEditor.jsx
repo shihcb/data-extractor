@@ -2719,7 +2719,11 @@ export default function PdfEditor({ active }) {
           // (two words are enough where the page's `Tw` says it: a bold run
           // of three in a justified row was stretched to its width)
           if (words < 2 || (words < 4 && !it.just && !pictures.runs.some(r => (r.tw > 0.02 * it.pdf.size || r.js1) && Math.abs(r.y - it.pdf.y) < 0.5 && Math.abs(r.x - it.pdf.x) < 0.5))) return;
-          const on = pictures.runs.filter(r => Math.abs(r.y - it.pdf.y) < 0.5 && r.x > it.pdf.x - 0.5 && r.x < it.pdf.x + it.pdf.width - 0.5 && (r.t || '').trim()).sort((a, b) => a.x - b.x);
+          // (a run that starts with a space a little before the piece — a
+          // word processor's run after a bold name, "[<space> -404 <of> …]":
+          // the piece's own run)
+          const led = (r) => /^\s/.test(r.t || '') && r.x > it.pdf.x - 1.5 * it.pdf.size && r.x <= it.pdf.x && !(r.x1 < it.pdf.x + 1);
+          const on = pictures.runs.filter(r => Math.abs(r.y - it.pdf.y) < 0.5 && (r.x > it.pdf.x - 0.5 || led(r)) && r.x < it.pdf.x + it.pdf.width - 0.5 && (r.t || '').trim()).sort((a, b) => a.x - b.x);
           if (!on.length) return;
           const info = fonts?.[it.fontKey];
           if (it.just) {
@@ -2733,7 +2737,7 @@ export default function PdfEditor({ active }) {
             if (Math.max(...g) < 1.06 * sp * it.pdf.size) delete it.just;
             return;
           }
-          if (on.length === 1 && (on[0].tw > 0.02 * it.pdf.size || on[0].js) && Math.abs(on[0].x - it.pdf.x) < 0.5) { it.just = { width: it.pdf.width, whole: true }; return; }
+          if (on.length === 1 && (on[0].tw > 0.02 * it.pdf.size || on[0].js) && (Math.abs(on[0].x - it.pdf.x) < 0.5 || led(on[0]))) { it.just = { width: it.pdf.width, whole: true }; return; }
           // (a short piece in a justified row — a bold name of two words
           // between the row's plain words: its one space is stretched too.
           // Written back with a plain space, "Carter" stood 4pt to the left.)
