@@ -236,9 +236,17 @@ export function replaceAcross(a, b, query, replacement, opts) {
   const shared = put.length === words(was).length && onFirst > 0 && onFirst < put.length;
   const first = shared ? put.slice(0, onFirst).join(' ') : put.join(' ');
   const second = shared ? put.slice(onFirst).join(' ') : '';
-  const rest = b.slice(e - a.length - 1);
+  let rest = b.slice(e - a.length - 1);
+  // (all of it on the first line: the comma or full stop the second line
+  // is left starting with goes after the new words — "…go to John" /
+  // "Smith, who handled…" → "…go to Dr. Jane O'Neil" / ", who handled…")
+  let tail = '';
+  if (!second) {
+    const mark = rest.match(/^[.,;:!?)\]’”'"]+/);
+    if (mark) { tail = mark[0]; rest = rest.slice(tail.length); }
+  }
   return {
-    a: (a.slice(0, s) + first).trimEnd(),
+    a: (a.slice(0, s) + first).trimEnd() + tail,
     b: (second + (second && rest && !/^[\s.,;:!?)\]]/.test(rest) ? ' ' : '') + rest).trimStart(),
   };
 }

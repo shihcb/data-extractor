@@ -1171,6 +1171,29 @@ Editing in the PDF editor:
   last line, given a line's worth of words with a heading close under
   it, is set small (no room to wrap); a paragraph's last line that
   happens to reach the edge once longer is spread flush on the way back.
+- An invoice with several replacements at once (inv.pdf: "John Smith"
+  → "Dr. Jane O’Neil-Smith", "Qty" → "Quantity", "Total" → "Grand
+  total", "2024" → "2025", a longer postcode line), read back and
+  looked at. Two faults, put right:
+  a phrase wrapped over two lines, its replacement all on the first
+  (not as many words), left the second line starting with the comma
+  that followed it ("…go to Dr. Jane O’Neil-Smith" / ", who handled…"):
+  the mark goes after the new words (`replaceAcross`, as
+  `replaceAlong` does along a row);
+  "Total due: 11 345,49 EUR" (a no-break space in the figure) made
+  "Grand total due: …" was run on into the "Ref: …" line under it,
+  the figure parted "11" / "345,49": words part at ordinary spaces
+  only in the re-breaking and the wrap (`BREAKS`: a no-break or narrow
+  space holds its sides together — and the line is four words, not
+  prose), and a row never runs on into a line that starts with a
+  label ("Ref: …", "Date: …": up to three words and a colon).
+  Footnote marks checked (rl4.pdf's "…ends here.¹", word2.pdf's
+  "year.¹" with the words before them made longer): the mark moves
+  along, raised, on screen and in the save.
+  Left: a piece can't change rows — a bold run that went down to start
+  the next row doesn't come back up when the row above is shortened
+  (word.pdf's first paragraph after a round trip), and a row ending in
+  a footnote mark is narrowed where it can't send words down.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

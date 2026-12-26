@@ -2119,6 +2119,8 @@ function PicCover({ show, rect, bg, extra }) {
   );
 }
 
+const BREAKS = /[ \t\r\n]+/;
+
 export default function PdfEditor({ active }) {
   const [doc, setDoc] = useState(null); // { id, name, bytes, pages: [{ key, num, url, items, width, height }] }
   const [edits, setEdits] = useState({}); // item id -> { text, bg, ink, style? (a new line's look) }
@@ -3704,7 +3706,7 @@ export default function PdfEditor({ active }) {
       // (`lead`: how far back its sentence starts on the row — the second
       // line starts there, at the paragraph's own edge, not under the piece)
       const wrapped = (q, edit, most, from = q.pdf.x, lead = 0) => {
-        const words = edit.text.trim().split(/\s+/);
+        const words = edit.text.trim().split(BREAKS);
         if (words.length < 2) return null;
         const em = q.pdf.size;
         const x1 = from + most;
@@ -5288,6 +5290,10 @@ export default function PdfEditor({ active }) {
   // on its row, the line under it starting where it does (or the first
   // line's indent back) in its font, a line's depth down. Each line it
   // touches is a change like any other, in the same undo step.
+  // (words part at ordinary spaces only: a no-break or narrow space holds
+  // its two sides together — "11 345,49" went on to the next line as "11" /
+  // "345,49", and counted as two words made "Total due: 11 345,49 EUR" a
+  // line of prose)
   const reflow = (next, was) => {
     // One typeface: the same font, or the PDF's own and the copy of it
     // this editor wrote on an earlier save ("BAAAAA+DejaVuSerif",
@@ -5428,7 +5434,7 @@ export default function PdfEditor({ active }) {
             // words or more — a contents line under a newsletter's columns
             // went up through "Contents" to the first column's top, and its
             // words made longer were sent to the top of the second column)
-            const wordsIn = (r) => r.reduce((n, q) => n + q.str.trim().split(/\s+/).length, 0);
+            const wordsIn = (r) => r.reduce((n, q) => n + q.str.trim().split(BREAKS).length, 0);
             const up = rows.filter(r => r !== top && like(r, top) && r[0].pdf.y - top[0].pdf.y > 0.9 * em && r[0].pdf.y - top[0].pdf.y < 3.2 * em && Math.abs(r[0].pdf.x - top[0].pdf.x) < 3 * em
               && (r[0].pdf.y - top[0].pdf.y < 1.7 * em || (wordsIn(r) >= 5 && wordsIn(top) >= 5)))
               .sort((p, q) => p[0].pdf.y - q[0].pdf.y)[0];
@@ -5467,7 +5473,7 @@ export default function PdfEditor({ active }) {
       // line near it ends where it does to say it's justified: a first
       // line this editor wrote justified on an earlier save)
       const broken = (row, b, column) => row.some(q => q.just) || span(row) > wide(row, q => q.str) * 1.04
-        || wide(row, q => q.str) + natural(b[0], ` ${b[0].str.trim().split(/\s+/)[0]}`) > column;
+        || wide(row, q => q.str) + natural(b[0], ` ${b[0].str.trim().split(BREAKS)[0]}`) > column;
       const done = new Set();
       touched.sort((a, b) => b.pdf.y - a.pdf.y).forEach((first) => {
         let row = rowOf.get(first.id);
@@ -5532,7 +5538,12 @@ export default function PdfEditor({ active }) {
         // address's lines, one under the other and about as long, passed
         // for a paragraph: the widest of them is its own "column", and
         // "Acme Trading Ltd" made longer ran on into the street's line)
-        if (!row.some(q => q.just) && row.reduce((n, q) => n + q.str.trim().split(/\s+/).length, 0) < 5) return;
+        if (!row.some(q => q.just) && row.reduce((n, q) => n + q.str.trim().split(BREAKS).length, 0) < 5) return;
+        // (nor into a line that starts with a label — "Ref: …", "Date: …":
+        // lines stacked one under the other, the changed one their widest
+        // and so its own "column"; "Total due: …" made longer ran on into
+        // the "Ref:" line under it)
+        if (/^[^\s:]+(?: [^\s:]+){0,2}: /.test(b[0].str.trim())) return;
         for (let n = 0; n < 60 && row && b; n++) {
           done.add(row);
           if (n) {
@@ -5547,7 +5558,7 @@ export default function PdfEditor({ active }) {
           const others = wide(row) - natural(l, cur(l));
           if (wide(row) > column * 1.01) {
             // Too long: its last words go on to the start of the row under it
-            const words = text.split(/\s+/).filter(Boolean);
+            const words = text.split(BREAKS).filter(Boolean);
             let keep = words.length;
             // (all of them, when other pieces stay on the row before it)
             const least = row.length > 1 ? 0 : 1;
@@ -5614,7 +5625,7 @@ export default function PdfEditor({ active }) {
             let src = b;
             for (let hop = 0; hop < 40 && src; hop++) {
               const f2 = src[0];
-              const below = cur(f2).trim().split(/\s+/).filter(Boolean);
+              const below = cur(f2).trim().split(BREAKS).filter(Boolean);
               if (!below.length && src.length === 1) { src = under(src); continue; }
               const most = src.length > 1 ? below.length - 1 : below.length;
               let took = 0;
