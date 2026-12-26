@@ -1565,6 +1565,21 @@ Editing in the PDF editor:
   held by its right end. The justified lines and the marks of the
   eighteen older files, and the eleven reading-order texts, are as they
   were.
+- A web page with letter-spacing in its style, which Chromium writes a
+  letter a `Tj` (scratch `mkls.mjs` → ls.pdf: body text 0.02em apart, a
+  heading in capitals 0.22em apart, a link, an underlined phrase, a
+  justified paragraph, a table), ten replacements. The pieces are read
+  right (the link parted, the underline with its words, the justified
+  lines, the cells) and old words come out. Put right: a changed line
+  lost the page's letter-spacing — tighter than the lines around it,
+  the spaced heading not spaced at all. A line whose letters the page
+  set one by one, each a little further on than its width, keeps that
+  spacing (`item.letter`, in ems: the middle gap between its
+  single-letter runs, six gaps and more, over 0.008em): the look's
+  `letterSpacing` and `track`, the save's `Tc` in the PDF's own font,
+  its words placed with it. A same-width swap in such a line moves
+  nothing; the saved heading reads as words ("SERVICE NOTICE").
+  `__pdfEditorLines()` gives `letter`.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

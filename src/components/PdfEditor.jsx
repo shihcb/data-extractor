@@ -2654,6 +2654,25 @@ export default function PdfEditor({ active }) {
         // (`Tw`), or, in a font this editor wrote — its words placed one
         // by one — four words or more a gap apart that's the same all
         // along and wider than the font's space by an eighth and more.
+        // Letters set a little apart by the page (a web page's
+        // letter-spacing: the browser writes such text a letter at a time,
+        // each a bit further on than its width): the line's own spacing
+        // (`letter`, in ems), kept when its words change — a changed line
+        // stood tighter than the lines around it, a spaced heading lost
+        // its spacing.
+        if (pictures?.runs) {
+          items.forEach((it) => {
+            if (!it.pdf || it.pdf.angle || it.picture || it.added || it.str.length < 8) return;
+            const on = pictures.runs.filter(r => Math.abs(r.y - it.pdf.y) < 0.5 && r.x > it.pdf.x - 0.5 && r.x < it.pdf.x + it.pdf.width - 0.5 && r.x1 !== undefined).sort((a, b) => a.x - b.x);
+            const one = (r) => [...(r.t || '')].length === 1 && /\S/.test(r.t);
+            const gaps = [];
+            for (let k = 1; k < on.length; k++) if (one(on[k]) && one(on[k - 1])) gaps.push(on[k].x - on[k - 1].x1);
+            if (gaps.length < 6 || gaps.length < 0.6 * on.length) return;
+            gaps.sort((a, b) => a - b);
+            const mid = gaps[gaps.length >> 1];
+            if (mid > 0.008 * it.pdf.size && mid < 0.6 * it.pdf.size && gaps[gaps.length >> 2] > 0.5 * mid) it.letter = mid / it.pdf.size;
+          });
+        }
         const plainGap = new Map();
         items.forEach((it) => {
           if ((it.just && !it.just.whole) || !it.pdf || it.pdf.angle || it.picture || it.added || !pictures?.runs) return;
@@ -3542,15 +3561,17 @@ export default function PdfEditor({ active }) {
         if (original) {
           // Word by word, in the font's own codes; the spaces are the PDF's own width
           font = original;
+          // (the page's own letter-spacing: after every letter and space)
+          if (raw.letter && !item.restyled) track = raw.letter * size;
           const lay = (extra) => {
             runs = [];
             newWidth = 0;
-            const space = (info.spaceWidth || info.spaceGuess || 0.278) * size + extra;
+            const space = (info.spaceWidth || info.spaceGuess || 0.278) * size + extra + track;
             let word = '';
             const flush = () => {
               if (!word) return;
               runs.push({ text: word, along: newWidth });
-              newWidth += original.widthOfTextAtSize(word, size);
+              newWidth += original.widthOfTextAtSize(word, size) + track * [...word].length;
               word = '';
             };
             for (const ch of drawnText) {
@@ -3822,7 +3843,7 @@ export default function PdfEditor({ active }) {
       if (!item.just || typing || (item.moved && !item.shoved) || item.restyled) return 0;
       const gaps = (text.trim().match(/ +/g) || []).length;
       const room = item.just.width / item.pdf.size;
-      const natural = (cssWidthEm(css, text) + base * gaps) * squeeze + (track || 0) * Math.max(0, [...text].length - 1);
+      const natural = (cssWidthEm(css.letterSpacing ? { ...css, letterSpacing: undefined } : css, text) + base * gaps) * squeeze + (track || 0) * Math.max(0, [...text].length - 1);
       return gaps && natural < room && natural >= room * 0.6 ? (room - natural) / gaps / squeeze : 0;
     };
     // (`base`: what the PDF's own space is wider or narrower by than the
@@ -3840,7 +3861,7 @@ export default function PdfEditor({ active }) {
       // words', shared among its gaps; kept with the font, for the save
       // too. By the usual 0.278em a heading's second word was written
       // 1.1pt further on than it stood.)
-      if (!(info.spaceWidth > 0) && info.spaceGuess === undefined && !item.just && !item.added && !item.tracked && item.str) {
+      if (!(info.spaceWidth > 0) && info.spaceGuess === undefined && !item.just && !item.added && !item.tracked && !item.letter && item.str) {
         const words = item.str.trim().split(/ +/);
         if (words.length > 1) {
           const guess = (item.pdf.width / item.pdf.size - words.reduce((t, w) => t + cssWidthEm(css, w), 0)) / (words.length - 1);
@@ -3854,7 +3875,9 @@ export default function PdfEditor({ active }) {
       // shorter took no words up, and on screen its words stood apart.)
       const own = info.spaceWidth > 0 ? info.spaceWidth : info.spaceGuess || 0;
       const off = own > 0 ? own - cssWidthEm(css, ' ') : 0;
-      return spaced({ css, text, squeeze: item.hscale && !item.restyled && !fits.current.get(item.id)?.unfit ? item.hscale : 1 }, Math.abs(off) < (info.spaceWidth > 0 ? 0.2 : 1.2) ? off : 0);
+      // (the page's own letter-spacing, kept: `letter`)
+      const lsp = item.letter && !item.restyled ? item.letter : 0;
+      return spaced({ css: lsp ? { ...css, letterSpacing: `${lsp.toFixed(4)}em` } : css, text, squeeze: item.hscale && !item.restyled && !fits.current.get(item.id)?.unfit ? item.hscale : 1, ...(lsp ? { track: lsp } : null) }, Math.abs(off) < (info.spaceWidth > 0 ? 0.2 : 1.2) ? off : 0);
     }
     // (a justified line's stand-in is fitted to its words, not to the line
     // with its stretched spaces: it was stretched an eighth to fill them)
@@ -6198,7 +6221,7 @@ export default function PdfEditor({ active }) {
   useEffect(() => {
     window.__pdfEditorLines = () => (docRef.current ? docRef.current.pages.flatMap(p => p.items.map(q => ({
       str: q.str, page: p.num, font: q.font, fontKey: q.fontKey, own: !!docRef.current.fonts?.[q.fontKey]?.family, fontName: docRef.current.fonts?.[q.fontKey]?.name, space: docRef.current.fonts?.[q.fontKey]?.spaceWidth, guess: docRef.current.fonts?.[q.fontKey]?.spaceGuess, pdf: q.pdf, ink: q.ink, align: q.align,
-      rule: q.rule ? [q.rule.x0, q.rule.x1, q.rule.y] : undefined, struck: !!q.struck, parts: q.parts?.length, just: q.just ? (q.just.whole ? 'whole' : 'words') : undefined, hscale: q.hscale, rowMid: q.rowMid, rowEnd: q.rowEnd,
+      rule: q.rule ? [q.rule.x0, q.rule.x1, q.rule.y] : undefined, struck: !!q.struck, parts: q.parts?.length, just: q.just ? (q.just.whole ? 'whole' : 'words') : undefined, hscale: q.hscale, rowMid: q.rowMid, rowEnd: q.rowEnd, letter: q.letter,
     }))) : []);
     return () => { delete window.__pdfEditorLines; };
   }, []);
