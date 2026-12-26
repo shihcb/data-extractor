@@ -1446,6 +1446,18 @@ Editing in the PDF editor:
   (the pushes, before the rows; `over` past that). Screen and save.
   Left: "LHR → EDI" (an arrow from a symbol font in the run) and the
   turned line keep their old words in the file under the patch.
+- ticket.pdf's "LHR → EDI", its "EDI" changed, kept the old word in
+  the file under its patch: the arrow is a run in the Symbol font, whose
+  widths weren't known, so nothing after it in its text object could be
+  placed (`removeText`'s `lost`). The two symbol fonts are measured in
+  their own encodings now (`standardMetrics`: Symbol, ZapfDingbats, by
+  pdf-lib's copies). The turned line's old words do come out.
+- A table set sideways on an upright page (scratch `mkrot.py` → rot.pdf)
+  and a page with a /Rotate of 90 (rot2.pdf), seven and four
+  replacements: found, changed, fitted and saved turned as they were.
+  Left: a turned amount isn't held by its right end (`markAligned`
+  leaves turned lines out): "1,250.00" → "11,250.00" in the sideways
+  table grows past its column's edge by a figure.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

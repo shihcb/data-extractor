@@ -209,6 +209,16 @@ function standardMetrics(lib, context, fontDict) {
   if (!base) return null;
   const plain = base.replace(/^[A-Z]{6}\+/, '');
   const name = STANDARD[plain] || plain;
+  // (the two symbol fonts, in their own encodings: an arrow from one in
+  // the middle of a line — "LHR → EDI" — left everything after it
+  // unplaced, so the words after it stayed in the file under their patch)
+  if ((name === 'ZapfDingbats' || name === 'Symbol') && lib.standardFonts && !(get(fontDict, 'Encoding') instanceof PDFDict)) {
+    const { Font, Encodings } = lib.standardFonts;
+    const names = new Map();
+    Object.values(Encodings[name].unicodeMappings).forEach(([code, glyph]) => { if (!names.has(code)) names.set(code, glyph); });
+    const font = Font.load(name);
+    return { bytes: 1, width: (code) => { const g = names.get(code); return g ? font.getWidthOfGlyph(g) ?? null : null; } };
+  }
   if (!LATIN.has(name)) return null;
   let enc = get(fontDict, 'Encoding');
   if (enc instanceof PDFDict) {
