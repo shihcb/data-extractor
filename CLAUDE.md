@@ -652,8 +652,11 @@ Editing in the PDF editor:
   the wrap never makes a sliver (under ten ems wide: "Draft 3 / of the /
   final / version" down the margin). A list's bullet from a symbol font
   (a private-use character) isn't a line to change (`itemsOf`).
-  Left: a footnote mark (a superscript, a row of its own) stays at its
-  line's end when the word it follows runs on to the next line.
+  A footnote's mark (smaller, raised, starting where a row ends) is the
+  end of that row in `reflow`: of another size, it can't go down with
+  the word before it, so a row ending in one keeps its words (narrowed)
+  — as a row of its own it was left behind after another word ("…the
+  very¹" for "…another year.¹").
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

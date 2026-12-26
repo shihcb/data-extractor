@@ -4733,6 +4733,23 @@ export default function PdfEditor({ active }) {
         else rows.push([q]);
         rowOf.set(q.id, rows[rows.length - 1]);
       });
+      // (a footnote's mark — smaller, raised, starting where a row ends —
+      // is the end of that row: of another size, it can't go down with the
+      // word before it, so that row keeps its words. It was a row of its
+      // own, and "…another year.¹" left its ¹ behind after another word.)
+      plain.forEach((m) => {
+        const own = rowOf.get(m.id);
+        if (!own || own.length !== 1) return;
+        const host = rows.find((r) => {
+          const l = r[r.length - 1];
+          const gap = m.pdf.x - (l.pdf.x + l.pdf.width);
+          return r !== own && m.pdf.size < 0.85 * l.pdf.size && Math.abs(m.pdf.y - l.pdf.y) > 0.5 && Math.abs(m.pdf.y - l.pdf.y) < 0.6 * l.pdf.size && gap > -0.15 * l.pdf.size && gap < 0.4 * l.pdf.size;
+        });
+        if (!host) return;
+        host.push(m);
+        rows.splice(rows.indexOf(own), 1);
+        rowOf.set(m.id, host);
+      });
       const span = (row) => row[row.length - 1].pdf.x + row[row.length - 1].pdf.width - row[0].pdf.x;
       // (as wide as its words are now, the gaps between its pieces as they were)
       const wide = (row, text = cur) => row.reduce((w, q, k) => w + natural(q, text(q)) + (k ? q.pdf.x - (row[k - 1].pdf.x + row[k - 1].pdf.width) : 0), 0);
