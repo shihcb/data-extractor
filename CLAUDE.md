@@ -884,6 +884,20 @@ Editing in the PDF editor:
   alone over its column); (WT2) chrome2.pdf's story end, "the" → "the
   very" then "and" → "&": the last line is narrowed past its column
   where it used to go on two lines (so before this change too).
+- chrome4.pdf, the rest: a same-width swap moves nothing beside the
+  box, in the box, in a list entry, a table cell or the link / bold /
+  italic line; a word the page hyphenated, replaced whole, goes down
+  whole and its paragraph stays justified. Three saves showed a box's
+  ragged lines stretched to its width on the second: two of them ended
+  half a point from each other, so each was "justified by a neighbour".
+  In a font this editor wrote the gaps are known: a line whose words
+  stand the font's own space apart (under 6% more) is ragged whatever
+  ends where it does. And a narrowed line's gaps are taken at full
+  width (÷ its `Tz`), for the font's space (`spaceGaps`) as for the
+  test — a narrowed line's small gaps passed for the space.
+  Left: a phrase wrapped over a column's end ("found the" / "very
+  final" at the next column's top) isn't found; the find box drops a
+  space typed first (" very" finds "very" inside "delivery").
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

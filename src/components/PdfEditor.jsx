@@ -585,7 +585,11 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
           const ctx = (itemsOf.canvas || (itemsOf.canvas = document.createElement('canvas'))).getContext('2d');
           ctx.font = face;
           for (let k = 1; k < along.length; k++) {
-            const gap = (along[k].x - along[k - 1].x - (ctx.measureText(along[k - 1].t.trim()).width / 100) * size) / size;
+            // (a narrowed line's words and gaps are narrowed alike: its gap
+            // as it'd be at full width — taken as it stands it passed for
+            // the font's space, and every other line for justified)
+            const h = along[k - 1].h || 1;
+            const gap = (along[k].x - along[k - 1].x - (ctx.measureText(along[k - 1].t.trim()).width / 100) * size * h) / (size * h);
             if (gap > 0.12 && gap < 0.5) info.spaceGaps.push(gap);
           }
           if (info.spaceGaps.length) {
@@ -2353,16 +2357,27 @@ export default function PdfEditor({ active }) {
         // by one — four words or more a gap apart that's the same all
         // along and wider than the font's space by an eighth and more.
         items.forEach((it) => {
-          if (it.just || !it.pdf || it.pdf.angle || it.picture || it.added || !pictures?.runs) return;
+          if ((it.just && !it.just.whole) || !it.pdf || it.pdf.angle || it.picture || it.added || !pictures?.runs) return;
           const words = it.str.trim().split(/\s+/).length;
-          if (words < 4) return;
+          if (words < 4 && !it.just) return;
           const on = pictures.runs.filter(r => Math.abs(r.y - it.pdf.y) < 0.5 && r.x > it.pdf.x - 0.5 && r.x < it.pdf.x + it.pdf.width - 0.5 && (r.t || '').trim()).sort((a, b) => a.x - b.x);
           if (!on.length) return;
           const info = fonts?.[it.fontKey];
+          if (it.just) {
+            // (and the other way: a line in a written font that ends where
+            // a neighbour does, its words the font's own space apart, is
+            // ragged — two lines of a box ended half a point from each
+            // other, and changed again were stretched to its width)
+            const sp = info && !(info.spaceWidth > 0) && /-\d{3,}$/.test(info.name || '') ? info.spaceGuess : 0;
+            if (!sp || on.length < 2 || on.length !== words || on.some(r => r.x1 === undefined || /\s/.test(r.t.trim()))) return;
+            const g = on.slice(1).map((r, k) => (r.x - on[k].x1) / (on[k].h || 1));
+            if (Math.max(...g) < 1.06 * sp * it.pdf.size) delete it.just;
+            return;
+          }
           if (on.length === 1 && on[0].tw > 0.02 * it.pdf.size && Math.abs(on[0].x - it.pdf.x) < 0.5) { it.just = { width: it.pdf.width, whole: true }; return; }
           const space = info && !(info.spaceWidth > 0) && /-\d{3,}$/.test(info.name || '') ? info.spaceGuess : 0;
           if (!space || on.length !== words || on.some(r => r.x1 === undefined || /\s/.test(r.t.trim()))) return;
-          const gaps = on.slice(1).map((r, k) => r.x - on[k].x1);
+          const gaps = on.slice(1).map((r, k) => (r.x - on[k].x1) / (on[k].h || 1));
           const mean = gaps.reduce((t, g) => t + g, 0) / gaps.length;
           if (Math.max(...gaps) - Math.min(...gaps) < Math.max(0.05 * mean, 0.2) && mean > 1.12 * space * it.pdf.size && mean < 2 * it.pdf.size) it.just = { width: it.pdf.width, whole: true };
         });
