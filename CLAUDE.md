@@ -1398,6 +1398,32 @@ Editing in the PDF editor:
   those before it grew less half of what the row did, and such a piece
   isn't fitted to "its room"). Screen and save agree; the row's middle
   is where it was to the tenth of a point.
+- After `removeText`'s change the sweep for old words left in a saved
+  file ("the" → "the very", "and" → "&", gaps.py) is clean on 17 files.
+- paper.pdf's abstract, its second line ragged after a change: a word
+  processor's line stretched only a little (16 + 21 thousandths a
+  space) wasn't told as justified — any even move over 8 thousandths
+  at every space is (`picturesOf`'s `js`). A justified line each in
+  word.pdf and word3.pdf is told now too.
+- A payslip (ReportLab on a canvas, scratch `mkpay.py` → pay.pdf: label
+  / value pairs, two tables side by side, year-to-date figures, net pay
+  in a box), ten replacements: values, amounts and totals keep their
+  places. Put right:
+  "Payslip — pay date 28 March 2024", alone at the right margin, has
+  seven "words" and was guarded as prose against being held by its
+  right end: made longer it was narrowed against the margin. Six words
+  and more are prose only with a line of their paragraph over or under
+  them (a line's depth off, about as long, over the same stretch) — or
+  when they start left of the page's middle (`markAligned`);
+  the net pay, alone in its box, grew rightwards into the box's side:
+  a box drawn in outline gives two walls (`picturesOf`: a stroked path
+  eight points and more each way), and a figure within 1.2em of the
+  wall to its right, three ems and more from the one to its left and
+  with nothing just before it, is held by its right end. A form's
+  boxed values and a certificate's seal are bounded by those walls too.
+  Left: a label made longer than the gap to its value ("Pension:" →
+  "Pension contribution:" 13pt before "2,250.00") is narrowed and set
+  small: the value could move along instead.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

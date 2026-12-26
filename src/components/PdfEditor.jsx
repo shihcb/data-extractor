@@ -835,7 +835,15 @@ function markAligned(items, pageMid, walls = []) {
     // March 2024": no line starts or ends where it does, and its middle
     // is the page's or other lines'; held by its start, made longer it
     // ran off to the right among centred lines)
-    const prose = a.str.trim().split(/\s+/).length >= 6;
+    // (prose: six words and more with a line of its paragraph over or
+    // under it — a line's depth off, about as long, over the same stretch.
+    // A payslip's "Payslip — pay date 28 March 2024" at the right margin,
+    // alone, is no paragraph's line: held by its start, made longer it
+    // was narrowed against the margin.)
+    // (only a line that starts right of the page's middle is let off: a
+    // bullet's line whose end met a table column's was held by it)
+    const prose = a.str.trim().split(/\s+/).length >= 6 && (pageMid === undefined || a.pdf.x < pageMid || lines.some(b => b !== a && Math.abs(b.pdf.y - a.pdf.y) > 0.5 && Math.abs(b.pdf.y - a.pdf.y) < 1.8 * em
+      && Math.abs(b.pdf.size - em) < 0.15 * em && b.pdf.width > 0.6 * a.pdf.width && b.pdf.x < a.pdf.x + a.pdf.width && b.pdf.x + b.pdf.width > a.pdf.x));
     if (!prose && rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
     // Centred: its middle lines up with other lines' middles and neither
     // end does with theirs — or, on its own, with the page's middle
@@ -879,6 +887,24 @@ function markAligned(items, pageMid, walls = []) {
   // before it, ending as far from the page's right edge as the row's first
   // piece starts from its left — held by its right end. Nothing else ends
   // just there, and made longer it ran off the paper.
+  // A figure set against the right side of its box (a payslip's net pay,
+  // alone in a ruled box: no column of amounts ends where it does): an
+  // upright rule within 1.2em of its right end and none as near its
+  // start — held by its right end. "£3,178.06" made "£13,178.06" grew
+  // rightwards into the box's side.
+  if (walls.length) {
+    lines.forEach((a) => {
+      if (a.align || a.just || a.rowMid || a.str.length > 16 || !NUMBER_LIKE.test(a.str)) return;
+      const em = a.pdf.size;
+      const cross = walls.filter(wl => wl.y0 < a.pdf.y + em * 0.5 && wl.y1 > a.pdf.y);
+      const end = a.pdf.x + a.pdf.width;
+      const right = Math.min(Infinity, ...cross.filter(wl => wl.x > end - 0.5).map(wl => wl.x));
+      const left = Math.max(-Infinity, ...cross.filter(wl => wl.x < a.pdf.x + 0.5).map(wl => wl.x));
+      if (right - end > 1.2 * em || a.pdf.x - left < 3 * em) return;
+      if (lines.some(b => b !== a && Math.abs(b.pdf.y - a.pdf.y) <= 0.5 && b.pdf.x < a.pdf.x && a.pdf.x - b.pdf.x - b.pdf.width < 0.6 * em)) return;
+      a.align = 'right';
+    });
+  }
   // A centred row of several pieces — a paper's authors, each name with
   // its raised mark; a line with a bold word in it: its middle is the
   // page's, it starts well in from the margin, and nothing else starts
@@ -999,6 +1025,14 @@ async function picturesOf(page, OPS) {
       walls.push({ x: (x0 + x1) / 2, y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) });
       return;
     }
+    // (a box drawn in outline — a form's field, a payslip's net pay box:
+    // its two sides are walls too)
+    if (stroked && !filled && colour && x1 - x0 >= 8 && Math.abs(b[1] - a[1]) >= 8) {
+      const y0 = Math.min(a[1], b[1]);
+      const y1 = Math.max(a[1], b[1]);
+      walls.push({ x: x0, y0, y1 }, { x: x1, y0, y1 });
+      return;
+    }
     if (!colour || thick <= 0 || x1 - x0 < 3) return;
     // (a taller filled box may be a highlight behind some words: `tall`)
     if (thick > 2 && (!filled || thick > 40)) return;
@@ -1040,7 +1074,9 @@ async function picturesOf(page, OPS) {
     // processor's justified line, told with no neighbour to go by: a
     // paragraph of two lines has one justified line and its last)
     let js = false;
-    if (adj > 40 && Array.isArray(glyphs)) {
+    // (a little is enough — a line stretched by a twenty-fifth of an em a
+    // space: an abstract's second line came back ragged)
+    if (adj > 10 && Array.isArray(glyphs)) {
       const moves = [];
       glyphs.forEach((g, k) => {
         // (by what it reads as: a subset's letter at code 32 "is a space" to pdf.js)
@@ -1053,7 +1089,7 @@ async function picturesOf(page, OPS) {
       if (moves.length >= 3) {
         const lo = Math.min(...moves);
         const hi = Math.max(...moves);
-        js = hi < -40 && hi - lo < 0.15 * -hi + 5;
+        js = hi < -8 && hi - lo < 0.15 * -hi + 3;
       }
     }
     if (mode !== 3 && mode !== 7 && said) {
