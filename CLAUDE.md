@@ -1643,6 +1643,16 @@ Editing in the PDF editor:
   nothing moves now, in a clause, the name or the table.
   Left: after the round trip the first row's last piece and clause (c)
   come back ragged (a few points short of the margin).
+- The round trip's word counts as a sweep ("the" → "the very", saved,
+  "the very" → "the", saved; `lost.py gone <original> twice-2.pdf`, and
+  gaps.py on the first save) over nineteen newer files: no old run left
+  under a patch anywhere, and every file back to its own words but
+  three — "their" came back "the ir", "other" "othe r", "then" "the n".
+  After the first save "the veryir" may be broken "the" / "veryir …":
+  the phrase is then found over the two lines and replaced across them,
+  and the rest of the word it ended inside stayed on the second line.
+  It goes up with the new words (`replaceAcross`, when all of them go
+  on the first line): "their" again.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

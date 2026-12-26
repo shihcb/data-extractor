@@ -254,7 +254,10 @@ export function replaceAcross(a, b, query, replacement, opts) {
   // "Smith, who handled…" → "…go to Dr. Jane O'Neil" / ", who handled…")
   let tail = '';
   if (!second) {
-    const mark = rest.match(/^[.,;:!?)\]’”'"]+/);
+    // (or the rest of a word the phrase ended inside — "the very" found
+    // in "the" / "veryir words": "ir" goes up with it, "their", not
+    // "the" / "ir words")
+    const mark = rest.match(/^[\p{L}\p{N}]/u) && e - a.length - 1 > 0 && /[\p{L}\p{N}]/u.test(b[e - a.length - 2] || '') ? rest.match(/^\S+/) : rest.match(/^[.,;:!?)\]’”'"]+/);
     if (mark) { tail = mark[0]; rest = rest.slice(tail.length); }
   }
   return {
