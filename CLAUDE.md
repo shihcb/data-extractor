@@ -578,6 +578,16 @@ Editing in the PDF editor:
   side, level at the top — "Our offer…" beside "Their offer…" (scratch
   `mkrl8.py`) — were joined into one story. A column that ends where a
   sentence does is left as it was (narrowed, or on two lines).
+- Words typed at a paragraph line's end and all run on to the next line
+  leave the line typed in reading as it did: `finish` judged "a real
+  change?" by that line alone and dropped the change — Enter, and the
+  words were gone. It's judged over every line now (scratch `e23.mjs`:
+  typed longer / shorter in a paragraph, Tab to the line the words went
+  to, one undo; a line emptied by hand is just gone — the lines under
+  it don't come up).
+- A word replaced by nothing leaves one space where it stood, not two,
+  and none at the line's start (`replaceIn`): "runs down  page",
+  " first column" — in a justified line the double space showed.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

@@ -2844,7 +2844,11 @@ export default function PdfEditor({ active }) {
     if (next[item.id]) justKept.current = item.id;
     reflow(next, edits);
     // Only a real change is a step to undo
-    if ((edits[item.id]?.text ?? null) === (next[item.id]?.text ?? null) && sameStyle(edits[item.id]?.style, next[item.id]?.style)) return;
+    // (in any line: words typed at a paragraph line's end all run on to
+    // the next line, and the line typed in reads as it did — judged by
+    // that line alone, the change was dropped)
+    const ids = new Set([...Object.keys(edits), ...Object.keys(next)]);
+    if ([...ids].every(id => (edits[id]?.text ?? null) === (next[id]?.text ?? null) && sameStyle(edits[id]?.style, next[id]?.style))) return;
     changeEdits(next);
   };
 

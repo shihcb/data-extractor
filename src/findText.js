@@ -171,8 +171,12 @@ export function replaceIn(text, query, replacement, opts) {
   let out = '';
   let at = 0;
   for (const [a, b] of hits) {
-    out += text.slice(at, a) + cased(replacement, text.slice(a, b));
+    const put = cased(replacement, text.slice(a, b));
+    out += text.slice(at, a) + put;
     at = b;
+    // (a word taken out leaves one space where it stood, not two — nor one
+    // at the line's start: "runs down  page", " first column")
+    if (!put && /^[ \u00a0]/.test(text.slice(b)) && (!out || /[ \u00a0]$/.test(out))) at = b + 1;
   }
   return out + text.slice(at);
 }
