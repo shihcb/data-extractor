@@ -2815,6 +2815,7 @@ export default function PdfEditor({ active }) {
     if (text === item.str && (item.added || !style || (item.picture && !item.read))) delete next[item.id];
     else next[item.id] = { text, bg: colors.bg, ink: colors.ink, ...(style ? { style } : {}) };
     if (next[item.id]) justKept.current = item.id;
+    reflow(next, edits);
     // Only a real change is a step to undo
     if ((edits[item.id]?.text ?? null) === (next[item.id]?.text ?? null) && sameStyle(edits[item.id]?.style, next[item.id]?.style)) return;
     changeEdits(next);
@@ -4613,6 +4614,63 @@ export default function PdfEditor({ active }) {
     if (text === item.str && (item.added || !style)) delete next[item.id];
     else next[item.id] = { text, bg: colors.bg, ink: colors.ink, ...(style ? { style } : {}) };
   };
+  // A paragraph's line made longer than its column: its last words go on
+  // to the start of the line under it, that one's on to the next, down to
+  // the paragraph's last line (which grows, or goes on two lines). Narrowed
+  // to the margin and then run over it, a line in the middle of a
+  // paragraph had nowhere to go. Only plain paragraphs: a full line alone
+  // on its row, the line under it starting where it does (or the first
+  // line's indent back) in its font, a line's depth down. Each line it
+  // touches is a change like any other, in the same undo step.
+  const reflow = (next, was) => {
+    if (!doc) return;
+    const natural = (q, text) => {
+      const look = lookOf({ ...q, just: undefined }, text);
+      return (cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, [...text].length - 1)) * q.pdf.size;
+    };
+    doc.pages.forEach((p) => {
+      const touched = p.items.filter(q => next[q.id] && next[q.id] !== was[q.id] && next[q.id].text.length > q.str.length && !next[q.id].style);
+      if (!touched.length) return;
+      const plain = p.items.filter(q => q.pdf && !q.added && !q.picture && !q.scan && !q.annot && !q.pdf.angle && q.pdf.width > 0);
+      const alone = (q) => !plain.some(o => o !== q && Math.abs(o.pdf.y - q.pdf.y) < q.pdf.size * 0.5 && o.pdf.x < q.pdf.x + q.pdf.width + 2 * q.pdf.size && o.pdf.x + o.pdf.width > q.pdf.x - 2 * q.pdf.size);
+      const under = (q) => {
+        if (q.align && q.align !== 'left') return null;
+        const b = plain.find(o => o !== q && o.fontKey === q.fontKey && Math.abs(o.pdf.size - q.pdf.size) < 0.02 * q.pdf.size
+          && q.pdf.y - o.pdf.y > 0.9 * q.pdf.size && q.pdf.y - o.pdf.y < 1.7 * q.pdf.size
+          && q.pdf.x - o.pdf.x > -1 && q.pdf.x - o.pdf.x < 3 * q.pdf.size && (!o.align || o.align === 'left'));
+        if (!b || !alone(b) || next[b.id]?.style || b.rule || b.struck || b.parts) return null;
+        // (a sentence going on, not a list's next entry or a new paragraph:
+        // a line starting with a capital after one ended by a full stop, a
+        // colon or a figure stays where it is)
+        if (/^\p{Lu}/u.test(b.str.trim()) && /[.!?:;\d]$/.test(q.str.trim())) return null;
+        return b;
+      };
+      // (wrapped by the page: the line under it couldn't have started on it
+      // — its first word wouldn't have fitted in the column)
+      const broken = (q, b, column) => natural(q, `${q.str} ${b.str.trim().split(/\s+/)[0]}`) > column;
+      touched.sort((a, b) => b.pdf.y - a.pdf.y).forEach((first) => {
+        if (!alone(first) || first.rule || first.struck || first.parts) return;
+        let q = first;
+        let b = under(q);
+        if (!b) return;
+        // (the column: as wide as the wider of the two; and a full line)
+        const column = Math.max(q.pdf.width, b.pdf.width);
+        if (q.pdf.width < 0.9 * column || !broken(q, b, column)) return;
+        for (let n = 0; n < 60 && q && b; n++) {
+          const text = next[q.id]?.text ?? q.str;
+          if (natural(q, text) <= column * 1.01) return;
+          const words = text.trim().split(/\s+/);
+          let keep = words.length;
+          while (keep > 1 && natural(q, words.slice(0, keep).join(' ')) > column) keep--;
+          if (keep === words.length) return;
+          putText(next, q, words.slice(0, keep).join(' '));
+          putText(next, b, `${words.slice(keep).join(' ')} ${next[b.id]?.text ?? b.str}`);
+          q = b;
+          b = under(q);
+        }
+      });
+    });
+  };
   const putSpan = (next, { a, b }) => {
     const now = (q) => next[q.id]?.text ?? q.str;
     const done = replaceAcross(now(a), now(b), findText, replaceText, { ocr: ocrRead(a) || ocrRead(b), whole: wholeWords, loose: nearly });
@@ -4695,6 +4753,7 @@ export default function PdfEditor({ active }) {
     // (and one running along its row, over the pieces beside it)
     const along = rowSpans.filter(row => row.items.some(q => q.id === item.id));
     along.forEach(row => putRow(next, row));
+    reflow(next, edits);
     const ids = new Set([...Object.keys(edits), ...Object.keys(next)]);
     if (![...ids].every(id => (edits[id]?.text ?? null) === (next[id]?.text ?? null))) changeEdits(next);
     if (!mine.length && !along.length) { findNext(); return; }
@@ -4769,6 +4828,7 @@ export default function PdfEditor({ active }) {
       }
       spans.forEach(sp => putSpan(next, sp));
       rowSpans.forEach(row => putRow(next, row));
+      reflow(next, from);
     } finally {
       if (slow) setReplacing(false);
     }

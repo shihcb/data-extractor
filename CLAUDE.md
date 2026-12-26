@@ -499,6 +499,25 @@ Editing in the PDF editor:
   second line opens the line; made shorter it's one line again; undo and
   redo take both lines; saved and opened again, they're two lines read
   in order (scratch `e20.mjs`).
+- A paragraph's line made longer than its column is run on (`reflow`,
+  as a change goes in: typed, replace, replace all): its last words go to
+  the start of the line under it, that one's to the next, down to the
+  paragraph's last line (which grows, or goes on two lines). Narrowed to
+  the margin, a line in the middle of a paragraph had nowhere to go.
+  Each line it touches is a change like any other, in the same undo step
+  ("changes N" counts them); justified lines stay justified. Only a plain
+  paragraph: a full line (90% of the wider of it and the one under it)
+  alone on its row, no look of its own, no drawn rule; the line under it
+  in its font and size, a line's depth down (0.9–1.7 × the size),
+  starting where it does (or a first line's indent back), and wrapped by
+  the page — its first word wouldn't have fitted on the line above
+  (`broken`); not a line starting with a capital after one ended by a
+  full stop, colon or figure (a list's entries, stacked lines: scratch
+  `mkrl7.py`). It only runs words on: a line made shorter doesn't pull
+  words up, and a line with a bold word or a link in it (several pieces)
+  isn't run on. (LibreOffice's justified paragraph, ReportLab's
+  three-page report: read back right with `pdftotext`; a 3,600-line
+  replace all takes as long as before.)
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
