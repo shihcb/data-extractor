@@ -4088,6 +4088,31 @@ export default function PdfEditor({ active }) {
           }
         } catch { /* (each piece's own fit, then) */ }
       }
+      // A label and its value — "Pension:" and, a tab on, "2,250.00": the
+      // label made longer than the gap, the value moves along (when it has
+      // room after it) and the label isn't narrowed and set small for a
+      // piece that can give way.
+      const labelPush = new Map();
+      const labelFree = new Set();
+      row.forEach((q, i) => {
+        const e = edits[q.id];
+        const nx = row[i + 1];
+        if (!e || e.style || !e.text || e.text === q.str || !/:\s*$/.test(q.str) || !/:\s*$/.test(e.text) || (q.align && q.align !== 'left') || q.rowMid || !nx) return;
+        if (Math.abs(base(nx) - base(q)) > 0.5 || (nx.align && nx.align !== 'left') || nx.rowMid || edits[nx.id]?.style) return;
+        const em = q.pdf.size;
+        const gap = nx.pdf.x - q.pdf.x - q.pdf.width;
+        if (gap < 0.6 * em || gap > 3 * em) return;
+        try {
+          const need = q.pdf.x + widthOf(q, e.text) + Math.min(gap, 0.6 * em) - nx.pdf.x;
+          if (need <= 0.5) return;
+          const after = row[i + 2] && Math.abs(base(row[i + 2]) - base(q)) <= 0.5 ? row[i + 2].pdf.x : sheet;
+          const ne = edits[nx.id];
+          const wide = ne && ne.text !== nx.str ? widthOf(nx, ne.text) : nx.pdf.width;
+          if (nx.pdf.x + need + wide + em > after) return;
+          labelPush.set(nx.id, need);
+          labelFree.add(q.id);
+        } catch { /* (as it was) */ }
+      });
       row.forEach((q, i) => {
         const runsOn = follows(i);
         // (a leader of dots is held by its right end: nothing pushes it, nor
@@ -4110,6 +4135,7 @@ export default function PdfEditor({ active }) {
         }
         // (a centred row of pieces is held by its middle: each piece by
         // what those before it grew, less half of what the whole row did)
+        if (labelPush.has(q.id)) out.set(q.id, labelPush.get(q.id));
         if (q.rowMid) {
           by = 0;
           movers = [];
@@ -4246,7 +4272,7 @@ export default function PdfEditor({ active }) {
           const held = Math.min(was, q.pdf.width);
           const room = Math.max(held, rooms.soft - by);
           // (a centred row's piece makes its own room: the row moves apart)
-          if (now > was && now > room + 0.5 && !q.rowMid) {
+          if (now > was && now > room + 0.5 && !q.rowMid && !labelFree.has(q.id)) {
             const squeeze = Math.max(0.75, room / now);
             const most = Math.max(held, rooms.hard - by);
             const smaller = now * squeeze > most + 0.5 ? Math.max(0.7, most / (now * squeeze)) : 1;

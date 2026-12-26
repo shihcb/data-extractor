@@ -1424,6 +1424,18 @@ Editing in the PDF editor:
   Left: a label made longer than the gap to its value ("Pension:" →
   "Pension contribution:" 13pt before "2,250.00") is narrowed and set
   small: the value could move along instead.
+- The open and replace all, timed again after the passes these rounds
+  added (scratch `tm.mjs <files>`; against the build of a dozen rounds
+  back): big.pdf's 120 pages open in 2.5s and its replace all takes
+  2.6s (2.8 / 3.0 before), rl9 / stmt / rl4 open in 0.3s — no slower.
+- A label and its value a tab apart ("Pension:" and, 13pt on,
+  "2,250.00" on a payslip): the label made longer than the gap, the
+  value moves along and the label keeps its size — it was narrowed and
+  set small against a piece that can give way. In the pushes
+  (`labelPush`, `labelFree`): a changed piece ending in a colon, the
+  next piece on its baseline 0.6–3em on, both held by their starts, and
+  room after the value (an em before the next thing or the paper's
+  edge); the value's move is its own (not handed on).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
