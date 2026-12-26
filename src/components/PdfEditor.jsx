@@ -677,6 +677,14 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
     // words, not by a column's edges; made shorter, a cell's words were
     // spread out to its old width)
     const bare = (t) => t.replace(/\d+/g, '#');
+    // (nor a line the page set in one go with its spaces as they are — one
+    // run of text from its start to its end, no word spacing and no moves
+    // between its letters (`adj`): a table's
+    // descriptions, two of which are as long as each other by chance.
+    // "Standing order Rent" less its last word was spread out to its old
+    // width.)
+    const whole = runs?.find(r => Math.abs(r.y - a.pdf.y) < 0.5 && Math.abs(r.x - a.pdf.x) < 0.5);
+    if (whole && !whole.tw && !whole.adj && whole.x1 !== undefined && Math.abs(whole.x1 - a.pdf.x - a.pdf.width) < 0.5 + 0.01 * a.pdf.width && /\S \S/.test(whole.t || '')) return;
     const flush = items.some(b => b !== a && b.pdf && !b.pdf.angle && b.fontKey === a.fontKey && bare(b.str) !== bare(a.str) && b.str.trim().split(/\s+/).length >= 3
       && Math.abs(b.pdf.size - a.pdf.size) < 0.02 * a.pdf.size && Math.abs(b.pdf.y - a.pdf.y) > 0.5 && Math.abs(b.pdf.y - a.pdf.y) < 3.2 * a.pdf.size
       && Math.abs(b.pdf.x - a.pdf.x) < 1 && Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75);
@@ -977,11 +985,14 @@ async function picturesOf(page, OPS) {
     // two runs by counting them — a space isn't one, whether the font
     // calls it a space or not: Chromium's don't)
     const n = [...said].filter(ch => /\S/.test(ch)).length;
+    // (`adj`: the largest move between its letters, in thousandths — a
+    // word processor justifies a line that way, in one run)
+    const adj = Math.max(0, ...(Array.isArray(glyphs) ? glyphs : []).filter(g => typeof g === 'number').map(g => Math.abs(g)));
     if (mode !== 3 && mode !== 7 && said) {
       const m = compose(ctm, tm);
       // (every run with what it says, spaces too: letter-spaced words are
       // read back from them)
-      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null), ...(wordSpace > 0.01 ? { tw: wordSpace } : null) });
+      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null), ...(wordSpace > 0.01 ? { tw: wordSpace } : null), ...(adj > 0.5 ? { adj } : null) });
       // (`lead`: the spaces it starts with — its first letter is that far in)
       if (fill && n) inks.push({ x: m[4], y: m[5], ink: fill, n, lead: said.length - said.trimStart().length });
     }

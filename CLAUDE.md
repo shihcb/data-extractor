@@ -1236,6 +1236,21 @@ Editing in the PDF editor:
   Left: a cell too narrow for its words could go on two lines when its
   row is tall enough (the wrap makes no sliver under ten ems wide: let
   it between two walls).
+- A bank statement (ReportLab, scratch `mkstmt.py` → stmt.pdf: 25
+  shaded rows, amounts right-held, negative balances in brackets and
+  red, totals in bold under a double rule), ten replacements at once:
+  a payee made far longer is narrowed inside its cell on every row, an
+  amount grows leftwards, the red stays red, headings and the totals
+  row keep their place. One fault: "Standing order Rent" less "Rent"
+  came out "Standing      order" — two descriptions in the column are
+  as long as each other to three quarters of a point, so each was
+  "justified by a neighbour" and spread to its old width. A line the
+  page set in one run from its start to its end, with no word spacing
+  (`Tw`) and no moves between its letters (`picturesOf`'s runs keep
+  `adj`, the largest in a `TJ`), has its spaces as they are and isn't
+  justified by that rule (`itemsOf`). LibreOffice's justified lines
+  are one run with such moves, ReportLab's carry `Tw`: the justified
+  counts of all eighteen test files are as they were.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
