@@ -1062,6 +1062,35 @@ Editing in the PDF editor:
   before a bold or italic run.)
   Left: lines with three or four "the very" put in are narrowed to 75%
   and still reach a little into the gutter (`over`).
+- word3.pdf, the rest. Same-width swaps move nothing in a column line,
+  the header's cells, the underlined name. What moved, now put right:
+  a tab's leader — "Design ......... 12,500.00", three runs to the
+  page: the words, the dots, the amount — is parted before the amount
+  (`cells`' `led`: a run of nothing but dots, six and more, then a run
+  of words), so the amount is a piece of its own, held by its right
+  end; the words before the dots changed, the line takes as many dots
+  as fill its old width (`reflow`'s first pass: `natural` of the words
+  and of a dot, scaled to the line's width on the page; three at
+  least), and what's short of a dot moves nothing (the pushes: `now =
+  was` for a leader within 0.6em). One line, its amount moved 1.1pt on
+  a same-width swap and by the words' growth otherwise. "Build of the
+  first unit" → "Build and test of the first two units": fewer dots,
+  the amount where it was.
+  A word replaced across small capitals' two pieces takes each piece's
+  case (`replaceAlong`: the second in capitals when that piece's part
+  was): "Summary" → "Outline", typed with its capital, came out "O" +
+  "utline".
+  And — words were lost — the walk up to a column's own top (for the
+  next column's top, `under`) goes over a paragraph's space only
+  between lines of prose, five words and more: a contents line under
+  chrome2.pdf's columns went up through "Contents" to the first
+  column's top, and "a longer title" → "a much longer title than it
+  had before" sent "longer title than it had before" to the top of the
+  second column.
+  Left: a leader drawn as a dotted rule (Chromium's) stays under words
+  made longer and isn't made up when they're shorter; small capitals'
+  spaces come out half a point narrow after a change (the page sets
+  them at the big letters' size).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

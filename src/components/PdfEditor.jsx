@@ -437,6 +437,16 @@ function linesOf(content, inks, runs, walls) {
         if (gap > 1.2 * l.size && gap < 12 * l.size) wall = { x: along[k].x - gap / 2 };
       }
     }
+    // (or a tab's leader — a run of dots up to the amount or page number
+    // at the line's end: "Design ......... 12,500.00" was one line, and
+    // its amount moved when the words before the dots changed)
+    let led = false;
+    if (!wall) {
+      const along = on.filter(r => (r.t || '').trim() && r.x1 !== undefined).sort((p, q) => p.x - q.x);
+      for (let k = 0; k + 1 < along.length && !wall; k++) {
+        if (/^[.…·_\-\s]{6,}$/.test(along[k].t) && /[.…·_-]{6}/.test(along[k].t) && !/^[.…·_\-\s]+$/.test(along[k + 1].t)) { wall = { x: along[k + 1].x - 0.05 }; led = true; }
+      }
+    }
     if (!wall) return [l];
     const after = on.filter(r => r.x > wall.x && (r.t || '').trim()).sort((p, q) => p.x - q.x)[0];
     const before = on.filter(r => r.x < wall.x).sort((p, q) => q.x - p.x)[0];
@@ -445,7 +455,7 @@ function linesOf(content, inks, runs, walls) {
     const share = (wall.x - l.e) / l.width;
     let cut = -1;
     for (let k = 0; k < l.str.length; k++) {
-      if (!/\s/.test(l.str[k]) || !l.str.slice(k).trimStart().startsWith(head)) continue;
+      if (!(/\s/.test(l.str[k]) || (led && k > 0 && /[.…·_-]/.test(l.str[k - 1]))) || !l.str.slice(k).trimStart().startsWith(head)) continue;
       if (cut < 0 || Math.abs(k / l.str.length - share) < Math.abs(cut / l.str.length - share)) cut = k;
     }
     if (cut <= 0) return [l];
@@ -3954,6 +3964,9 @@ export default function PdfEditor({ active }) {
         try {
           const was = widthOf(q, q.str);
           let now = widthOf(styled(q, edit.style), edit.text);
+          // (a leader's dots made up to its old width: what's short of a
+          // dot doesn't move the amount after it)
+          if (/([.…·_-])\1{5,}\s*$/.test(q.str) && /([.…·_-])\1{2,}\s*$/.test(edit.text) && Math.abs(now - was) < 0.6 * q.pdf.size) now = was;
           const rooms = roomFor(i);
           // (never less than the line took on the page — as the page has
           // it, when the browser makes its old words a little wider: by
@@ -5239,6 +5252,23 @@ export default function PdfEditor({ active }) {
       return ((cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) + (look.word || 0) * (text.trim().match(/ +/g) || []).length) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, [...text].length - 1)) * q.pdf.size;
     };
     const cur = (q) => next[q.id]?.text ?? q.str;
+    // A line that ends in a tab's leader (dots up to an amount or a page
+    // number, a piece of its own after it): its words changed, it takes as
+    // many dots as fill its old width — the amount stays where it is.
+    doc.pages.forEach((p) => p.items.forEach((q) => {
+      const e = next[q.id];
+      const lead = /^(.*?)\s?([.…·_-])\2{5,}\s*$/.exec(q.str || '');
+      if (!e || e === was[q.id] || e.style || e.text === q.str || !lead || !q.pdf || q.pdf.angle) return;
+      const words = e.text.replace(/\s?([.…·_-])\1{2,}\s*$/, '').trimEnd();
+      if (!words) return;
+      try {
+        const unit = q.pdf.width / natural(q, q.str);
+        const dot = natural(q, lead[2].repeat(20)) / 20;
+        const n = Math.max(3, Math.floor((q.pdf.width / unit - natural(q, words)) / dot));
+        const text = words + lead[2].repeat(n);
+        if (text !== e.text) next[q.id] = { ...e, text };
+      } catch { /* (as typed) */ }
+    }));
     doc.pages.forEach((p) => {
       const touched = p.items.filter(q => next[q.id] && next[q.id] !== was[q.id] && next[q.id].text !== q.str && !next[q.id].style);
       if (!touched.length) return;
@@ -5336,7 +5366,13 @@ export default function PdfEditor({ active }) {
             // (over a paragraph's space too, to the column's own top: by the
             // paragraph's first line, a column's foot ran on into whatever
             // line of the next column stood level with it)
-            const up = rows.filter(r => r !== top && like(r, top) && r[0].pdf.y - top[0].pdf.y > 0.9 * em && r[0].pdf.y - top[0].pdf.y < 3.2 * em && Math.abs(r[0].pdf.x - top[0].pdf.x) < 3 * em)
+            // (only over prose: past a paragraph's space, a line of five
+            // words or more — a contents line under a newsletter's columns
+            // went up through "Contents" to the first column's top, and its
+            // words made longer were sent to the top of the second column)
+            const wordsIn = (r) => r.reduce((n, q) => n + q.str.trim().split(/\s+/).length, 0);
+            const up = rows.filter(r => r !== top && like(r, top) && r[0].pdf.y - top[0].pdf.y > 0.9 * em && r[0].pdf.y - top[0].pdf.y < 3.2 * em && Math.abs(r[0].pdf.x - top[0].pdf.x) < 3 * em
+              && (r[0].pdf.y - top[0].pdf.y < 1.7 * em || (wordsIn(r) >= 5 && wordsIn(top) >= 5)))
               .sort((p, q) => p[0].pdf.y - q[0].pdf.y)[0];
             if (!up) break;
             top = up;

@@ -297,8 +297,13 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
     const n = starts[j] - s;
     if ([...all].length > n) {
       const chars = [...all];
+      // (each in the case of the piece it goes in: small capitals'
+      // second piece is capitals — "Summary" → "Outline" typed with its
+      // capital came out "O" + "utline")
+      const caps = (t) => /\p{Lu}/u.test(t) && !/\p{Ll}/u.test(t);
+      const tail = chars.slice(n).join('');
       out[i] = parts[i].slice(0, s - starts[i]) + chars.slice(0, n).join('');
-      out[j] = chars.slice(n).join('') + parts[j].slice(e - starts[j]);
+      out[j] = (caps(joined.slice(starts[j], e)) ? tail.toUpperCase() : tail) + parts[j].slice(e - starts[j]);
       return { parts: out, from: i, to: j };
     }
   }
