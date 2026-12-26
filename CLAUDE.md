@@ -1557,6 +1557,14 @@ Editing in the PDF editor:
   ends in another beside it comes out too (`removeText`: the lines it
   passes over are of its size, on its baseline, and no more than three
   ems apart). The old-words sweep on fifteen files is clean after it.
+- inv2.pdf's table rows — "1", "£3,200.00", "20%", "£3,200.00", each at
+  the right of its column and a cell's padding apart — were joined as
+  a "justified line" (`justified`: words set evenly apart): a price
+  made longer pushed the amounts after it out of their columns. A row
+  of which half and more are figures isn't joined; each cell is a piece
+  held by its right end. The justified lines and the marks of the
+  eighteen older files, and the eleven reading-order texts, are as they
+  were.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

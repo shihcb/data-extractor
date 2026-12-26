@@ -485,7 +485,12 @@ function justified(lines) {
   let run = [];
   const gapTo = (a, b) => b.e - (a.e + a.width);
   const close = () => {
-    if (run.length >= 3) {
+    // (not a row of figures: a table's cells, each at the right of its
+    // column and a cell's padding apart — "1", "£3,200.00", "20%",
+    // "£3,200.00" — are as evenly set as a justified line's words; joined,
+    // a price made longer pushed the amounts after it out of their columns)
+    const figures = run.filter(l => /^[\d£$€¥.,%()+\-–−:/×x]+$/.test(l.str.trim())).length;
+    if (run.length >= 3 && figures * 2 < run.length) {
       const first = run[0];
       const last = run[run.length - 1];
       // (`just`: its words' own widths and the gaps between them — changed,
