@@ -1458,6 +1458,26 @@ Editing in the PDF editor:
   Left: a turned amount isn't held by its right end (`markAligned`
   leaves turned lines out): "1,250.00" → "11,250.00" in the sideways
   table grows past its column's edge by a figure.
+- A newsletter page (Chromium, scratch `mknews.mjs` → news.pdf: a 26pt
+  title over a line of small print, a paragraph with a drop capital, a
+  pull quote, a caption beside a picture, a sidebar on a tinted
+  ground), ten replacements. Put right:
+  the title, made longer, was narrowed and set small with half the
+  page free: the small print a line under it stood "beside" it
+  (within three quarters of the larger's size) and bounded its room.
+  Beside means the two lines' heights overlap by a quarter of the
+  smaller and more (`roomFor`'s `beside`, `reflow`'s `roomOf`);
+  the lines beside the drop capital weren't re-broken with the lines
+  under it (narrowed where they could send words on): a row under may
+  start up to six ems further left when it ends where the row does,
+  or when a letter 1.8 times the size and more stands left of the row
+  (`under`); and a row doesn't begin with such a letter (the rows of
+  `reflow`).
+  The pull quote re-breaks on its own two lines, the caption and the
+  justified paragraphs come out right.
+  Left: a sidebar entry with a bold date ("8 April — Work starts…"
+  made "Tuesday 23 April") is narrowed as a row where its neighbours
+  wrap.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

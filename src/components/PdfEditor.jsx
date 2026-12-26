@@ -4050,7 +4050,12 @@ export default function PdfEditor({ active }) {
         row.forEach((o, k) => {
           if (k >= i && k <= j) return;
           const dy = Math.abs(base(o) - base(q));
-          if (dy <= 0.5 || dy > 0.75 * Math.max(o.pdf.size, q.pdf.size) || o.pdf.x < end - 1) return;
+          // (beside it: their heights overlap by a quarter of the smaller
+          // and more — by "three quarters of the larger's size apart", the
+          // small print a line under a 26pt title stood "beside" it, and
+          // the title made longer was narrowed and set small for it)
+          const lap = Math.min(o.pdf.y + 0.75 * o.pdf.size, q.pdf.y + 0.75 * q.pdf.size) - Math.max(o.pdf.y - 0.2 * o.pdf.size, q.pdf.y - 0.2 * q.pdf.size);
+          if (dy <= 0.5 || lap < 0.25 * Math.min(o.pdf.size, q.pdf.size) || o.pdf.x < end - 1) return;
           if (o.pdf.x < beside) beside = o.pdf.x;
         });
         // (an em short of the next thing on its line: at
@@ -5661,7 +5666,8 @@ export default function PdfEditor({ active }) {
         const row = rows[rows.length - 1];
         const last = row?.[row.length - 1];
         const gap = last ? q.pdf.x - (last.pdf.x + last.pdf.width) : 0;
-        if (last && Math.abs(last.pdf.y - q.pdf.y) <= 0.5 && gap > -0.15 * q.pdf.size && gap < 0.75 * q.pdf.size) row.push(q);
+        // (a drop capital isn't the start of the row it stands beside)
+        if (last && Math.abs(last.pdf.y - q.pdf.y) <= 0.5 && gap > -0.15 * q.pdf.size && gap < 0.75 * q.pdf.size && last.pdf.size < 1.8 * q.pdf.size) row.push(q);
         else rows.push([q]);
         rowOf.set(q.id, rows[rows.length - 1]);
       });
@@ -5715,7 +5721,12 @@ export default function PdfEditor({ active }) {
         // numbered entry's lines after its first)
         let b = rows.find(r => r !== row && kin(r[0].fontKey, l.fontKey) && Math.abs(r[0].pdf.size - em) < 0.02 * em
           && l.pdf.y - r[0].pdf.y > 0.9 * em && l.pdf.y - r[0].pdf.y < 1.7 * em
-          && Math.abs(row[0].pdf.x - r[0].pdf.x) < 3 * em);
+          && (Math.abs(row[0].pdf.x - r[0].pdf.x) < 3 * em
+            // (or out by up to six, ending where this row does: the lines
+            // beside a drop capital and the first line under it)
+            || (row[0].pdf.x - r[0].pdf.x > 0 && row[0].pdf.x - r[0].pdf.x < 6 * em && (Math.abs(r[0].pdf.x + span(r) - row[0].pdf.x - span(row)) < 1.5
+              // (or with the capital there to its left: the paragraph's last line may be the one under it)
+              || plain.some(o => o.pdf.size >= 1.8 * em && o.pdf.x < row[0].pdf.x && o.pdf.x >= r[0].pdf.x - 1 && o.pdf.y - 0.3 * o.pdf.size < row[0].pdf.y && o.pdf.y + o.pdf.size > row[0].pdf.y)))));
         // (nor the next paragraph: further down than the lines of either
         // are from one another — a block quote's last line, made full
         // width by an earlier save, took "Finish the" up out of the
@@ -5841,7 +5852,8 @@ export default function PdfEditor({ active }) {
           plain.forEach((o) => {
             if (r.includes(o) || o.pdf.x < end - 1) return;
             const dy = Math.abs(o.pdf.y - r[0].pdf.y);
-            if (dy <= 0.5 || dy > 0.75 * Math.max(o.pdf.size, em)) return;
+            const lap = Math.min(o.pdf.y + 0.75 * o.pdf.size, r[0].pdf.y + 0.75 * em) - Math.max(o.pdf.y - 0.2 * o.pdf.size, r[0].pdf.y - 0.2 * em);
+            if (dy <= 0.5 || lap < 0.25 * Math.min(o.pdf.size, em)) return;
             if (o.pdf.x - 0.5 * em < to) to = Math.max(end, o.pdf.x - 0.5 * em);
           });
           return to - r[0].pdf.x;
