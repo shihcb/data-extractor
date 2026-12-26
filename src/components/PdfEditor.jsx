@@ -434,7 +434,13 @@ function linesOf(content, inks, runs, walls) {
       const along = on.filter(r => (r.t || '').trim() && r.x1 !== undefined).sort((p, q) => p.x - q.x);
       for (let k = 1; k < along.length && !wall; k++) {
         const gap = along[k].x - Math.max(...along.slice(0, k).map(r => r.x1));
-        if (gap > 1.2 * l.size && gap < 12 * l.size) wall = { x: along[k].x - gap / 2 };
+        // (over half an em too, where neither run has a space of its own
+        // at the gap — two boxes set side by side: a recipe's "225 g" at
+        // the right of its column and "caster sugar" after it, 0.7em on.
+        // One line, its amount changed, the words after it moved and the
+        // amounts no longer stood under one another.)
+        const bare = !/\s$/.test(along[k - 1].t || '') && !/^\s/.test(along[k].t || '');
+        if (gap > (bare ? 0.55 : 1.2) * l.size && gap < 12 * l.size) wall = { x: along[k].x - gap / 2 };
       }
     }
     // (or a tab's leader — a run of dots up to the amount or page number
@@ -493,7 +499,13 @@ function justified(lines) {
     const fits = last && !l.angle && !last.angle && l.fontName === last.fontName && Math.abs(l.size - last.size) < l.size * 0.02 && Math.abs(l.f - last.f) < l.size * 0.1
       && !!l.slant === !!last.slant && (!l.ink || !last.ink || (Math.abs(l.ink[0] - last.ink[0]) + Math.abs(l.ink[1] - last.ink[1]) + Math.abs(l.ink[2] - last.ink[2]) < 12));
     const gap = fits ? gapTo(last, l) : 0;
-    const wide = fits && gap > 0.15 * l.size && gap < 2 * l.size;
+    // (pieces of several words set evenly and wide apart are boxes in a
+    // row — "Serves 8–10", "Prep 20 min", "Bake 45–50 min" — and joined
+    // as a "justified line" they lost their gaps when changed, then were
+    // spread out word by word)
+    // (a piece of several words in a justified line has spaces as wide as
+    // the gaps around it — the page gave it whole because they're small)
+    const wide = fits && gap > 0.15 * l.size && gap < (/\s/.test(l.str.trim()) || /\s/.test(last.str.trim()) ? 0.6 : 2) * l.size;
     const even = wide && (run.length < 2 || Math.abs(gap - gapTo(run[run.length - 2], last)) < 0.125 * gap);
     if (!even) {
       // (the word before may start a new run with this one: its gap to it
@@ -5596,6 +5608,8 @@ export default function PdfEditor({ active }) {
   // its two sides together — "11 345,49" went on to the next line as "11" /
   // "345,49", and counted as two words made "Total due: 11 345,49 EUR" a
   // line of prose)
+  // (pairs of lines a phrase was replaced across: `first id>second id`)
+  const proven2 = useRef(new Set());
   const reflow = (next, was) => {
     // One typeface: the same font, or the PDF's own and the copy of it
     // this editor wrote on an earlier save ("BAAAAA+DejaVuSerif",
@@ -5880,17 +5894,22 @@ export default function PdfEditor({ active }) {
         };
         let col = edgeOf(row, b);
         let column = roomOf(row, col);
-        if (!full(row, col, b) || !broken(row, b, column)) return;
+        // (two lines a phrase was found across are one sentence, however
+        // short: a recipe's "unsalted butter," / "softened" given a longer
+        // ending stayed on one line, narrowed and set small, with its own
+        // second line empty under it)
+        const proven = proven2.current.has(`${row[row.length - 1].id}>${b[0].id}`);
+        if (!proven && (!full(row, col, b) || !broken(row, b, column))) return;
         // (a line of prose: five words or more, unless it's justified — an
         // address's lines, one under the other and about as long, passed
         // for a paragraph: the widest of them is its own "column", and
         // "Acme Trading Ltd" made longer ran on into the street's line)
-        if (!row.some(q => q.just) && row.reduce((n, q) => n + q.str.trim().split(BREAKS).length, 0) < 5) return;
+        if (!proven && !row.some(q => q.just) && row.reduce((n, q) => n + q.str.trim().split(BREAKS).length, 0) < 5) return;
         // (nor into a line that starts with a label — "Ref: …", "Date: …":
         // lines stacked one under the other, the changed one their widest
         // and so its own "column"; "Total due: …" made longer ran on into
         // the "Ref:" line under it)
-        if (/^[^\s:]+(?: [^\s:]+){0,2}: /.test(b[0].str.trim())) return;
+        if (!proven && /^[^\s:]+(?: [^\s:]+){0,2}: /.test(b[0].str.trim())) return;
         // (nor, when the row is its block's widest — its own "column": it
         // is "full" and "wrapped by the page" whatever it is — into a line
         // that starts with a capital or a figure: a form's options one
@@ -5898,7 +5917,7 @@ export default function PdfEditor({ active }) {
         // "£48.50" sent "year" down to start the "Joint — …" option.)
         // (a line set in or out from it is its own second line — a reference's
         // hanging indent: "[1] J. Smith …" / "12(3):41–58, 2019.")
-        if (!row.some(q => q.just) && Math.abs(column - wide(row, q => q.str)) < 0.5 && Math.abs(b[0].pdf.x - row[0].pdf.x) < 0.3 * row[0].pdf.size && !/^[^\p{L}\p{N}]*\p{Ll}/u.test(b[0].str.trim())) return;
+        if (!proven && !row.some(q => q.just) && Math.abs(column - wide(row, q => q.str)) < 0.5 && Math.abs(b[0].pdf.x - row[0].pdf.x) < 0.3 * row[0].pdf.size && !/^[^\p{L}\p{N}]*\p{Ll}/u.test(b[0].str.trim())) return;
         for (let n = 0; n < 60 && row && b; n++) {
           done.add(row);
           if (n) {
@@ -6014,6 +6033,7 @@ export default function PdfEditor({ active }) {
     if (!done) return;
     putText(next, a, done.a);
     putText(next, b, done.b);
+    proven2.current.add(`${a.id}>${b.id}`);
   };
   // Enter in the find box goes to the next line holding the words (Shift:
   // the one before), in reading order, round and round: the box glides to

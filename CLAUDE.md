@@ -1489,6 +1489,30 @@ Editing in the PDF editor:
   the page's middle and its upright rules are the upright page's). In a
   table set sideways (rot.pdf) "1,250.00" → "11,250.00" and "455.50" →
   "5.50" end where the amounts under them do, on screen and in the save.
+- A recipe card (Chromium, A5 on its side, scratch `mkrecipe.mjs` →
+  recipe.pdf: a row of facts under the title, ingredients with their
+  amounts at the right of a narrow column, numbered steps that wrap,
+  ½ and ¼, °C), ten replacements. Put right:
+  the row of facts — "Serves 8–10", "Prep 20 min", "Bake 45–50 min",
+  boxes set evenly 1.7em apart — was joined as a "justified line"
+  (`justified`): changed, it lost its gaps and was spread out word by
+  word. Pieces of several words are joined so only when the gaps
+  between them are small (under 0.6em: the spaces inside such a piece
+  are as wide — a justified line's pieces as the page gives them);
+  an ingredient's amount and its name, two boxes 0.7em apart, were one
+  line ("225 g caster sugar"): the amount changed, the name moved, and
+  the amounts no longer stood under one another. A line is parted at a
+  gap over 0.55em between two of its runs when neither has a space of
+  its own there (`cells`; a tab's width, 1.2em, otherwise) — the
+  amount is then a piece held by its right end;
+  "unsalted butter," / "softened" (an entry wrapped on two lines) given
+  a longer ending stayed on one line, narrowed and set small, its own
+  second line empty: two lines a phrase was replaced across are one
+  sentence however short (`proven2`, set by `putSpan`): `reflow` runs
+  the first on into the second without its guards (five words, a full
+  wrapped row, a label, a capital).
+  The eighteen older files' marks, their justified lines and the eleven
+  reading-order texts are as they were.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
