@@ -1702,6 +1702,35 @@ Editing in the PDF editor:
   case of what they replace where that isn't in capitals (`cased`).
   Left: a pushed justified piece's dashed outline on screen is as wide
   as it was (it reaches past the margin; the words are right).
+- Meeting minutes from Word (python-docx → LibreOffice, scratch
+  `mkmin.py` → min.pdf: "Present:" / "Apologies:" in bold with their
+  words a tab on and a hanging second line, numbered items whose bold
+  heading runs into a justified paragraph, a grid of action points,
+  "Next meeting:"), ten replacements. Put right:
+  a table cell's last words went down into the cell under it: `reflow`
+  never runs on over a level rule between two rows (`under`: one of the
+  page's `rules` between the baselines, starting left of the row);
+  the names after "Present:", made longer, were narrowed where their
+  own second line stood under them: the guard against stacked lines
+  (the block's widest row, the line under starting with a capital)
+  doesn't hold under a label on the row's line (`hung`);
+  a bold heading run into a justified paragraph ("1.  Minutes of the
+  last meeting.") had its letters stretched 8% to its old width, and
+  the words after it ended 9pt short of the margin: the pieces before
+  a justified one on their row are told as justified too, once it is
+  (a pass after the just-by-spacing one; `js1`: every space of the run
+  widened, by whatever);
+  a line stretched by a hair (5 thousandths a space, every space alike,
+  five spaces and more) is justified too (`js`): changed, it alone came
+  back ragged in the middle of its paragraph — and a same-width swap
+  in such a line lost half a point along it (word.pdf: 5 justified
+  lines for 2, its round trip 16 lines off for 20).
+  A pushed justified piece's outline on screen is as much narrower as
+  it was pushed (`styled`). Spaces are counted one by one where a
+  justified line's room is shared out (two spaces in a row are two).
+  Left: "2.  Budget…": pdf.js gives the two spaces after the number as
+  one, and the heading's words stand 2.5pt left after a change; a cell
+  given far too many words is set tiny (`over`).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

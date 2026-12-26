@@ -1157,7 +1157,7 @@ async function picturesOf(page, OPS) {
     let js1 = false;
     // (a little is enough — a line stretched by a twenty-fifth of an em a
     // space: an abstract's second line came back ragged)
-    if (adj > 10 && Array.isArray(glyphs)) {
+    if (adj > 2 && Array.isArray(glyphs)) {
       const moves = [];
       glyphs.forEach((g, k) => {
         // (by what it reads as: a subset's letter at code 32 "is a space" to pdf.js)
@@ -1171,9 +1171,16 @@ async function picturesOf(page, OPS) {
         const lo = Math.min(...moves);
         const hi = Math.max(...moves);
         js = hi < -8 && hi - lo < 0.15 * -hi + 3;
+        // (or a hair, at five spaces and more and all alike: a line that
+        // nearly filled its measure as it was — changed, it alone came back
+        // ragged in the middle of a justified paragraph)
+        if (!js && moves.length >= 5 && hi <= -3 && hi - lo <= 2) js = true;
       }
       // (one or two spaces, each moved: enough beside a justified piece)
-      if (moves.length && moves.length < 3) js1 = Math.max(...moves) < -8 && Math.max(...moves) - Math.min(...moves) < 0.15 * -Math.max(...moves) + 3;
+      // (or more of them, each widened by whatever: a heading run into its
+      // paragraph, "1.  Minutes of the last meeting." with its two spaces
+      // after the number — its letters were stretched to the old width)
+      if (moves.length) js1 = Math.max(...moves) < -8;
     }
     if (mode !== 3 && mode !== 7 && said) {
       const m = compose(ctm, tm);
@@ -1321,6 +1328,9 @@ function styled(item, style) {
   // annotation's — is restyled by its stand-in changing)
   const restyled = own && (fontKey !== item.fontKey || font !== item.font);
   if (own && !moved && !restyled) return item;
+  // (a justified piece pushed along its row still ends where it did: its
+  // box is as much narrower — its outline reached past the margin)
+  if (own && item.just && typeof style.shove === 'number' && style.shove > 0) pdf.width = Math.max(0.1, pdf.width - style.shove);
   // (`shoved`: moved along its line by the pieces before it, not by hand)
   return { ...item, pdf, font, fontKey, box: boxFor(pdf, item.view), ...(own ? { moved, restyled, ...(style.shove ? { shoved: style.shove } : null) } : {}) };
 }
@@ -2787,6 +2797,16 @@ export default function PdfEditor({ active }) {
           if (!space) return;
           if (Math.max(...gaps) - Math.min(...gaps) < Math.max(0.05 * mean, 0.2) && mean > 1.12 * space * it.pdf.size && mean < 2 * it.pdf.size) it.just = { width: it.pdf.width, whole: true };
         });
+        // (and the pieces before a justified one on their row — a heading in
+        // bold run into its paragraph: told once the words after it are)
+        if (pictures?.runs) {
+          items.forEach((it) => {
+            if (it.just || !it.pdf || it.pdf.angle || it.picture || it.added || it.str.trim().split(/\s+/).length < 2) return;
+            if (!items.some(o => o !== it && o.just && o.pdf && Math.abs(o.pdf.y - it.pdf.y) < 0.5 && Math.abs(o.pdf.size - it.pdf.size) < 0.5)) return;
+            const on = pictures.runs.filter(r => Math.abs(r.y - it.pdf.y) < 0.5 && r.x > it.pdf.x - 0.5 && r.x < it.pdf.x + it.pdf.width - 0.5 && (r.t || '').trim());
+            if (on.length === 1 && on[0].js1) it.just = { width: it.pdf.width, whole: true };
+          });
+        }
         // In a column this editor saved once, a justified paragraph's lines
         // are no longer told by the rules above: the ones made longer were
         // narrowed to the column's edge (plain spaces, a `Tz`), and the
@@ -3607,7 +3627,7 @@ export default function PdfEditor({ active }) {
         // (a justified line's words spread over its width again: see lookOf)
         // (pushed along its row, it still ends where it did: that much less wide)
         const justTo = raw.just && (!item.moved || item.shoved) && !item.restyled ? Math.max(0, raw.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0;
-        const gapsIn = (t) => (t.trim().match(/ +/g) || []).length;
+        const gapsIn = (t) => (t.trim().match(/ /g) || []).length;
         let wordGap = 0; // (added to each space: `Tw`, or the words placed apart)
         if (original) {
           // Word by word, in the font's own codes; the spaces are the PDF's own width
@@ -3900,7 +3920,7 @@ export default function PdfEditor({ active }) {
     // of it. Not while it's typed in (the caret would jump about).
     const spread = (css, squeeze, track, base = 0) => {
       if (!item.just || typing || (item.moved && !item.shoved) || item.restyled) return 0;
-      const gaps = (text.trim().match(/ +/g) || []).length;
+      const gaps = (text.trim().match(/ /g) || []).length;
       // (pushed along its row by the pieces before it, a justified piece
       // still ends where it did — its margin: that much less wide. Spread
       // to its old width, it ran 40pt past the margin.)
@@ -3995,7 +4015,7 @@ export default function PdfEditor({ active }) {
     const widthOf = (item, text) => {
       const look = lookOf(item, text);
       const n = [...text].length;
-      const gaps = look.word ? (text.trim().match(/ +/g) || []).length : 0;
+      const gaps = look.word ? (text.trim().match(/ /g) || []).length : 0;
       return (cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) * (look.squeeze || 1) + (look.track || 0) * Math.max(0, n - 1) + (look.word || 0) * (look.squeeze || 1) * gaps) * item.pdf.size;
     };
     doc.pages.forEach((p) => {
@@ -5771,7 +5791,7 @@ export default function PdfEditor({ active }) {
       // line with its stretched spaces, an eighth too wide, and nothing
       // "fitted" on the line above)
       const look = lookOf(q.just ? { ...q, just: { ...q.just, width: 0 } } : q, text);
-      return ((cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) + (look.word || 0) * (text.trim().match(/ +/g) || []).length) * (q.unfit ? 1 : look.squeeze || 1) + (look.track || 0) * Math.max(0, [...text].length - 1)) * q.pdf.size;
+      return ((cssWidthEm(look.css.letterSpacing ? { ...look.css, letterSpacing: undefined } : look.css, text) + (look.word || 0) * (text.trim().match(/ /g) || []).length) * (q.unfit ? 1 : look.squeeze || 1) + (look.track || 0) * Math.max(0, [...text].length - 1)) * q.pdf.size;
     };
     // (a line an earlier save narrowed to fit is measured at full width:
     // made shorter it took more words up and stayed narrow, where it
@@ -5933,6 +5953,10 @@ export default function PdfEditor({ active }) {
             || (row[0].pdf.x - r[0].pdf.x > 0 && row[0].pdf.x - r[0].pdf.x < 6 * em && (Math.abs(r[0].pdf.x + span(r) - row[0].pdf.x - span(row)) < 1.5
               // (or with the capital there to its left: the paragraph's last line may be the one under it)
               || plain.some(o => o.pdf.size >= 1.8 * em && o.pdf.x < row[0].pdf.x && o.pdf.x >= r[0].pdf.x - 1 && o.pdf.y - 0.3 * o.pdf.size < row[0].pdf.y && o.pdf.y + o.pdf.size > row[0].pdf.y)))));
+        // (nor over a level rule between the two — a table's next row: a
+        // cell's last words went down into the cell under it, "External
+        // auditors" before "Book Room 4 for the next meeting")
+        if (b && (p.rules || []).some(r => r.y > b[0].pdf.y + 0.7 * em && r.y < l.pdf.y - 0.12 * em && r.x0 < row[0].pdf.x - 1 && r.x1 > row[0].pdf.x + 3 * em)) b = undefined;
         // (nor the next paragraph: further down than the lines of either
         // are from one another — a block quote's last line, made full
         // width by an earlier save, took "Finish the" up out of the
@@ -6093,7 +6117,12 @@ export default function PdfEditor({ active }) {
         // "£48.50" sent "year" down to start the "Joint — …" option.)
         // (a line set in or out from it is its own second line — a reference's
         // hanging indent: "[1] J. Smith …" / "12(3):41–58, 2019.")
-        if (!proven && !row.some(q => q.just) && Math.abs(column - wide(row, q => q.str)) < 0.5 && Math.abs(b[0].pdf.x - row[0].pdf.x) < 0.3 * row[0].pdf.size && !/^[^\p{L}\p{N}]*\p{Ll}/u.test(b[0].str.trim())) return;
+        // (not under a label — "Present:" in bold, its words a tab on and
+        // their second line under them: a hanging paragraph's own line,
+        // though it starts with a name)
+        const hung = plain.some(o => !row.includes(o) && Math.abs(o.pdf.y - row[0].pdf.y) < 0.5 && o.pdf.x + o.pdf.width < row[0].pdf.x && row[0].pdf.x - o.pdf.x < 14 * row[0].pdf.size && /[:.)]$/.test(o.str.trim()))
+          && !plain.some(o => !b.includes(o) && Math.abs(o.pdf.y - b[0].pdf.y) < 0.5 && o.pdf.x < b[0].pdf.x);
+        if (!proven && !hung && !row.some(q => q.just) && Math.abs(column - wide(row, q => q.str)) < 0.5 && Math.abs(b[0].pdf.x - row[0].pdf.x) < 0.3 * row[0].pdf.size && !/^[^\p{L}\p{N}]*\p{Ll}/u.test(b[0].str.trim())) return;
         for (let n = 0; n < 60 && row && b; n++) {
           done.add(row);
           if (n) {
