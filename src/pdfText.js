@@ -384,6 +384,37 @@ export function removeText(lib, page, boxes) {
     };
     const both = hits(from).filter(f => f.inside(f.local(to)) && within(f));
     const hasText = parts.some(p => p && p.str && p.str.length);
+    // A run that starts in one changed line and ends in another beside it
+    // — the page set a time and the words after it in one go, and the
+    // editor holds them as two pieces, both changed or moved: it comes
+    // out too, when the lines it passes over (of its size, on its
+    // baseline) leave no more than three ems between them. It stayed in
+    // the file under the two patches: "11:00 – 11:30" and "Cof" were
+    // still found there.
+    if (!both.length && hasText && ts.size * ts.Th) {
+      const sized = (f) => Math.abs(size - f.b.size) <= f.b.size * 0.08;
+      const first = hits(from).filter(sized)[0];
+      const last = hits(to).filter(sized)[0];
+      if (first && last && first !== last) {
+        const on = frames.filter(f => sized(f) && Math.abs(f.local(from)[1]) <= f.b.size * 0.3 && Math.abs((f.b.angle || 0) - (first.b.angle || 0)) < 0.01)
+          .map(f => ({ f, x0: first.local([f.b.x, f.b.y])[0] })).sort((p, q) => p.x0 - q.x0);
+        const i0 = on.findIndex(o => o.f === first);
+        const i1 = on.findIndex(o => o.f === last);
+        let joined = i0 >= 0 && i1 > i0;
+        for (let k = i0; joined && k < i1; k++) joined = on[k + 1].x0 - (on[k].x0 + on[k].f.b.width) < 3 * size;
+        if (joined) {
+          for (let k = i0; k <= i1; k++) {
+            const f = on[k].f;
+            if (ts.Tr === 3 || ts.Tr === 7) f.kept = true;
+            const a = f.local(from)[0];
+            const z = f.local(to)[0];
+            f.covered.push([Math.max(0, Math.min(a, z)), Math.min(f.b.width, Math.max(a, z))]);
+          }
+          cuts.push({ start: o.start, end: o.end, text: `${lead}[${fmt((-tx * 1000) / (ts.size * ts.Th))}] TJ` });
+          return;
+        }
+      }
+    }
     if (!both.length || !hasText || !(ts.size * ts.Th)) {
       // A run reaching into a box from outside it stays: that box needs a patch
       frames.forEach((f) => {

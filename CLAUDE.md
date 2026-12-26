@@ -1545,6 +1545,18 @@ Editing in the PDF editor:
   pieces after it grew; not fitted to "its room"). The row ends where
   it did (559.0 for 558.7). `__pdfEditorLines()` gives `rowMid` /
   `rowEnd`.
+- A conference programme (Chromium, scratch `mkprog.mjs` → prog.pdf:
+  times at the left, titles in bold with speakers in italics under
+  them, rooms at the right, a break row across, tinted headings), ten
+  replacements: times, titles, speakers and rooms change in place (the
+  rooms held by their right ends, a title's two lines re-broken). Put
+  right: the break row — "11:00 – 11:30" and "Coffee break", which the
+  page sets in one run and the editor holds as two pieces — kept its
+  old words in the file under the two patches when the words changed
+  and the time moved along. A run that starts in one changed line and
+  ends in another beside it comes out too (`removeText`: the lines it
+  passes over are of its size, on its baseline, and no more than three
+  ems apart). The old-words sweep on fifteen files is clean after it.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
