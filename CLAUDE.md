@@ -491,6 +491,14 @@ Editing in the PDF editor:
   line's way, covering nothing. Else as before: smaller, to 70%, and run
   over past that (a cell too narrow for two lines; a line with one right
   under it). Not centred lines, nor ones with a drawn underline.
+  A piece that runs on in a sentence (a paragraph's last words after a
+  link) wraps to where its sentence starts on the row (`lead`,
+  `sentenceStart`): the second line starts at the paragraph's own edge
+  and has that much more room, not under the piece. Found by find, the
+  second line is tinted with the first (`.match .pdf-wrap`). A tap on the
+  second line opens the line; made shorter it's one line again; undo and
+  redo take both lines; saved and opened again, they're two lines read
+  in order (scratch `e20.mjs`).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

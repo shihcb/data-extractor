@@ -1387,6 +1387,11 @@ kbd {
   left: auto;
   right: 0;
 }
+/* (found by find: tinted as the first line is) */
+.pdf-text-item.match .pdf-wrap {
+  background: rgba(250, 204, 21, 0.28);
+  box-shadow: 0 0 0 0.06em rgba(250, 204, 21, 0.28);
+}
 
 /* A mark on the words' baseline (measured to line them up) */
 .pdf-base {
