@@ -785,9 +785,21 @@ function rowsOf(items) {
   return out;
 }
 
+const LEADS = /^([.…·_-])\1{5,}/;
 function markAligned(items, pageMid, walls = []) {
   const lines = items.filter(it => it.pdf && !it.picture && !it.added && Math.abs(it.pdf.angle || 0) < 0.01 && it.pdf.width > 0);
+  // A tab's leader that is a piece of its own — a menu's dots after the
+  // dish's name in bold, up to the price — and what stands right after it
+  // are held by their right ends: the name made longer or shorter, the
+  // dots are made up again (`reflow`) and the price stays where it is.
+  // Pushed along as words that run on, the price left its column.
   lines.forEach((a) => {
+    if (LEADS.test(a.str)) { a.align = 'right'; return; }
+    const before = lines.find(b => b !== a && /([.…·_-])\1{5,}\s*$/.test(b.str) && Math.abs(b.pdf.y - a.pdf.y) <= 0.5 && Math.abs(a.pdf.x - b.pdf.x - b.pdf.width) < 0.6 * a.pdf.size);
+    if (before && a.str.trim().split(/\s+/).length < 4) a.align = 'right';
+  });
+  lines.forEach((a) => {
+    if (a.align) return;
     // (a piece that runs on from the one before it on its line — a
     // sentence after its bold word — is held by its start, wherever its
     // end lines up: grown leftwards, it was written over that word)
@@ -3739,6 +3751,8 @@ export default function PdfEditor({ active }) {
   // price beside it; a longer line at the margin ran off the page.
   const pushFrom = useRef(new Map());
   const fits = useRef(new Map());
+  // (leaders of dots whose words before them grew: drawn under those words)
+  const leadsUnder = useRef(new Set());
   // (a standard font is this editor's stand-in only among lines in the
   // PDF's own fonts — its block has some: in a PDF set all in Helvetica,
   // every line was "one this editor wrote", and a block's widest line
@@ -3750,6 +3764,8 @@ export default function PdfEditor({ active }) {
     const fitMap = new Map();
     pushFrom.current = fromMap;
     fits.current = fitMap;
+    const under = new Set();
+    leadsUnder.current = under;
     if (!doc) return out;
     const widthOf = (item, text) => {
       const look = lookOf(item, text);
@@ -4002,7 +4018,24 @@ export default function PdfEditor({ active }) {
       }
       row.forEach((q, i) => {
         const runsOn = follows(i);
-        if (!runsOn) { by = 0; movers = []; }
+        // (a leader of dots is held by its right end: nothing pushes it, nor
+        // what stands after it)
+        if (!runsOn || LEADS.test(q.str) || (q.align === 'right' && i > 0 && /([.…·_-])\1{5,}\s*$/.test(row[i - 1].str))) { by = 0; movers = []; }
+        // (a leader of nothing but dots ends where the amount after it
+        // starts: that one longer or shorter, it moves with its start)
+        if (LEADS.test(q.str) && i > 0) {
+          const pv = row[i - 1];
+          const pe = edits[pv.id];
+          try { if (pe && !pe.style && pe.text !== pv.str && Math.abs(base(pv) - base(q)) <= 0.5 && widthOf(pv, pe.text) > widthOf(pv, pv.str)) under.add(q.id); } catch { /* (over) */ }
+        }
+        if (/^([.…·_-])\1{5,}\s*$/.test(q.str)) {
+          const nx = row[i + 1];
+          const ne = nx && edits[nx.id];
+          if (ne && nx.align === 'right' && !ne.style && ne.text !== nx.str && Math.abs(base(nx) - base(q)) <= 0.5 && Math.abs(nx.pdf.x - q.pdf.x - q.pdf.width) < 0.6 * q.pdf.size) {
+            // (its own move, not one handed on — nor worked out again in the save)
+            try { const own = widthOf(nx, nx.str) - widthOf(nx, ne.text); if (Math.abs(own) > 0.01) out.set(q.id, own); } catch { /* (stays) */ }
+          }
+        }
         if (Math.abs(by) > 0.01) { out.set(q.id, by); fromMap.set(q.id, movers.slice()); }
         const edit = edits[q.id];
         if (rowFit.has(q.id)) {
@@ -4052,7 +4085,11 @@ export default function PdfEditor({ active }) {
             const before = row[i - 1] && Math.abs(base(row[i - 1]) - base(q)) <= 0.5 ? row[i - 1] : null;
             const bEdit = before && edits[before.id];
             // (a left-held piece before it, grown longer, reaches further)
-            const bEnd = before ? before.pdf.x + Math.max(before.pdf.width, bEdit && before.align !== 'right' && bEdit.text !== before.str ? widthOf(styled(before, bEdit.style), bEdit.text) : 0) : 0;
+            // (a leader's room is from where the words before it end now,
+            // shorter too; and a leader before an amount gives way to it)
+            const bNow = bEdit && before.align !== 'right' && bEdit.text !== before.str ? widthOf(styled(before, bEdit.style), bEdit.text) : 0;
+            const bEnd = !before ? 0 : /([.…·_-])\1{5,}\s*$/.test(before.str) ? before.pdf.x + 0.3 * q.pdf.size + widthOf(before, (edits[before.id]?.text ?? before.str).replace(/([.…·_-])\1{2,}\s*$/, ''))
+              : LEADS.test(q.str) && bNow ? before.pdf.x + bNow : before.pdf.x + Math.max(before.pdf.width, bNow);
             const leftEdge = t && !t[1] && t[0] > 0 ? -t[4] / t[0] : 0;
             const wall = wallBy(q, -1);
             const room = q.pdf.x + q.pdf.width - Math.max(before ? bEnd + 0.3 * q.pdf.size : leftEdge + 0.5 * q.pdf.size, wall === null ? -Infinity : wall + 0.25 * q.pdf.size);
@@ -5420,16 +5457,53 @@ export default function PdfEditor({ active }) {
     doc.pages.forEach((p) => p.items.forEach((q) => {
       const e = next[q.id];
       const lead = /^(.*?)\s?([.…·_-])\2{5,}\s*$/.exec(q.str || '');
-      if (!e || e === was[q.id] || e.style || e.text === q.str || !lead || !q.pdf || q.pdf.angle) return;
-      const words = e.text.replace(/\s?([.…·_-])\1{2,}\s*$/, '').trimEnd();
+      if (!lead || !lead[1] || e?.style || !q.pdf || q.pdf.angle) return;
+      // (or the amount after it made longer or shorter: the dots give way)
+      const after = p.items.find(o => o !== q && o.pdf && !o.pdf.angle && o.align === 'right' && Math.abs(o.pdf.y - q.pdf.y) <= 0.5 && Math.abs(o.pdf.x - q.pdf.x - q.pdf.width) < 0.6 * q.pdf.size);
+      const ae = after && next[after.id];
+      const longer = ae && !ae.style && ae.text && ae.text !== after.str;
+      if (!((e && e !== was[q.id] && e.text !== q.str) || (longer && ae !== was[after.id]))) return;
+      const text0 = e?.text ?? q.str;
+      const words = text0.replace(/\s?([.…·_-])\1{2,}\s*$/, '').trimEnd();
       if (!words) return;
       try {
         const unit = q.pdf.width / natural(q, q.str);
         const dot = natural(q, lead[2].repeat(20)) / 20;
-        const n = Math.max(3, Math.floor((q.pdf.width / unit - natural(q, words)) / dot));
+        const give = longer ? natural(after, ae.text) * (after.pdf.width / natural(after, after.str)) - after.pdf.width : 0;
+        const n = Math.max(3, Math.floor(((q.pdf.width - give) / unit - natural(q, words)) / dot));
         const text = words + lead[2].repeat(n);
-        if (text !== e.text) next[q.id] = { ...e, text };
+        if (text !== text0) { if (e) next[q.id] = { ...e, text }; else putText(next, q, text); }
       } catch { /* (as typed) */ }
+    }));
+    // A leader that is a piece of its own after the words (a menu's dots
+    // after the dish's name in bold; with the price in it or not): the
+    // words before it changed, or what follows its dots, it takes as many
+    // dots as fill what's left of its old room.
+    doc.pages.forEach((p) => p.items.forEach((d) => {
+      const m = LEADS.exec(d.str || '');
+      if (!m || !d.pdf || d.pdf.angle || d.added) return;
+      const de = next[d.id];
+      if (de?.style) return;
+      const prev = p.items.find(q => q !== d && q.pdf && !q.pdf.angle && q.pdf.width > 0 && Math.abs(q.pdf.y - d.pdf.y) <= 0.5 && d.pdf.x - q.pdf.x - q.pdf.width > -0.15 * d.pdf.size && d.pdf.x - q.pdf.x - q.pdf.width < 0.6 * d.pdf.size);
+      const pe = prev && next[prev.id];
+      const grown = pe && !pe.style && pe.text !== prev.str;
+      // (and the amount after a leader of nothing but dots: longer, the
+      // dots give way to it)
+      const after = /^([.…·_-])\1{5,}\s*$/.test(d.str) ? p.items.find(q => q !== d && q.pdf && !q.pdf.angle && q.align === 'right' && Math.abs(q.pdf.y - d.pdf.y) <= 0.5 && Math.abs(q.pdf.x - d.pdf.x - d.pdf.width) < 0.6 * d.pdf.size) : null;
+      const ae = after && next[after.id];
+      const longer = ae && !ae.style && ae.text && ae.text !== after.str;
+      if (!((grown && pe !== was[prev.id]) || (de && de !== was[d.id] && de.text !== d.str) || (longer && ae !== was[after.id]))) return;
+      try {
+        let delta = grown ? (pe.text ? natural(prev, pe.text) * (prev.pdf.width / natural(prev, prev.str)) : 0) - prev.pdf.width + 0.35 * d.pdf.size : 0;
+        if (longer) delta += natural(after, ae.text) * (after.pdf.width / natural(after, after.str)) - after.pdf.width;
+        const unit = d.pdf.width / natural(d, d.str);
+        const text0 = de?.text ?? d.str;
+        const rest = text0.replace(/^([.…·_-])\1*/, '');
+        const dot = natural(d, m[1].repeat(20)) / 20;
+        const n = Math.max(3, Math.floor(((d.pdf.width - delta) / unit - natural(d, rest)) / dot));
+        const text = m[1].repeat(n) + rest;
+        if (text !== text0) putText(next, d, text);
+      } catch { /* (as it is) */ }
     }));
     doc.pages.forEach((p) => {
       const touched = p.items.filter(q => next[q.id] && next[q.id] !== was[q.id] && next[q.id].text !== q.str && !next[q.id].style);
@@ -6553,7 +6627,7 @@ export default function PdfEditor({ active }) {
                       <TextItem
                         key={item.id}
                         data-item={item.id}
-                        className={`pdf-text-item ${!gone && matches.has(item.id) ? 'match' : ''} ${!gone && item.id === currentMatch ? 'current' : ''} ${!gone && ((raw.unsure && !edit) || lossy.has(raw.id) || (edit && fits.current.get(raw.id)?.over)) ? 'unsure' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
+                        className={`pdf-text-item ${leadsUnder.current.has(raw.id) ? 'lead' : ''} ${!gone && matches.has(item.id) ? 'match' : ''} ${!gone && item.id === currentMatch ? 'current' : ''} ${!gone && ((raw.unsure && !edit) || lossy.has(raw.id) || (edit && fits.current.get(raw.id)?.over)) ? 'unsure' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
                         edited={!!edit}
                         // (its words as they were, in a new look or place: nothing to blank)
                         instant={!!edit && !raw.added && edit.text === raw.str}

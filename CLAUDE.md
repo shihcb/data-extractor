@@ -1318,6 +1318,33 @@ Editing in the PDF editor:
   wrote", so the block's longest line was never its edge — a standard
   font is the editor's stand-in only where its block has lines in the
   PDF's own fonts too (`columnOf`, `edgeOf`).
+- A menu (python-docx → LibreOffice, scratch `mkmenu.py` → menu.pdf:
+  each dish's name in bold, a tab's leader of dots, the price at a
+  right tab; small capitals, italic descriptions), ten replacements.
+  The leaders went wrong every way: a name made longer pushed its dots
+  and the price out to the right; shorter, both came left; a price
+  made longer grew rightwards or was set tiny. There the leader is a
+  piece of its own after the bold name — its dots alone (the price a
+  piece after it) or the dots and the price together — which the
+  leader rule didn't know (it knew "words......" in one piece). Now:
+  a piece that starts with a leader (`LEADS`: six dots and more), and
+  the amount right after a piece that ends in one, are held by their
+  right ends (`markAligned`, first of all) — word3.pdf's "12,500.00"
+  after "Design ......" too, which grew rightwards;
+  nothing pushes a leader piece, nor the amount after one (the pushes:
+  `by` starts again there); a leader of nothing but dots moves with
+  the start of the amount after it;
+  the dots are made up again in `reflow`'s first passes: as many as
+  fill what's left of the leader's old room once the words before it
+  (their growth, 0.35em to spare) and the amount after it have theirs;
+  a right-held piece's room reckons with that (a leader gives way to
+  the amount; the leader's own room starts where the words before it
+  end now, shorter too);
+  and on screen a changed leader lies under the words before it when
+  they grew (`leadsUnder`, `.pdf-text-item.lead`): its patch, from
+  where the old dots began, hid "horseradish pâté".
+  Every price of the menu ends at 510.35 as before, whatever was
+  changed; names shorter or longer, the dots run from name to price.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

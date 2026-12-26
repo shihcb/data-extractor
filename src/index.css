@@ -1405,6 +1405,13 @@ kbd {
   vertical-align: baseline;
 }
 
+/* A leader of dots, changed, covers its old dots from where they began:
+   under the other lines when the words before it grew, so they show over
+   that (shorter, its new dots lie over their old room as it comes) */
+.pdf-text-layer > .pdf-text-item.lead {
+  z-index: 1;
+}
+
 .pdf-text-item {
   background: transparent;
   border: 0;
