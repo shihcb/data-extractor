@@ -1356,6 +1356,18 @@ Editing in the PDF editor:
   menu ("and" → "and also" → "and") comes back line for line, every
   price at 510.35 in both saves; "pâté £8.50" is found over the name,
   the dots and the price (a close match) and replaced.
+- A certificate (ReportLab, landscape, every line centred, a name in
+  40pt bold italic over a rule, two signature blocks, a seal: scratch
+  `mkcert.py` → cert.pdf), ten replacements: the short lines keep
+  their middles (the name, far longer, is fitted between the frame's
+  sides). The two lines of six words and more ("held at …, from 4 to 8
+  March 2024", "with a final mark of …") were held by their starts and
+  ran off to the right or stood left among the centred lines: the
+  six-word guard in `markAligned` is against flush right only — such a
+  line may be centred (no line starts or ends where it does, and its
+  middle is the page's or two others'). The eighteen older files'
+  marks are as they were; the menu's small print, the receipt's last
+  lines and a form's footer are centred now too.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

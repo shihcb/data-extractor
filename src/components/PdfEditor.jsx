@@ -831,8 +831,12 @@ function markAligned(items, pageMid, walls = []) {
     // (nor a line of prose — six words or more: a justified paragraph's
     // first line, set in, shares its right end with the lines under it and
     // its start with none: it grew leftwards, out past the margin)
-    if (a.str.trim().split(/\s+/).length >= 6) return;
-    if (rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
+    // (it may still be centred — a certificate's "held at …, from 4 to 8
+    // March 2024": no line starts or ends where it does, and its middle
+    // is the page's or other lines'; held by its start, made longer it
+    // ran off to the right among centred lines)
+    const prose = a.str.trim().split(/\s+/).length >= 6;
+    if (!prose && rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
     // Centred: its middle lines up with other lines' middles and neither
     // end does with theirs — or, on its own, with the page's middle
     // (one line's middle somewhere else on the page is chance: two, or one
