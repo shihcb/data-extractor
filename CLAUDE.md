@@ -662,8 +662,15 @@ Editing in the PDF editor:
   Libertine, Bookman, Goudy, Crimson, Computer Modern's cmr…): a
   document from Word had its changed lines, when they needed a letter
   the subset hasn't ("&"), written in Helvetica among serif text.
-  Left: at the narrowing's floor such a stand-in line's words come out a
-  few points wider than its box (and over a footnote's mark at its end).
+  A stand-in's words, stretched a little to the original's width, are
+  drawn wider than they're laid out: their box is given that much more
+  room on the side they stretch to (`alignRuns`: a margin on the run),
+  or its patch and outline ended a few points short of the words. And a
+  line fitted to its room moves what follows it by that room less its
+  width on the page (`held`), not less the browser's width for its old
+  words, which can be a little more: a footnote's mark was drawn back
+  over the last letters. (Scratch `e27.mjs <file> <find> <replace>…`:
+  each changed line's box against its words.)
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

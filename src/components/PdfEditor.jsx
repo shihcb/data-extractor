@@ -3501,10 +3501,15 @@ export default function PdfEditor({ active }) {
           const was = widthOf(q, q.str);
           let now = widthOf(styled(q, edit.style), edit.text);
           const rooms = roomFor(i);
-          const room = Math.max(was, rooms.soft - by);
+          // (never less than the line took on the page — as the page has
+          // it, when the browser makes its old words a little wider: by
+          // that, new words narrowed "to their old room" ran a few points
+          // past it, over a footnote's mark)
+          const held = Math.min(was, q.pdf.width);
+          const room = Math.max(held, rooms.soft - by);
           if (now > was && now > room + 0.5) {
             const squeeze = Math.max(0.75, room / now);
-            const most = Math.max(was, rooms.hard - by);
+            const most = Math.max(held, rooms.hard - by);
             const smaller = now * squeeze > most + 0.5 ? Math.max(0.7, most / (now * squeeze)) : 1;
             fitMap.set(q.id, { squeeze, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0 });
             const fitted = now * squeeze * (smaller < 1 ? (Math.round(q.pdf.size * smaller * 2) / 2) / q.pdf.size : 1);
@@ -3529,7 +3534,11 @@ export default function PdfEditor({ active }) {
               if (fitted > most * 1.03) fitMap.get(q.id).over = true;
             }
           }
-          by += now - was;
+          // (fitted to its room, it's as long as that room on the page: what
+          // follows moves by that less the line's width on the page, not
+          // less the browser's width for its old words — a footnote's mark
+          // was drawn back over the last letters)
+          by += now - (fitMap.has(q.id) ? held : was);
           movers.push(q);
         } catch {
           // (not measured: nothing moves)
@@ -3585,6 +3594,17 @@ export default function PdfEditor({ active }) {
       const squeeze = parseFloat(run.dataset.squeeze) || 1;
       const t = `translateY(${nudge.toFixed(4)}em)${squeeze !== 1 ? ` scaleX(${squeeze})` : ''}`;
       if (run.style.transform !== t) run.style.transform = t;
+      // (stretched a little to the original's width, a stand-in's words
+      // are drawn wider than they're laid out: their box is given that
+      // much more room — on the side they stretch to — or its patch and
+      // outline ended a few points short of the words)
+      const extra = squeeze > 1 ? `${(((squeeze - 1) * run.offsetWidth) / px).toFixed(3)}em` : '';
+      const origin = run.style.transformOrigin || '';
+      const side = origin.startsWith('100%') ? 'marginLeft' : 'marginRight';
+      if (origin.startsWith('50%')) {
+        const half = extra ? `${(parseFloat(extra) / 2).toFixed(3)}em` : '';
+        if (run.style.marginLeft !== half) { run.style.marginLeft = half; run.style.marginRight = half; }
+      } else if (run.style[side] !== extra) run.style[side] = extra;
     });
   }, []);
   useLayoutEffect(() => { alignRuns(); });
