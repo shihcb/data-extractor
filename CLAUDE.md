@@ -1018,6 +1018,25 @@ Editing in the PDF editor:
   words made shorter were spread out to its old width.
   Left: such paragraphs come back ragged (their rows of several pieces
   aren't known as justified once rewritten).
+- The row fit with the keys (scratch `rs2.mjs` on rl9.pdf: a plain
+  piece typed longer, Enter, undo, redo — pictures of each — and frames
+  of a replace all). Undone, the row is as it was to the pixel but for
+  the selection's outline; nothing flashes in the frames. What it
+  showed, now put right: a piece only pushed along its line (no move
+  or size of its own: `shove` from `pushStyle`, `item.shoved`) stays
+  justified — its spaces spread to its width, in `lookOf` and the save
+  — as a line in place does: drawn at its words' plain width, a gap
+  opened before the comma after it.
+  And saved rl9 pages held some old words twice (`gaps.py`: "before,
+  before,"): ReportLab writes a styled run with the space it starts or
+  ends with, and in a justified line that space, stretched, reached
+  past the line's box — the run wasn't "wholly on the line" and stayed
+  in the file under its patch. `removeText` goes by a run's words, the
+  spaces at its ends left out (`spacesOf`, a one-byte font's): rl9
+  after "the" → "the very" has no word twice.
+  Left: while a piece is typed in, the pieces after it don't move (the
+  input lies over them: D); a piece emptied by a re-break shows an
+  empty dashed box (EM).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

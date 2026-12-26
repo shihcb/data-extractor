@@ -293,12 +293,32 @@ export function removeText(lib, page, boxes) {
     return tx;
   };
 
+  // (how far a run's spaces at its start / end carry it: a one-byte font's)
+  const spacesOf = (parts, atEnd) => {
+    const m = metricsFor(ts.font);
+    if (!m || m.bytes !== 1) return 0;
+    const strs = parts.filter(p => p && p.str && p.str.length);
+    const part = atEnd ? strs[strs.length - 1] : strs[0];
+    if (!part || (atEnd ? parts[parts.length - 1] !== part : parts[0] !== part)) return 0;
+    let n = 0;
+    const s0 = part.str;
+    while (n < s0.length && s0[atEnd ? s0.length - 1 - n : n] === 32) n++;
+    if (!n || n === s0.length) return 0;
+    const w = m.width(32);
+    return w == null ? 0 : n * ((w / 1000) * ts.size + ts.Tc + ts.Tw) * ts.Th;
+  };
   // One run: taken out when it lies wholly inside a box
   const show = (o, parts, lead) => {
     const trm = mul(tm, ctm);
-    // (raised or lowered text — a superscript — sits off the baseline)
-    const from = apply(trm, 0, ts.rise);
     const tx = advanceOf(parts);
+    // (its words, not the spaces it starts or ends with: a justified
+    // line's run ends in a space stretched past the line's end — "the
+    // year before, and " — and was left in the file under its patch, the
+    // old words found twice)
+    const head = tx === null ? 0 : spacesOf(parts, false);
+    const foot = tx === null ? 0 : spacesOf(parts, true);
+    // (raised or lowered text — a superscript — sits off the baseline)
+    const from = apply(trm, head, ts.rise);
     const hits = (p) => frames.filter(f => f.inside(f.local(p)));
     if (tx === null || lost) {
       hits(from).forEach((f) => { f.kept = true; });
@@ -306,7 +326,7 @@ export function removeText(lib, page, boxes) {
       else tm = mul([1, 0, 0, 1, tx, 0], tm);
       return;
     }
-    const to = apply(trm, tx, ts.rise);
+    const to = apply(trm, tx - foot, ts.rise);
     tm = mul([1, 0, 0, 1, tx, 0], tm);
     // Only a run of the line's own size, starting and ending within it: a
     // short run just past its end (a bold "*", a footnote mark) is another

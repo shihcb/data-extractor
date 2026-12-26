@@ -1093,7 +1093,8 @@ function styled(item, style) {
   // annotation's — is restyled by its stand-in changing)
   const restyled = own && (fontKey !== item.fontKey || font !== item.font);
   if (own && !moved && !restyled) return item;
-  return { ...item, pdf, font, fontKey, box: boxFor(pdf, item.view), ...(own ? { moved, restyled } : {}) };
+  // (`shoved`: moved along its line by the pieces before it, not by hand)
+  return { ...item, pdf, font, fontKey, box: boxFor(pdf, item.view), ...(own ? { moved, restyled, ...(style.shove ? { shoved: true } : null) } : {}) };
 }
 // How wide pdf-lib writes `text`: letter after letter. Its own measure of a
 // standard font takes the font's kerning pairs off, but it writes the
@@ -3246,7 +3247,7 @@ export default function PdfEditor({ active }) {
         let squeeze = 1;
         let track = 0; // space after each letter (letter-spaced print)
         // (a justified line's words spread over its width again: see lookOf)
-        const justTo = raw.just && !item.moved && !item.restyled ? raw.just.width : 0;
+        const justTo = raw.just && (!item.moved || item.shoved) && !item.restyled ? raw.just.width : 0;
         const gapsIn = (t) => (t.trim().match(/ +/g) || []).length;
         let wordGap = 0; // (added to each space: `Tw`, or the words placed apart)
         if (original) {
@@ -3526,7 +3527,7 @@ export default function PdfEditor({ active }) {
     // it) — when they take 60% of its width or more, and no more than all
     // of it. Not while it's typed in (the caret would jump about).
     const spread = (css, squeeze, track, base = 0) => {
-      if (!item.just || typing || item.moved || item.restyled) return 0;
+      if (!item.just || typing || (item.moved && !item.shoved) || item.restyled) return 0;
       const gaps = (text.trim().match(/ +/g) || []).length;
       const room = item.just.width / item.pdf.size;
       const natural = (cssWidthEm(css, text) + base * gaps) * squeeze + (track || 0) * Math.max(0, [...text].length - 1);
@@ -4011,7 +4012,9 @@ export default function PdfEditor({ active }) {
     const by = pushes.get(id);
     if (!by) return st;
     const [r = 0, u = 0] = st?.move || [];
-    return { ...st, move: [r + by, u] };
+    // (only pushed along, with no move or size of its own: it stays
+    // justified — its spaces spread to its width — as a line in place does)
+    return { ...st, move: [r + by, u], ...(!r && !u && !st?.size ? { shove: true } : null) };
   };
   // (a pushed piece with no change of its own: its words as they are, in
   // its own colours — read from the page once)
