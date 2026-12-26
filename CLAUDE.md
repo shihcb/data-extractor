@@ -1124,9 +1124,16 @@ Editing in the PDF editor:
   the phrase goes on in is taken.
   A row takes words up to the column's width and 0.6% (`reflow`): a
   line the page had set full measured 0.3% over by the browser.
-  Left: chrome2's third column keeps one short line after the round
-  trip ("city. The third"); chrome4's hyphenated words come back
-  whole on other lines (fine).
+  A row made shorter takes words from the first row under it that has
+  any left, and goes on to the one after when it has taken all of one
+  (`reflow`'s pull-up: `src`, an emptied row passed over). Taking from
+  the row right under it only, once one row of a column had given all
+  its words up every row after it took the whole of the next — the
+  column moved up a line, no row filled out, a blank at its foot:
+  chrome2.pdf's three columns after "the very" → "the" stood a line
+  off, "city. The third" short in the third. They come back to the
+  page's own line breaks now, word for word.
+  chrome4's hyphenated words come back whole on other lines (fine).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

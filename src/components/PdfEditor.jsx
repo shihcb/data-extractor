@@ -5557,19 +5557,35 @@ export default function PdfEditor({ active }) {
             // Made shorter: words come up from the row under it while they
             // fit, and that row takes from the next, to the paragraph's end
             // (its first piece keeps a word while others follow it)
-            const below = rest.split(/\s+/).filter(Boolean);
-            const most = b.length > 1 ? below.length - 1 : below.length;
+            // (from the first row under it that has words left: a row
+            // emptied before it is passed over, and a row that takes all
+            // of the next goes on to the one after — taking from the row
+            // right under it only, once one row of a column was emptied
+            // every row after it took the whole of the next: the column
+            // moved up a line, no row filled out, a blank at its foot)
             const up = (t, w) => (!t ? w : BREAK.test(t) && /^\p{Ll}/u.test(w) ? t.slice(0, -1) + w : `${t} ${w}`);
             let line = text;
-            let took = 0;
-            // (to the column's width and a hair — 0.6%, under what sends
-            // words down again: by the browser's measure a line the page
-            // itself had set full came out 0.3% over, and its last two
-            // words weren't taken back)
-            while (took < most && others + natural(l, up(line, below[took])) <= column * 1.006) { line = up(line, below[took]); took++; }
-            if (!took) return;
+            let any = false;
+            let src = b;
+            for (let hop = 0; hop < 40 && src; hop++) {
+              const f2 = src[0];
+              const below = cur(f2).trim().split(/\s+/).filter(Boolean);
+              if (!below.length && src.length === 1) { src = under(src); continue; }
+              const most = src.length > 1 ? below.length - 1 : below.length;
+              let took = 0;
+              // (to the column's width and a hair — 0.6%, under what sends
+              // words down again: by the browser's measure a line the page
+              // itself had set full came out 0.3% over, and its last two
+              // words weren't taken back)
+              while (took < most && others + natural(l, up(line, below[took])) <= column * 1.006) { line = up(line, below[took]); took++; }
+              if (!took) break;
+              any = true;
+              putText(next, f2, below.slice(took).join(' '));
+              if (took < below.length || src.length > 1) break;
+              src = under(src);
+            }
+            if (!any) return;
             putText(next, l, line);
-            putText(next, f, below.slice(took).join(' '));
           } else return;
           row = b;
           b = under(row);
