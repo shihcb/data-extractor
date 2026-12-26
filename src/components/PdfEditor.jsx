@@ -889,6 +889,16 @@ function markAligned(items, pageMid, walls = []) {
     // close over or under it — a footnote whose middle met a table cell's
     // was "centred", and made long ran off the paper's left edge)
     else if (!lefts && !rights && (mids >= 2 || near || (pageMid !== undefined && Math.abs(mid - pageMid) < 1))) a.align = 'center';
+    // (or with the middle of all there is on the page — a spreadsheet's
+    // title over its grid, set to the left on the paper: a few words
+    // alone on their row, set in two ems and more both sides of what's
+    // under them. Held by its start, made longer it stood off-centre.)
+    else if (!lefts && !rights && a.str.trim().split(/\s+/).length <= 5 && lines.length >= 6) {
+      const x0 = Math.min(...lines.map(b => b.pdf.x));
+      const x1 = Math.max(...lines.map(b => b.pdf.x + b.pdf.width));
+      const alone = !lines.some(b => b !== a && Math.abs(b.pdf.y - a.pdf.y) < 0.6 * em);
+      if (alone && Math.abs(mid - (x0 + x1) / 2) < 1 && a.pdf.x - x0 > 2 * em && x1 - a.pdf.x - a.pdf.width > 2 * em) a.align = 'center';
+    }
   });
   // Centred in its cell: alone between two upright rules, its middle
   // half-way between them (within a point) and well in from both — a

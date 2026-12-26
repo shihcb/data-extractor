@@ -87,8 +87,10 @@ export function closestFace(base, bold, widthOf) {
   if (standard < 35) return null;
   let best = null;
   TEXT_FONTS.forEach((f) => {
-    // (not the geometric ones: near in width, far in look)
-    if (!f.file || f.base !== base || f.key === 'poppins' || f.key === 'montserrat') return;
+    // (not the geometric ones: near in width, far in look — nor the
+    // display serif: a spreadsheet's title in Caladea Bold, given a figure
+    // its subset hasn't, came out in Playfair's thick and thin)
+    if (!f.file || f.base !== base || f.key === 'poppins' || f.key === 'montserrat' || f.key === 'playfair') return;
     const d = off(f.key);
     if (!best || d < best.d) best = { key: f.key, d };
   });

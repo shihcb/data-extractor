@@ -1740,6 +1740,21 @@ Editing in the PDF editor:
   a space left as it is: a hair of kerning somewhere in the run (moves
   of 2 thousandths and under, or a run with one space unmoved: the
   runs' `loose`) isn't a stretch.
+- A quotation from a spreadsheet (openpyxl → LibreOffice Calc, scratch
+  `mkq.py` → quote.pdf: a merged title cell over a grid, amounts with
+  thousands at the right of their cells, a totals block, wrapped notes
+  in a merged cell), ten replacements: codes, descriptions (narrowed
+  inside their cells), amounts (right ends kept), the white headings on
+  their dark fill and the notes (re-broken) come out right. Put right:
+  the title, in Caladea Bold, given figures its subset hasn't, came out
+  in Playfair's thick and thin: the display serif is never a stand-in
+  (`closestFace`, with Poppins and Montserrat) — Times-Bold now;
+  and it stood off-centre, grown rightwards: a few words alone on
+  their row whose middle is the middle of all there is on the page
+  (from the leftmost line's start to the rightmost's end), set in two
+  ems and more on both sides, are centred (`markAligned`'s last rule:
+  five words at most) — a sheet set to the left of its paper has no
+  other line with that middle, nor the page's.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
