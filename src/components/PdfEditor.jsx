@@ -756,7 +756,7 @@ function rowsOf(items) {
   return out;
 }
 
-function markAligned(items, pageMid) {
+function markAligned(items, pageMid, walls = []) {
   const lines = items.filter(it => it.pdf && !it.picture && !it.added && Math.abs(it.pdf.angle || 0) < 0.01 && it.pdf.width > 0);
   lines.forEach((a) => {
     // (a piece that runs on from the one before it on its line — a
@@ -799,6 +799,24 @@ function markAligned(items, pageMid) {
     // was "centred", and made long ran off the paper's left edge)
     else if (!lefts && !rights && (mids >= 2 || near || (pageMid !== undefined && Math.abs(mid - pageMid) < 1))) a.align = 'center';
   });
+  // Centred in its cell: alone between two upright rules, its middle
+  // half-way between them (within a point) and well in from both — a
+  // table's heading over its column, with no other line's middle to go by.
+  // Made longer it grew rightwards from its start, to the cell's side.
+  if (walls.length) {
+    lines.forEach((a) => {
+      if (a.align || a.just || a.str.trim().split(/\s+/).length >= 6) return;
+      const em = a.pdf.size;
+      const cross = walls.filter(wl => wl.y0 < a.pdf.y + em * 0.5 && wl.y1 > a.pdf.y);
+      const end = a.pdf.x + a.pdf.width;
+      const left = Math.max(-Infinity, ...cross.filter(wl => wl.x < a.pdf.x + 0.5).map(wl => wl.x));
+      const right = Math.min(Infinity, ...cross.filter(wl => wl.x > end - 0.5).map(wl => wl.x));
+      if (!Number.isFinite(left) || !Number.isFinite(right)) return;
+      if (Math.abs((left + right) / 2 - (a.pdf.x + end) / 2) > 1 || a.pdf.x - left < 0.8 * em) return;
+      if (lines.some(b => b !== a && Math.abs(b.pdf.y - a.pdf.y) <= 0.5 && b.pdf.x > left && b.pdf.x < right)) return;
+      a.align = 'center';
+    });
+  }
   // A number ending within 8pt of where a column of right-held lines ends
   // (a boxed total, set in from the amounts over it) is held by its right
   // end too: grown rightwards, "1,345.49" went through its box's side
@@ -2381,7 +2399,7 @@ export default function PdfEditor({ active }) {
           const mean = gaps.reduce((t, g) => t + g, 0) / gaps.length;
           if (Math.max(...gaps) - Math.min(...gaps) < Math.max(0.05 * mean, 0.2) && mean > 1.12 * space * it.pdf.size && mean < 2 * it.pdf.size) it.just = { width: it.pdf.width, whole: true };
         });
-        if (!(viewport.rotation % 360)) markAligned(items, (page.view[0] + page.view[2]) / 2);
+        if (!(viewport.rotation % 360)) markAligned(items, (page.view[0] + page.view[2]) / 2, pictures?.walls || []);
         // A line this editor narrowed (and set smaller) to fit long words
         // on an earlier save — a `Tz` of 75–99% in a font it writes: a
         // standard one, or one of its own, named …-1234 — is known as such

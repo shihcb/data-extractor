@@ -915,6 +915,14 @@ Editing in the PDF editor:
   Left: new words typed into a small-capitals line go in at the big
   letters' size, or all small; a phrase over more than two such pieces
   ("The Second") goes into the first.
+- Centred in its cell (`markAligned`, with the page's `walls`): a line
+  alone between two upright rules, its middle half-way between them
+  (within a point) and 0.8em and more in from the left one — a table's
+  heading over its column, where no other line's middle says so.
+  chrome4.pdf's "Planned" → "Planned for the whole year" grew from its
+  start to the cell's side, narrowed and set small; now from its
+  middle, both ways, inside its cell ("Owner" made a long phrase is
+  narrowed to the cell, centred).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
