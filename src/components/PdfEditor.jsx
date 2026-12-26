@@ -3504,7 +3504,12 @@ export default function PdfEditor({ active }) {
             if (two) {
               fitMap.set(q.id, two);
               now = two.width;
-            } else now = fitted;
+            } else {
+              now = fitted;
+              // (narrowed, set smaller, nowhere to go on to, and still past
+              // its room — off the paper, or over what's beside it: said)
+              if (fitted > most * 1.03) fitMap.get(q.id).over = true;
+            }
           }
           by += now - was;
           movers.push(q);
@@ -5075,6 +5080,15 @@ export default function PdfEditor({ active }) {
     if (all && all !== lossySaid.current) toast(`this PDF's fonts can't write ${all.length > 23 ? `${all.slice(0, 23)}…` : all}: saved as "?"`, { warn: true });
     lossySaid.current = all;
   }, [lossy]);
+  // A changed line too long for the room it has and with nowhere to go on
+  // to (no room under it for more lines): it runs over what's beside it or
+  // off the paper. Marked as the unwritable letters are, and said once.
+  const overIds = [...fits.current].filter(([, f]) => f.over).map(([id]) => id).join(',');
+  const overSaid = useRef('');
+  useEffect(() => {
+    if (overIds && overIds !== overSaid.current && overIds.split(',').some(id => !overSaid.current.split(',').includes(id))) toast("that's more than fits on its line: it runs over", { warn: true });
+    overSaid.current = overIds;
+  }, [overIds]);
   const panelShown = doc ? (findOpen ? 'find' : adding ? 'add' : null) : null;
   useEffect(() => {
     if (!panelShown) return;
@@ -5573,7 +5587,7 @@ export default function PdfEditor({ active }) {
                       <TextItem
                         key={item.id}
                         data-item={item.id}
-                        className={`pdf-text-item ${!gone && matches.has(item.id) ? 'match' : ''} ${!gone && item.id === currentMatch ? 'current' : ''} ${!gone && ((raw.unsure && !edit) || lossy.has(raw.id)) ? 'unsure' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
+                        className={`pdf-text-item ${!gone && matches.has(item.id) ? 'match' : ''} ${!gone && item.id === currentMatch ? 'current' : ''} ${!gone && ((raw.unsure && !edit) || lossy.has(raw.id) || (edit && fits.current.get(raw.id)?.over)) ? 'unsure' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
                         edited={!!edit}
                         // (its words as they were, in a new look or place: nothing to blank)
                         instant={!!edit && !raw.added && edit.text === raw.str}
@@ -5610,7 +5624,7 @@ export default function PdfEditor({ active }) {
                           setPicked(raw.id);
                           nudge(raw, by[0] * k, by[1] * k);
                         } : undefined}
-                        title={lossy.has(raw.id) ? `can't be written into this PDF: ${[...lossy.get(raw.id)].join(' ')} (saved as "?")` : edit ? `was: ${item.str || 'a picture of text'}` : item.picture ? 'Change the words in this picture' : raw.unsure ? 'May be misread: tap to check' : 'Change this text'}
+                        title={lossy.has(raw.id) ? `can't be written into this PDF: ${[...lossy.get(raw.id)].join(' ')} (saved as "?")` : edit && fits.current.get(raw.id)?.over ? 'More than fits on its line: it runs over' : edit ? `was: ${item.str || 'a picture of text'}` : item.picture ? 'Change the words in this picture' : raw.unsure ? 'May be misread: tap to check' : 'Change this text'}
                         // (a screen reader hears the line's words: every line
                         // on the page said "Change this text")
                         aria-label={(edit ? edit.text : item.str) ? `Change: ${edit ? edit.text : item.str}${raw.unsure && !edit ? ' (may be misread)' : ''}` : undefined}

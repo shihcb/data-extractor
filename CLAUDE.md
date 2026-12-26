@@ -598,6 +598,13 @@ Editing in the PDF editor:
   set tiny on one line and ran off the paper. With no room under it (a
   table right below) it still is. In the save each further line is a
   line of its own (`~w0`, `~w1`…).
+- A changed line still past its room once narrowed and set smaller, with
+  nowhere to go on to (no room under it for more lines: a table right
+  below) runs over what's beside it or off the paper. It can't be
+  fitted: it's said ("that's more than fits on its line: it runs over",
+  once as it happens) and the line is underlined in amber, its title
+  saying so (`over` in the line's fit; scratch `e25.mjs`). Not said for
+  a line that fits or wraps.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
