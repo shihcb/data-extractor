@@ -521,6 +521,10 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
       fonts[item.fontName] = fontInfoOf(font, style.fontFamily);
     }
     const info = fonts[item.fontName];
+    // A list's bullet from a symbol font (a private-use character: no
+    // letter anyone could type) isn't a line to change: it opened as a box
+    // with an empty square in it, was counted as text and stopped Tab
+    if (/^[\uE000-\uF8FF\s]+$/u.test(item.str)) return;
     // A space at the end isn't a word to change (nor room it takes)
     const trailing = item.str.length - item.str.replace(/\s+$/, '').length;
     item.str = item.str.slice(0, item.str.length - trailing);
@@ -735,7 +739,12 @@ function markAligned(items, pageMid) {
       const first = row.reduce((m, b) => (b.pdf.x < m.pdf.x ? b : m));
       const end = a.pdf.x + a.pdf.width;
       if (first === a || row.some(b => b !== a && b.pdf.x + b.pdf.width > a.pdf.x - 2 * a.pdf.size)) return;
-      if (a.pdf.x < pageMid || Math.abs(2 * pageMid - end - first.pdf.x) > 1.5) return;
+      // (or ending where the page's words reach furthest right, or past
+      // it: a header's "Draft 3" at a right tab stop set outside the
+      // margin — held by its start it had no room at all, and its new
+      // words went down the margin one under another)
+      const reach = Math.max(0, ...lines.filter(b => b !== a).map(b => b.pdf.x + b.pdf.width));
+      if (a.pdf.x < pageMid || (Math.abs(2 * pageMid - end - first.pdf.x) > 1.5 && end < reach - 1.5)) return;
       a.align = 'right';
     });
   }
@@ -3358,7 +3367,8 @@ export default function PdfEditor({ active }) {
         };
         let lines = 1;
         while (lines < 6 && free(lines)) lines++;
-        if (lines < 2) return null;
+        // (not into a sliver: lines of a word or two, one under another)
+        if (lines < 2 || most + lead < 10 * em) return null;
         const st = styled(q, edit.style);
         const each = words.map(w => widthOf(st, w));
         const space = Math.max(0, widthOf(st, `${words[0]} ${words[1]}`) - each[0] - each[1]);
@@ -4730,12 +4740,35 @@ export default function PdfEditor({ active }) {
       // The row a row's words run on to: a line's depth down, starting
       // where it does (or a first line's indent back), its first piece in
       // the font of the row's last
+      // A row's block: the rows one under another a line's depth apart, in
+      // its font, starting within a few ems of where it does
+      const blockOf = (r) => {
+        const near = (o, q, way) => o !== q && o[0].fontKey === q[0].fontKey && Math.abs(o[0].pdf.x - q[0].pdf.x) < 3.5 * q[0].pdf.size
+          && way * (o[0].pdf.y - q[0].pdf.y) > 0.9 * q[0].pdf.size && way * (o[0].pdf.y - q[0].pdf.y) < 1.7 * q[0].pdf.size;
+        const block = [r];
+        [1, -1].forEach((way) => {
+          let at = r;
+          for (let k = 0; k < 80; k++) {
+            const o = rows.find(x => near(x, at, way));
+            if (!o) break;
+            block.push(o);
+            at = o;
+          }
+        });
+        return block;
+      };
       const under = (row) => {
         const l = row[row.length - 1];
         const em = l.pdf.size;
+        // (set in or out by up to three ems: a paragraph's first line, a
+        // numbered entry's lines after its first)
         let b = rows.find(r => r !== row && r[0].fontKey === l.fontKey && Math.abs(r[0].pdf.size - em) < 0.02 * em
           && l.pdf.y - r[0].pdf.y > 0.9 * em && l.pdf.y - r[0].pdf.y < 1.7 * em
-          && row[0].pdf.x - r[0].pdf.x > -1 && row[0].pdf.x - r[0].pdf.x < 3 * em);
+          && Math.abs(row[0].pdf.x - r[0].pdf.x) < 3 * em);
+        // (not a table's cell: something else stands on its line, further
+        // along and under this row — a list's last entry ran on into the
+        // heading row of the table under it)
+        if (b && plain.some(o => !b.includes(o) && Math.abs(o.pdf.y - b[0].pdf.y) < 0.5 * em && o.pdf.x > b[0].pdf.x && o.pdf.x < row[0].pdf.x + span(row))) b = undefined;
         // A column's last line runs on to the top of the next column: a
         // full line, not ended by a full stop, with nothing under it; the
         // nearest row to its right that starts level with its own column's
@@ -4764,7 +4797,11 @@ export default function PdfEditor({ active }) {
         // (a sentence going on, not a list's next entry or a new paragraph:
         // a line starting with a capital after one ended by a full stop, a
         // colon or a figure stays where it is)
-        if (/^\p{Lu}/u.test(b[0].str.trim()) && /[.!?:;\d]$/.test(l.str.trim())) return null;
+        // (when every line of the block ends so — a list of sentences: in a
+        // paragraph a line now and then ends where a sentence does, and
+        // "…for another year." / "The detail of…" is one paragraph)
+        const ended = (r) => /[.!?:;\d]$/.test(r[r.length - 1].str.trim());
+        if (/^\p{Lu}/u.test(b[0].str.trim()) && ended(row) && blockOf(row).every(ended)) return null;
         return b;
       };
       // (wrapped by the page: the row under it couldn't have started on it
@@ -4788,21 +4825,9 @@ export default function PdfEditor({ active }) {
         const sameColumn = (r, o) => Math.abs(r[0].pdf.x - o[0].pdf.x) < 3.5 * o[0].pdf.size;
         const edgeOf = (r, under0) => {
           const base = under0 && sameColumn(under0, r) ? under0[0].pdf.x : r[0].pdf.x;
-          // (the rows of its own block: one under another a line's depth
-          // apart — a contents line further down the page starts at the
-          // same margin and runs right across it)
-          const near = (o, q, way) => o !== q && o[0].fontKey === q[0].fontKey && Math.abs(o[0].pdf.x - q[0].pdf.x) < 3.5 * q[0].pdf.size
-            && way * (o[0].pdf.y - q[0].pdf.y) > 0.9 * q[0].pdf.size && way * (o[0].pdf.y - q[0].pdf.y) < 1.7 * q[0].pdf.size;
-          const block = [r];
-          [1, -1].forEach((way) => {
-            let at = r;
-            for (let k = 0; k < 80; k++) {
-              const o = rows.find(x => near(x, at, way));
-              if (!o) break;
-              block.push(o);
-              at = o;
-            }
-          });
+          // (the rows of its own block: a contents line further down the
+          // page starts at the same margin and runs right across it)
+          const block = blockOf(r);
           const wide0 = Math.max(span(r) + r[0].pdf.x - base, ...block.filter(o => Math.abs(o[0].pdf.x - base) < 1).map(span));
           return { base, column: wide0, edge: base + wide0 };
         };

@@ -633,6 +633,27 @@ Editing in the PDF editor:
   piece under it) is narrowed, as before.
   (The scripts' find button is `button[aria-label^="Find"]`: `*="ind"`
   hit a line reading "findings".)
+- A second Word-like document (markdown → pandoc → docx → LibreOffice:
+  scratch `word2.md`: a footnote, a block quote, a numbered list, a
+  table, code, a definition), stressed. What it showed, now put right:
+  a row doesn't run on into a table's cell (`under`: something else
+  stands on that row's line, further along and under this row — a
+  list's last entry ran on into the heading row of the table under it,
+  "with them" over "Workstream"); "a line starting with a capital after
+  one ended by a full stop is another entry" holds only when every line
+  of the block ends so (`blockOf`: a list of sentences) — in a
+  paragraph a line now and then ends where a sentence does, and "…for
+  another year." / "The detail of…" wasn't re-broken; the row under may
+  be set in or out by three ems either way (a numbered entry's second
+  line starts further in than its first: it couldn't take the words).
+  A header's right-hand words at a right tab stop outside the margin
+  ("Draft 3") are held by their right end (`markAligned`: the row's last
+  piece ending where the page's words reach furthest right, or past it);
+  the wrap never makes a sliver (under ten ems wide: "Draft 3 / of the /
+  final / version" down the margin). A list's bullet from a symbol font
+  (a private-use character) isn't a line to change (`itemsOf`).
+  Left: a footnote mark (a superscript, a row of its own) stays at its
+  line's end when the word it follows runs on to the next line.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
