@@ -441,6 +441,18 @@ Editing in the PDF editor:
   names them, and it's said once ("this PDF's fonts can't write ח ב ר י:
   saved as "?""). On screen the browser draws them in a font of the
   device's, so nothing showed until the save's toast.
+- Room, for a line held by its middle (a title): it grows both ways and
+  is fitted to twice the room its nearer side has — up to the piece
+  beside it there, or the margin (narrowed) and the paper's edge (set
+  smaller too). "PURCHASE ORDER" made a long title ran off both sides of
+  the paper.
+- A header's or footer's right-hand words ("Confidential" opposite the
+  report's name) are held by their right end (`markAligned`'s last pass):
+  the last piece on its row, two ems and more from the one before it,
+  right of the page's middle, ending as far from the right edge as the
+  row's first piece starts from the left. Nothing else on the page ends
+  just there, so it was held by its start and, made longer, ran off the
+  paper. (Scratch `e19.mjs <file> <find> <replace>…` → e19-out.pdf.)
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

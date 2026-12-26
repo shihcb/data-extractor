@@ -662,6 +662,23 @@ function markAligned(items, pageMid) {
     if (lines.some((b) => { const gap = a.pdf.x - (b.pdf.x + b.pdf.width); return b !== a && Math.abs(b.pdf.y - a.pdf.y) <= 0.5 && gap > -0.15 * em && gap < 0.6 * em; })) return;
     a.align = 'right';
   });
+  // A header's or footer's right-hand words ("Confidential" opposite the
+  // report's name): the last piece on its row, well apart from the one
+  // before it, ending as far from the page's right edge as the row's first
+  // piece starts from its left — held by its right end. Nothing else ends
+  // just there, and made longer it ran off the paper.
+  if (pageMid !== undefined) {
+    lines.forEach((a) => {
+      if (a.align) return;
+      const row = lines.filter(b => Math.abs(b.pdf.y - a.pdf.y) <= 0.5);
+      if (row.length < 2) return;
+      const first = row.reduce((m, b) => (b.pdf.x < m.pdf.x ? b : m));
+      const end = a.pdf.x + a.pdf.width;
+      if (first === a || row.some(b => b !== a && b.pdf.x + b.pdf.width > a.pdf.x - 2 * a.pdf.size)) return;
+      if (a.pdf.x < pageMid || Math.abs(2 * pageMid - end - first.pdf.x) > 1.5) return;
+      a.align = 'right';
+    });
+  }
 }
 
 // ── Pictures of text ──────────────────────────────────────────────────
@@ -3264,6 +3281,34 @@ export default function PdfEditor({ active }) {
               const squeeze = Math.max(0.75, need);
               const smaller = need < 0.75 ? Math.max(0.7, need / 0.75) : 1;
               fitMap.set(q.id, { squeeze, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0 });
+            }
+          } catch {
+            // (not measured: as it is)
+          }
+          return;
+        }
+        // (held by its middle — a title: it grows both ways, and is fitted
+        // to twice the room its nearer side has: up to the piece beside it
+        // there, or the margin (narrowed) and the paper's edge (smaller
+        // too). "PURCHASE ORDER" made a long title ran off both sides.)
+        if (q.align === 'center') {
+          try {
+            const on = (o) => (o && Math.abs(base(o) - base(q)) <= 0.5 ? o : null);
+            const before = on(row[i - 1]);
+            const next = on(row[i + 1]);
+            const em = q.pdf.size;
+            const mid = q.pdf.x + q.pdf.width / 2;
+            const leftEdge = t && !t[1] && t[0] > 0 ? -t[4] / t[0] : 0;
+            const hard = 2 * Math.min(mid - (before ? before.pdf.x + before.pdf.width + 0.3 * em : leftEdge + 0.5 * em), (next ? next.pdf.x - 0.3 * em : sheet - 0.5 * em) - mid);
+            const soft = Math.min(hard, 2 * Math.min(before ? Infinity : mid - (starts - 0.5 * em), next ? Infinity : edge - 0.5 * em - mid));
+            const was = widthOf(q, q.str);
+            const now = widthOf(styled(q, edit.style), edit.text);
+            const room = Math.max(was, soft);
+            if (Number.isFinite(room) && now > was && now > room + 0.5) {
+              const squeeze = Math.max(0.75, room / now);
+              const most = Math.max(was, hard);
+              const smaller = now * squeeze > most + 0.5 ? Math.max(0.7, most / (now * squeeze)) : 1;
+              fitMap.set(q.id, { squeeze, size: smaller < 1 ? Math.round(em * smaller * 2) / 2 : 0 });
             }
           } catch {
             // (not measured: as it is)
