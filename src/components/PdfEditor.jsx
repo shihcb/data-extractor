@@ -5462,7 +5462,7 @@ export default function PdfEditor({ active }) {
       const after = p.items.find(o => o !== q && o.pdf && !o.pdf.angle && o.align === 'right' && Math.abs(o.pdf.y - q.pdf.y) <= 0.5 && Math.abs(o.pdf.x - q.pdf.x - q.pdf.width) < 0.6 * q.pdf.size);
       const ae = after && next[after.id];
       const longer = ae && !ae.style && ae.text && ae.text !== after.str;
-      if (!((e && e !== was[q.id] && e.text !== q.str) || (longer && ae !== was[after.id]))) return;
+      if (!((e && e !== was[q.id] && e.text !== q.str) || (after && ae !== was[after.id] && (longer || e)))) return;
       const text0 = e?.text ?? q.str;
       const words = text0.replace(/\s?([.…·_-])\1{2,}\s*$/, '').trimEnd();
       if (!words) return;
@@ -5471,8 +5471,8 @@ export default function PdfEditor({ active }) {
         const dot = natural(q, lead[2].repeat(20)) / 20;
         const give = longer ? natural(after, ae.text) * (after.pdf.width / natural(after, after.str)) - after.pdf.width : 0;
         const n = Math.max(3, Math.floor(((q.pdf.width - give) / unit - natural(q, words)) / dot));
-        const text = words + lead[2].repeat(n);
-        if (text !== text0) { if (e) next[q.id] = { ...e, text }; else putText(next, q, text); }
+        const text = !longer && words === lead[1].trimEnd() ? q.str : words + lead[2].repeat(n);
+        if (text !== text0) putText(next, q, text);
       } catch { /* (as typed) */ }
     }));
     // A leader that is a piece of its own after the words (a menu's dots
@@ -5492,7 +5492,8 @@ export default function PdfEditor({ active }) {
       const after = /^([.…·_-])\1{5,}\s*$/.test(d.str) ? p.items.find(q => q !== d && q.pdf && !q.pdf.angle && q.align === 'right' && Math.abs(q.pdf.y - d.pdf.y) <= 0.5 && Math.abs(q.pdf.x - d.pdf.x - d.pdf.width) < 0.6 * d.pdf.size) : null;
       const ae = after && next[after.id];
       const longer = ae && !ae.style && ae.text && ae.text !== after.str;
-      if (!((grown && pe !== was[prev.id]) || (de && de !== was[d.id] && de.text !== d.str) || (longer && ae !== was[after.id]))) return;
+      // (or a change before or after it taken back: its dots as they were)
+      if (!((prev && pe !== was[prev.id] && (grown || de)) || (de && de !== was[d.id] && de.text !== d.str) || (after && ae !== was[after.id] && (longer || de)))) return;
       try {
         let delta = grown ? (pe.text ? natural(prev, pe.text) * (prev.pdf.width / natural(prev, prev.str)) : 0) - prev.pdf.width + 0.35 * d.pdf.size : 0;
         if (longer) delta += natural(after, ae.text) * (after.pdf.width / natural(after, after.str)) - after.pdf.width;
@@ -5500,8 +5501,8 @@ export default function PdfEditor({ active }) {
         const text0 = de?.text ?? d.str;
         const rest = text0.replace(/^([.…·_-])\1*/, '');
         const dot = natural(d, m[1].repeat(20)) / 20;
-        const n = Math.max(3, Math.floor(((d.pdf.width - delta) / unit - natural(d, rest)) / dot));
-        const text = m[1].repeat(n) + rest;
+        const n = Math.max(3, Math.floor(((d.pdf.width - delta) / unit - natural(d, rest)) / dot + 0.05));
+        const text = !grown && !longer && rest === d.str.replace(/^([.…·_-])\1*/, '') ? d.str : m[1].repeat(n) + rest;
         if (text !== text0) putText(next, d, text);
       } catch { /* (as it is) */ }
     }));

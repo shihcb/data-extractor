@@ -1345,6 +1345,17 @@ Editing in the PDF editor:
   where the old dots began, hid "horseradish pâté".
   Every price of the menu ends at 510.35 as before, whatever was
   changed; names shorter or longer, the dots run from name to price.
+- The leaders with the keys (scratch `ld.mjs` on menu.pdf: a name
+  typed longer, Enter, undo, redo, typed short, typed back as it was):
+  the dots are made up on Enter (119 → 76), undo and redo take name and
+  dots as one step, shorter gives more (135). Put right: the name
+  typed back as it was left the leader with its 135 dots and a change
+  of its own — a change before or after a leader taken back makes its
+  dots up again too, and with nothing left to make room for it reads as
+  the page has it (no change at all: "changes 0"). A round trip of the
+  menu ("and" → "and also" → "and") comes back line for line, every
+  price at 510.35 in both saves; "pâté £8.50" is found over the name,
+  the dots and the price (a close match) and replaced.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
