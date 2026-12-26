@@ -1251,6 +1251,28 @@ Editing in the PDF editor:
   justified by that rule (`itemsOf`). LibreOffice's justified lines
   are one run with such moves, ReportLab's carry `Tw`: the justified
   counts of all eighteen test files are as they were.
+- A contract page (Chromium, scratch `mkcontract.mjs` → contract.pdf:
+  numbered clauses with hanging indents, defined terms in bold and
+  quotes, justified text, an underlined phrase, a signature block of
+  two columns) and a CV (python-docx → LibreOffice, `mkcv.py` → cv.pdf:
+  a name in large capitals, grey small print, dates at a right tab
+  stop, bullets, tables without borders), ten replacements at once
+  each. The contract came out right all through (a bold name run on to
+  the next line with its "LLP", the underline as long as its new
+  words, clauses re-broken inside their indent). The CV showed two
+  things, now put right:
+  the name in capitals at its head, found by "Olivia Carter" and given
+  "Dr. Zoë O’Brien-Carter", lost its capitals: a replacement typed in
+  ordinary case (a capital only where a word starts) goes in in
+  capitals where the words it replaces stand all in capitals — two
+  words or more, six letters at least (not an acronym) — unless the
+  words looked for were typed in capitals themselves (`cased`'s third
+  argument, the query);
+  a justified paragraph of two lines — one justified line and its last
+  — had no neighbour to be told by, and came back ragged: a line set in
+  one run with every space widened by the same move is justified
+  (`picturesOf`'s runs keep `js`; a subset's letter at code 32 isn't a
+  space for this). The line ends where it did, to the hundredth.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

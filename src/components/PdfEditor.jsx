@@ -988,11 +988,31 @@ async function picturesOf(page, OPS) {
     // (`adj`: the largest move between its letters, in thousandths — a
     // word processor justifies a line that way, in one run)
     const adj = Math.max(0, ...(Array.isArray(glyphs) ? glyphs : []).filter(g => typeof g === 'number').map(g => Math.abs(g)));
+    // (`js`: every space of it widened by the same move — a word
+    // processor's justified line, told with no neighbour to go by: a
+    // paragraph of two lines has one justified line and its last)
+    let js = false;
+    if (adj > 40 && Array.isArray(glyphs)) {
+      const moves = [];
+      glyphs.forEach((g, k) => {
+        // (by what it reads as: a subset's letter at code 32 "is a space" to pdf.js)
+        if (!g || typeof g === 'number' || !(g.unicode === ' ' || (g.isSpace && !g.unicode))) return;
+        let t = 0;
+        for (let q = k - 1; q >= 0 && typeof glyphs[q] === 'number'; q--) t += glyphs[q];
+        for (let q = k + 1; q < glyphs.length && typeof glyphs[q] === 'number'; q++) t += glyphs[q];
+        moves.push(t);
+      });
+      if (moves.length >= 3) {
+        const lo = Math.min(...moves);
+        const hi = Math.max(...moves);
+        js = hi < -40 && hi - lo < 0.15 * -hi + 5;
+      }
+    }
     if (mode !== 3 && mode !== 7 && said) {
       const m = compose(ctm, tm);
       // (every run with what it says, spaces too: letter-spaced words are
       // read back from them)
-      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null), ...(wordSpace > 0.01 ? { tw: wordSpace } : null), ...(adj > 0.5 ? { adj } : null) });
+      runs.push({ x: m[4], y: m[5], t: said, at: runs.length, ...(Math.abs(hScale - 1) > 0.005 ? { h: hScale } : null), ...(wordSpace > 0.01 ? { tw: wordSpace } : null), ...(adj > 0.5 ? { adj } : null), ...(js ? { js } : null) });
       // (`lead`: the spaces it starts with — its first letter is that far in)
       if (fill && n) inks.push({ x: m[4], y: m[5], ink: fill, n, lead: said.length - said.trimStart().length });
     }
@@ -2522,7 +2542,7 @@ export default function PdfEditor({ active }) {
             if (Math.max(...g) < 1.06 * sp * it.pdf.size) delete it.just;
             return;
           }
-          if (on.length === 1 && on[0].tw > 0.02 * it.pdf.size && Math.abs(on[0].x - it.pdf.x) < 0.5) { it.just = { width: it.pdf.width, whole: true }; return; }
+          if (on.length === 1 && (on[0].tw > 0.02 * it.pdf.size || on[0].js) && Math.abs(on[0].x - it.pdf.x) < 0.5) { it.just = { width: it.pdf.width, whole: true }; return; }
           const space = info && !(info.spaceWidth > 0) && /-\d{3,}$/.test(info.name || '') ? info.spaceGuess : 0;
           if (!space || on.length !== words || on.some(r => r.x1 === undefined || /\s/.test(r.t.trim()))) return;
           const gaps = on.slice(1).map((r, k) => (r.x - on[k].x1) / (on[k].h || 1));

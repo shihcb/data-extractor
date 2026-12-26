@@ -148,13 +148,25 @@ export function findIn(text, query, { ocr = false, whole = false, loose = false 
 // makes "TOTAL" "SUM" and "Total" "Sum" (and "Queen Street" "King Avenue"). Finding never minds case, so a
 // heading in capitals was otherwise left with small letters in it. Typed
 // with a capital anywhere ("Sum", "iPhone"), it goes in as typed.
-export function cased(replacement, was) {
+export function cased(replacement, was, query = '') {
   // A number typed plain takes the thousands of the one it replaces:
   // "1250" → "1300" makes "1,250.00" "1,300.00" (and "1'250" "1'300")
   // (its decimals after it, if it has them: "12000.00" → "12,000.00")
   const sep = /^\d{1,3}([,'’\u00a0\u2009\u202f])\d{3}(?:\1\d{3})*(?:[.,]\d+)?$/.exec(was);
   const num = sep && /^(\d{4,})([.,]\d+)?$/.exec(replacement);
   if (num && !(num[2] && num[2][0] === sep[1])) return num[1].replace(/\B(?=(\d{3})+$)/g, sep[1]) + (num[2] || '');
+  // A name typed with its capitals, put where the old one stands all in
+  // capitals — a CV's heading, "OLIVIA CARTER" found by "Olivia Carter" —
+  // goes in in capitals: two words or more of capitals, six letters at
+  // least (not an acronym), the words looked for not typed in capitals
+  // themselves (that asks for the case to change), and the new ones in
+  // ordinary case (a capital only where a word starts: not "iPhone").
+  if (replacement && query && replacement !== replacement.toUpperCase() && query !== query.toUpperCase()) {
+    const l = was.match(/\p{L}/gu) || [];
+    const caps = l.length >= 6 && l.every(ch => ch !== ch.toLowerCase() || ch === ch.toUpperCase()) && l.some(ch => ch !== ch.toLowerCase()) && was.trim().split(/\s+/).filter(w => /\p{L}/u.test(w)).length >= 2;
+    const plain = replacement.split(/[^\p{L}\p{N}]+/u).filter(Boolean).every(w => w.slice(1) === w.slice(1).toLowerCase());
+    if (caps && plain && replacement !== replacement.toLowerCase()) return replacement.toUpperCase();
+  }
   if (!replacement || replacement !== replacement.toLowerCase() || replacement === replacement.toUpperCase()) return replacement;
   const letters = was.match(/\p{L}/gu) || [];
   if (!letters.length) return replacement;
@@ -176,7 +188,7 @@ export function replaceIn(text, query, replacement, opts) {
   let out = '';
   let at = 0;
   for (const [a, b] of hits) {
-    const put = cased(replacement, text.slice(a, b));
+    const put = cased(replacement, text.slice(a, b), query);
     out += text.slice(at, a) + put;
     at = b;
     // (a word taken out leaves one space where it stood, not two — nor one
@@ -205,7 +217,7 @@ function brokenWord(a, b, query, replacement, opts) {
     const was = joined.slice(s, e);
     const words = (t) => t.trim().split(/\s+/).filter(Boolean);
     const onFirst = words(joined.slice(s, cut)).length;
-    const put = words(cased(replacement, was));
+    const put = words(cased(replacement, was, query));
     const shared = put.length === words(was).length && onFirst > 0 && onFirst < put.length;
     const first = shared ? put.slice(0, onFirst).join(' ') : put.join(' ');
     const second = shared ? put.slice(onFirst).join(' ') : '';
@@ -232,7 +244,7 @@ export function replaceAcross(a, b, query, replacement, opts) {
   const was = joined.slice(s, e);
   const words = (t) => t.trim().split(/\s+/).filter(Boolean);
   const onFirst = words(joined.slice(s, a.length)).length;
-  const put = words(cased(replacement, was));
+  const put = words(cased(replacement, was, query));
   const shared = put.length === words(was).length && onFirst > 0 && onFirst < put.length;
   const first = shared ? put.slice(0, onFirst).join(' ') : put.join(' ');
   const second = shared ? put.slice(onFirst).join(' ') : '';
@@ -288,7 +300,7 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
   const words = (t) => t.trim().split(/\s+/).filter(Boolean);
   const counts = [];
   for (let k = i; k <= j; k++) counts.push(words(joined.slice(Math.max(s, starts[k]), Math.min(e, starts[k] + parts[k].length))).length);
-  const put = words(cased(replacement, joined.slice(s, e)));
+  const put = words(cased(replacement, joined.slice(s, e), query));
   const shared = put.length === counts.reduce((a, b) => a + b, 0) && counts.every(c => c > 0);
   const out = parts.slice();
   // Two pieces that meet inside a word — small capitals' big first letter
