@@ -2055,6 +2055,30 @@ Editing in the PDF editor:
   and justified counts, txt and rb (19) as they were.
   (min.pdf's "2.  Budget…" is another case — two spaces inside one run
   — and is as it was.)
+- An airline's e-ticket (Chromium, scratch `mktkt.mjs` → tkt.pdf:
+  airport codes in 22pt bold, times in bold, a letter-spaced booking
+  reference, a fare table, bullets in small print) and a laboratory's
+  report (LibreOffice from `lab.html` → lab.pdf: patient details as
+  "label: value" lines in a table without borders, two ruled tables of
+  results with units and flags in bold red, a justified comment), ten
+  replacements each. The ticket came out right all through. The report
+  showed two things, put right:
+  "9 µg/L" in a changed line was saved "9 ?g/L": pdf.js reads the
+  page's micro sign as the Greek mu, which the standard fonts haven't;
+  a mu is written as the micro sign where the font has that (`PLAIN`
+  in `plainOf`);
+  "Patient: CARTER, Olivia" made a longer name was narrowed and set
+  small with half its cell free: the three lines under one another —
+  "Patient: …", "Date of birth: …", "NHS number: …" — passed for a
+  paragraph, its column as wide as the longest of them (`columnOf`:
+  two "prose" rows of five words reaching most of the way across).
+  Lines that start with a label (up to three words and a colon) are no
+  prose there. rb 19 ok; word / word2 round trips as they were.
+  (RW, looked at again: a row that ends in an italic or bold piece
+  can't send that piece's words down into a plain piece under it, and
+  the plain words before it can't pass it — narrowing is all a change
+  of words can do. It needs pieces that change rows: the design PM
+  waits for, too.)
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

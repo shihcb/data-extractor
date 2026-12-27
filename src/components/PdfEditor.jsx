@@ -174,8 +174,9 @@ const WRITABLE = /[\u0020-\u007e\u00a0-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ�
 // (a letter the font hasn't, in plain letters where it has a plain form —
 // a ligature typed or pasted ("ﬁ" → "fi"), a fraction ("½" → "1/2"), a
 // circled or full-width figure, a minus sign, an arrow: read the same,
-// where "?" was written)
-const PLAIN = { '−': '-', '‐': '-', '‑': '-', '‒': '-', '⁄': '/', '∕': '/', '→': '->', '←': '<-', '↔': '<->', '≤': '<=', '≥': '>=', '≠': '!=', '′': "'", '″': '"', '∗': '*', '⋅': '·' };
+// where "?" was written; pdf.js reads a page's micro sign as the Greek mu,
+// which the standard fonts haven't: "9 µg/L" was saved "9 ?g/L")
+const PLAIN = { 'μ': 'µ', '−': '-', '‐': '-', '‑': '-', '‒': '-', '⁄': '/', '∕': '/', '→': '->', '←': '<-', '↔': '<->', '≤': '<=', '≥': '>=', '≠': '!=', '′': "'", '″': '"', '∗': '*', '⋅': '·' };
 function plainOf(ch) {
   const t = [...(PLAIN[ch] || ch.normalize('NFKD'))].map(c => PLAIN[c] || c).join('');
   return t !== ch && !/[\u0300-\u036f]/.test(t) ? t : '';
@@ -4277,7 +4278,7 @@ export default function PdfEditor({ active }) {
             while (follows(j + 1)) j++;
             let words = 0;
             for (let k = i; k <= j; k++) words += row[k].str.trim().split(/\s+/).length;
-            heads.push({ o, ids: row.slice(i, j + 1).map(r => r.id), fonts: new Set(row.slice(i, j + 1).map(r => r.fontKey)), end: row[j].pdf.x + row[j].pdf.width, words, block: null });
+            heads.push({ o, ids: row.slice(i, j + 1).map(r => r.id), fonts: new Set(row.slice(i, j + 1).map(r => r.fontKey)), end: row[j].pdf.x + row[j].pdf.width, words, label: /^(\S+\s){0,2}\S+:(\s|$)/.test(o.str.trim()), block: null });
           });
           // (`row` is in reading order: top to bottom)
           heads.forEach((h, i) => {
@@ -4302,7 +4303,10 @@ export default function PdfEditor({ active }) {
             const ours = !!longest && (longest.o.hscale < 0.99 || /-\d{3,}$/.test(doc.fonts?.[longest.o.fontKey]?.name || '') || (!doc.fonts?.[longest.o.fontKey]?.family && block.some(h => doc.fonts?.[h.o.fontKey]?.family)));
             const end = ours && ends[0] - ends[1] > 1.5 * em ? ends[1] : ends[0];
             const left = Math.min(...block.map(h => h.o.pdf.x));
-            if (block.filter(h => h.words >= 5 && h.end - left >= 0.85 * (end - left)).length < 2) return;
+            // (not lines that start with a label — "Date of birth: …", "NHS
+            // number: …" under "Patient: …": a form's lines, each as long
+            // as its value, are no column to hold the longest of them to)
+            if (block.filter(h => h.words >= 5 && !h.label && h.end - left >= 0.85 * (end - left)).length < 2) return;
             block.forEach(h => h.ids.forEach(id => columns.set(id, end)));
           });
           // (a paragraph of one or two lines has its story's column: that
