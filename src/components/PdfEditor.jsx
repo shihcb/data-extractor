@@ -4423,7 +4423,15 @@ export default function PdfEditor({ active }) {
           // the title made longer was narrowed and set small for it)
           const lap = Math.min(o.pdf.y + 0.75 * o.pdf.size, q.pdf.y + 0.75 * q.pdf.size) - Math.max(o.pdf.y - 0.2 * o.pdf.size, q.pdf.y - 0.2 * q.pdf.size);
           if (dy <= 0.5 || lap < 0.25 * Math.min(o.pdf.size, q.pdf.size) || o.pdf.x < end - 1) return;
-          if (o.pdf.x < beside) beside = o.pdf.x;
+          // (held by its right end and made longer, it starts further left
+          // now: a listing's price beside its address, both changed, was
+          // written over the address's last words)
+          let ox = o.pdf.x;
+          const oe = edits[o.id];
+          if (o.align === 'right' && oe && !oe.style && oe.text && oe.text !== o.str) {
+            try { ox = Math.min(ox, o.pdf.x + o.pdf.width - widthOf(o, oe.text)); } catch { /* (as it was) */ }
+          }
+          if (ox < beside) beside = ox;
         });
         // (an em short of the next thing on its line: at
         // a third, a column's line fitted up against the next column read

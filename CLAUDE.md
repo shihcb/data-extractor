@@ -2234,6 +2234,22 @@ Editing in the PDF editor:
   dots back as they were (104, 117); brk.pdf 4 lines off (the
   paragraph's break a word on); word3's leaders and round trip (2) as
   before; rb 19 ok.
+- A product manual's page (Chromium, scratch `mkman.mjs` → man.pdf:
+  numbered steps beside pictures, keys set in small boxes inside a
+  sentence, a warning box, a parts table, justified specifications in
+  two columns, a footer of three pieces) and a property listing
+  (`mkhome.mjs` → home.pdf: a tag on a picture, an address in a large
+  serif with the price at the right in 22pt, a grid of four facts, a
+  description in two justified columns, an energy chart of coloured
+  bars, an agent's card), ten replacements each. The manual came out
+  right all through (a key's word fitted inside its box) and comes back
+  line for line from a round trip. The listing showed one thing, put
+  right: the address made longer and the price beside it — held by its
+  right end, on another baseline — made longer too were written one
+  over the other: the room a line has up to what stands beside it
+  (`roomFor`'s `beside`) reckons with a right-held piece as long as its
+  new words make it. The address is narrowed to stop short of the
+  price. home.pdf's round trip: 4 lines off, every word back.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
