@@ -1811,6 +1811,15 @@ Editing in the PDF editor:
   the page. The comment re-breaks inside its cell; chrome2.pdf's
   three-line cell does too (its round trip settles on other breaks: 6
   lines off for 0). A cell with no free line still narrows its words.
+- The narrow-column rule, tried on what looks like one and isn't
+  (scratch `mklist.py` → lists.pdf: a list of ingredients, a poem, a
+  glossary, a code listing, tags, a narrow note — all in small
+  letters, one under the other): it ran them into one another ("plain
+  white / flour, sifted / twice baking / powder", the poem's lines, the
+  code's). It holds only in a table's cell now — an upright rule close
+  on each side of the row (`celled`, by the page's `walls`): by their
+  words a list's short entries and a cell's wrapped lines are alike.
+  The lists stay lists; sr.pdf's comment still re-breaks in its cell.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

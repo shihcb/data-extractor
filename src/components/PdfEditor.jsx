@@ -6139,7 +6139,20 @@ export default function PdfEditor({ active }) {
         const proven = proven2.current.has(`${row[row.length - 1].id}>${b[0].id}`);
         // (in a narrow column a row needn't reach most of the way across: three
         // or four words a line, the next word is often a long one)
-        const narrow0 = blockOf(row).length >= 3 && /^\p{Ll}/u.test(b[0].str.trim());
+        // (only in a table's cell — an upright rule close on each side: a
+        // list of short entries one under the other, a poem's lines, a
+        // code listing look the same by their words, and were run into
+        // one another: "plain flour" / "baking powder" made "plain white /
+        // flour, sifted / twice baking / powder")
+        const celled = (r) => {
+          const y = r[0].pdf.y;
+          const em0 = r[0].pdf.size;
+          const x0 = r[0].pdf.x;
+          const x1 = x0 + span(r);
+          const by = (p.walls || []).filter(w => w.y0 < y + 0.8 * em0 && w.y1 > y);
+          return by.some(w => w.x < x0 && w.x > x0 - 2 * em0) && by.some(w => w.x > x1 - 1 && w.x < x0 + Math.max(span(r), col.column || 0) + 3 * em0);
+        };
+        const narrow0 = celled(row) && blockOf(row).length >= 3 && /^\p{Ll}/u.test(b[0].str.trim());
         if (!proven && ((!narrow0 && !full(row, col, b)) || !broken(row, b, column))) return;
         // (a line of prose: five words or more, unless it's justified — an
         // address's lines, one under the other and about as long, passed
@@ -6149,7 +6162,7 @@ export default function PdfEditor({ active }) {
         // comment, three or four words a line: three rows and more one
         // under the other, the row under going on in small letters. "times
         // tables every" made longer was set tiny in the middle of its cell.)
-        const narrowCol = blockOf(row).length >= 3 && /^\p{Ll}/u.test(b[0].str.trim()) && row.reduce((n, q) => n + q.str.trim().split(BREAKS).length, 0) >= 2;
+        const narrowCol = narrow0 && row.reduce((n, q) => n + q.str.trim().split(BREAKS).length, 0) >= 2;
         if (!proven && !narrowCol && !row.some(q => q.just) && row.reduce((n, q) => n + q.str.trim().split(BREAKS).length, 0) < 5) return;
         // (nor into a line that starts with a label — "Ref: …", "Date: …":
         // lines stacked one under the other, the changed one their widest
@@ -6174,7 +6187,7 @@ export default function PdfEditor({ active }) {
           if (n) {
             col = edgeOf(row, b);
             column = roomOf(row, col);
-            if (!full(row, col, b) && !(blockOf(row).length >= 3 && /^\p{Ll}/u.test(b[0].str.trim()))) return;
+            if (!full(row, col, b) && !(celled(row) && blockOf(row).length >= 3 && /^\p{Ll}/u.test(b[0].str.trim()))) return;
           }
           const l = row[row.length - 1];
           const f = b[0];
