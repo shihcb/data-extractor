@@ -4906,7 +4906,11 @@ export default function PdfEditor({ active }) {
               const squeeze = Math.max(0.75, room / now);
               const most = Math.max(was, hard);
               const smaller = now * squeeze > most + 0.5 ? Math.max(0.7, most / (now * squeeze)) : 1;
-              fitMap.set(q.id, { squeeze, size: smaller < 1 ? Math.round(em * smaller * 2) / 2 : 0 });
+              // (centred in a table's cell with lines free under it: on as
+              // many lines, each centred — a heading over its column, a
+              // status in a tall cell — sooner than narrowed or set small)
+              const two = (squeeze < 0.9 || smaller < 1) && wl !== null && wr !== null && !q.rule && !q.struck && !q.parts && !q.just ? wrapped(q, edit, room, mid - room / 2) : null;
+              fitMap.set(q.id, two || { squeeze, size: smaller < 1 ? Math.round(em * smaller * 2) / 2 : 0 });
             }
           } catch {
             // (not measured: as it is)
@@ -7751,7 +7755,7 @@ export default function PdfEditor({ active }) {
                           // their baseline: measured once drawn, they're nudged so it
                           // lands exactly on the PDF's (whatever the font's proportions)
                           <span className="pdf-run" style={flushRight || centred ? { ...ruleCss(ruledStyle), transformOrigin: flushRight ? '100% 0' : '50% 0' } : ruleCss(ruledStyle) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
-                            {look.text}{fit?.wrap ? fit.wrap.slice(1).map((words, n) => <span key={n} className={`pdf-wrap ${flushRight ? 'right' : ''}`} style={{ top: `${(fit.step || 1.2) * (n + 1)}em`, ...(fit.flush ? { wordSpacing: 'normal' } : null), ...(fit.lead ? { left: `${-fit.lead / item.pdf.size / (fit.squeeze || 1)}em` } : null) }}>{words}</span>) : null}<span className="pdf-base" />
+                            {look.text}{fit?.wrap ? fit.wrap.slice(1).map((words, n) => <span key={n} className={`pdf-wrap ${flushRight ? 'right' : centred ? 'center' : ''}`} style={{ top: `${(fit.step || 1.2) * (n + 1)}em`, ...(fit.flush ? { wordSpacing: 'normal' } : null), ...(fit.lead ? { left: `${-fit.lead / item.pdf.size / (fit.squeeze || 1)}em` } : null) }}>{words}</span>) : null}<span className="pdf-base" />
                           </span>
                         ) : null}
                       />

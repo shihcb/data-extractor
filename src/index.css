@@ -1391,6 +1391,11 @@ kbd {
   left: auto;
   right: 0;
 }
+/* (under a centred first line: each line centred on it) */
+.pdf-wrap.center {
+  left: 50%;
+  transform: translateX(-50%);
+}
 /* (found by find: tinted as the first line is) */
 .pdf-text-item.match .pdf-wrap {
   background: rgba(250, 204, 21, 0.28);

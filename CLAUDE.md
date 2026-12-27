@@ -2613,6 +2613,16 @@ Editing in the PDF editor:
   rb 19, r7, ed, e2–e23, e12, g9): all pass. Script-side as before
   (r35, r20's 401; r32–r34 and r17 not run: fonts.googleapis.com, and
   over 130s).
+- A centred line in a table's cell wraps too (the pushes' centred
+  branch: a wall each side, a line free under it, and it would be
+  narrowed under 90% or set smaller): on as many lines as the cell has
+  free, each centred — on screen the wrap's spans are centred on the
+  first line's words (`.pdf-wrap.center`), in the save each is a
+  centred line of its own (it keeps the line's `align`). cw.pdf's
+  "Open" → "Open until Friday the fourteenth" in a tall cell: two
+  centred lines; a heading in a one-line cell is narrowed as before.
+  tt.pdf (entries with a line right under them) and lo3.pdf's merged
+  heading: as they were, screen and save alike.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
