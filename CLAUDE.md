@@ -2678,6 +2678,21 @@ Editing in the PDF editor:
   middle ("…from time to time." / "The Supplier shall … schedule to
   this" / "agreement…"): 77 lines off, every word back. The first save
   is right.
+- PB3, put right: pb.pdf's paragraphs came back from a round trip
+  with a short ragged line in their middle. The first save writes a
+  justified line with its mark (a word spacing on every run), but a
+  line that needed next to no stretch — its new words all but filled
+  the column: "the very parties from time to time. The very Supplier…"
+  — was read back as ragged by the rule "a written font's line whose
+  words stand the font's own space apart (under 6% more) is ragged
+  whatever ends where it does": the mark wins over it (the open's
+  just-by-spacing pass). Made shorter on the next save, the line is
+  spread to the margin again: each paragraph comes back on six flush
+  lines for its seven (a word more fits on a line than the page had;
+  pb 77 lines off, every word back). Round trips of word / word2 /
+  word3 / contract / rent / pr / chrome2 / rl9 as they were (16, 12, 2,
+  4, 6, 4, 6, 4; chrome4 20 — it was 20 before this change too), the
+  jc baseline, rb 19.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

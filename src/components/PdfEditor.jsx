@@ -2886,7 +2886,12 @@ export default function PdfEditor({ active }) {
             const sp = info && !(info.spaceWidth > 0) && /-\d{3,}$/.test(info.name || '') ? info.spaceGuess : 0;
             if (!sp || on.length < 2 || on.length !== words || on.some(r => r.x1 === undefined || /\s/.test(r.t.trim()))) return;
             const g = on.slice(1).map((r, k) => (r.x - on[k].x1) / (on[k].h || 1));
-            if (Math.max(...g) < 1.06 * sp * it.pdf.size) delete it.just;
+            // (not one that carries this editor's own mark, a word spacing
+            // on every run: a justified line that needed next to no
+            // stretch — its words all but filled the column — was read
+            // back as ragged, and made shorter on the next save stood
+            // short in the middle of its paragraph)
+            if (Math.max(...g) < 1.06 * sp * it.pdf.size && !on.every(r => r.tw > 0.02 * it.pdf.size)) delete it.just;
             return;
           }
           // (this editor's own mark on a justified line it wrote word by
