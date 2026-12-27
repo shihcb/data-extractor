@@ -4718,8 +4718,18 @@ export default function PdfEditor({ active }) {
             // (not on a dark ground — a name in white on a coloured band:
             // its second line fell off the band, white on the paper. There
             // it's narrowed and set smaller, as with no room under it.)
-            const dark = Array.isArray(edit.bg) && edit.bg[0] + edit.bg[1] + edit.bg[2] < 540;
-            const two = !dark && (smaller < 1 || now * squeeze > room + 0.5 || squeeze < 0.9) && !by && !follows(i + 1) && !q.rule && !q.struck && !q.parts && !q.just
+            // (unless the ground where the new line's foot would be is the
+            // same — a page dark all through: read from the page's picture)
+            const want = smaller < 1 || now * squeeze > room + 0.5 || squeeze < 0.9;
+            let dark = want && Array.isArray(edit.bg) && edit.bg[0] + edit.bg[1] + edit.bg[2] < 540;
+            if (dark && q.box) {
+              try {
+                const b = q.box.sample || q.box;
+                const under = sampleColors(imgRefs.current[`${doc.id}-${q.page + 1}`], { ...b, top: b.top + b.height * 2.05, height: b.height * 0.3 }, true).bg;
+                if (Math.abs(under[0] - edit.bg[0]) + Math.abs(under[1] - edit.bg[1]) + Math.abs(under[2] - edit.bg[2]) < 45) dark = false;
+              } catch { /* (no wrap) */ }
+            }
+            const two = !dark && want && !by && !follows(i + 1) && !q.rule && !q.struck && !q.parts && !q.just
               // (as wide as the page's own margin allows, not out to the
               // paper's edge: a paragraph's last line made three lines
               // came out wider than the paragraph)

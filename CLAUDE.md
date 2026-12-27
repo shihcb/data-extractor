@@ -2260,6 +2260,18 @@ Editing in the PDF editor:
   a dark ground (the change's `bg` under 540 of 765) don't wrap: they're
   narrowed and set smaller, as a line with no room under it is. rb 19
   ok.
+- A page dark all through (Chromium, scratch `mkdark.mjs` → dark.pdf:
+  light words on #14161a, a justified paragraph with a link, a table
+  with coloured pills, a card), ten replacements: inks kept, covers in
+  the ground's colour, the table and the pills right. "Words on a dark
+  ground don't wrap" was too much there — a line given a line's worth
+  of words was set tiny on one line with the page free under it: the
+  wrap is allowed where the ground at the new line's foot is the
+  line's own (`sampleColors` at 2.05–2.35 line heights down, the
+  colours within 45 of 765), read only when a wrap is wanted. bill.pdf's
+  band still keeps its name on one line (the foot would be on the
+  paper); quote.pdf's white headings are fitted inside their dark
+  cells. dark.pdf's round trip: 10 of 15 lines off, other line breaks.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
