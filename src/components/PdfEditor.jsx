@@ -3732,7 +3732,9 @@ export default function PdfEditor({ active }) {
         let track = 0; // space after each letter (letter-spaced print)
         // (a justified line's words spread over its width again: see lookOf)
         // (pushed along its row, it still ends where it did: that much less wide)
-        const justTo = raw.just && (!item.moved || item.shoved) && !item.restyled && (!lastNow.has(item.id) || raw.just.hard) ? Math.max(0, raw.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0;
+        // (or the first of a wrap's lines in a justified paragraph: `flush`)
+        const flushTo = two && !raw.just ? fits.current.get(raw.id)?.flush || 0 : 0;
+        const justTo = flushTo || (raw.just && (!item.moved || item.shoved) && !item.restyled && (!lastNow.has(item.id) || raw.just.hard) ? Math.max(0, raw.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0);
         const gapsIn = (t) => (t.trim().match(/ /g) || []).length;
         let wordGap = 0; // (added to each space: `Tw`, or the words placed apart)
         if (original) {
@@ -3758,7 +3760,7 @@ export default function PdfEditor({ active }) {
           };
           lay(0);
           const gaps = gapsIn(drawnText);
-          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * (raw.just.hard ? 0 : justFill(edit.text))) lay((justTo - newWidth) / gaps);
+          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * (raw.just?.hard ? 0 : justFill(edit.text))) lay((justTo - newWidth) / gaps);
           else if (raw.hscale && !item.restyled && !fits.current.get(raw.id)?.unfit) {
             squeeze = raw.hscale;
             newWidth *= squeeze;
@@ -3822,7 +3824,7 @@ export default function PdfEditor({ active }) {
             newWidth = pos;
           }
           const gaps = mixed ? 0 : gapsIn(safe.text || '');
-          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * (raw.just.hard ? 0 : justFill(edit.text))) {
+          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * (raw.just?.hard ? 0 : justFill(edit.text))) {
             // (`Tw` is scaled with the letters: asked for less by as much)
             wordGap = (justTo - newWidth) / gaps / squeeze;
             newWidth = justTo;
@@ -4263,6 +4265,10 @@ export default function PdfEditor({ active }) {
         // when there's one — else 1.2 × the size)
         const over0 = p.items.find(r => r !== q && r.pdf && !r.added && Math.abs(r.pdf.size - em) < 0.05 * em && r.pdf.y - q.pdf.y > 0.9 * em && r.pdf.y - q.pdf.y < 1.7 * em && r.pdf.x < q.pdf.x + 2 * em && r.pdf.x + r.pdf.width > from - lead);
         const step = over0 ? (over0.pdf.y - q.pdf.y) / em : 1.2;
+        // (the line over it, wherever it starts — set in beside a drop
+        // capital, a first line's indent — for whether the paragraph is justified)
+        const overJ = over0 || p.items.find(r => r !== q && r.pdf && !r.added && r.just && Math.abs(r.pdf.size - em) < 0.05 * em && r.pdf.y - q.pdf.y > 0.9 * em && r.pdf.y - q.pdf.y < 1.7 * em
+          && r.pdf.x < q.pdf.x + q.pdf.width && r.pdf.x + r.pdf.width > q.pdf.x + 2 * em);
         const free = (k) => {
           const y = q.pdf.y - step * em * k;
           if (p.items.some(r => r !== q && r.pdf && !r.added && over(r.pdf.x, r.pdf.x + r.pdf.width) && r.pdf.y - 0.25 * r.pdf.size < y + 0.8 * em && r.pdf.y + 0.8 * r.pdf.size > y - 0.25 * em)) return false;
@@ -4296,7 +4302,10 @@ export default function PdfEditor({ active }) {
             if (wide > room * 1.05 || out.length >= lines) ok = false;
           });
           out.push(cur.join(' '));
-          if (ok && out.length >= 2 && out.length <= lines) return { squeeze, size: 0, wrap: out, width: widthOf(st, out[0]) * squeeze, lead, step };
+          // (`flush`: in a justified paragraph — the line over it is — the
+          // first of the lines reaches the column's edge as the others do:
+          // a last line made a line longer stood ragged over its new line)
+          if (ok && out.length >= 2 && out.length <= lines) return { squeeze, size: 0, wrap: out, width: widthOf(st, out[0]) * squeeze, lead, step, ...(overJ?.just && !overJ.just.hard && !q.just && !lead ? { flush: most } : null) };
         }
         return null;
       };
@@ -7171,7 +7180,7 @@ export default function PdfEditor({ active }) {
                     // (fitted to the room it has: its letters narrowed)
                     const fit = !gone && !typing && edit && !edit.style?.move && !edit.style?.size ? fits.current.get(raw.id) : null;
                     // (or its words on two lines: the first here, the second under it)
-                    const look0 = lookOf(item, typing ? draft : (edit ? (fit?.wrap ? fit.wrap[0] : edit.text) : item.str), !!typing, gone ? gone.fonts : doc?.fonts);
+                    const look0 = lookOf(fit?.wrap && fit.flush && !item.just ? { ...item, just: { width: fit.flush, whole: true } } : item, typing ? draft : (edit ? (fit?.wrap ? fit.wrap[0] : edit.text) : item.str), !!typing, gone ? gone.fonts : doc?.fonts);
                     // (the whole box with them — its patch too: narrowed inside a
                     // box left as wide, a right-held amount's patch lay over
                     // the end of the amount beside it)
@@ -7443,7 +7452,7 @@ export default function PdfEditor({ active }) {
                           // their baseline: measured once drawn, they're nudged so it
                           // lands exactly on the PDF's (whatever the font's proportions)
                           <span className="pdf-run" style={flushRight || centred ? { ...ruleCss(ruledStyle), transformOrigin: flushRight ? '100% 0' : '50% 0' } : ruleCss(ruledStyle) || undefined} data-asc={ascent} data-lift={Math.min(0, shift)} data-squeeze={look.squeeze} data-turned={item.box.turn ? '1' : undefined}>
-                            {look.text}{fit?.wrap ? fit.wrap.slice(1).map((words, n) => <span key={n} className={`pdf-wrap ${flushRight ? 'right' : ''}`} style={{ top: `${(fit.step || 1.2) * (n + 1)}em`, ...(fit.lead ? { left: `${-fit.lead / item.pdf.size / (fit.squeeze || 1)}em` } : null) }}>{words}</span>) : null}<span className="pdf-base" />
+                            {look.text}{fit?.wrap ? fit.wrap.slice(1).map((words, n) => <span key={n} className={`pdf-wrap ${flushRight ? 'right' : ''}`} style={{ top: `${(fit.step || 1.2) * (n + 1)}em`, ...(fit.flush ? { wordSpacing: 'normal' } : null), ...(fit.lead ? { left: `${-fit.lead / item.pdf.size / (fit.squeeze || 1)}em` } : null) }}>{words}</span>) : null}<span className="pdf-base" />
                           </span>
                         ) : null}
                       />

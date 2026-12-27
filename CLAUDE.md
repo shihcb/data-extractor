@@ -2188,6 +2188,23 @@ Editing in the PDF editor:
   wrapped "cranes are on site." (a last line made longer goes on two
   lines: the first of the two isn't justified, and the second is a line
   of its own once saved).
+- A justified paragraph's last line made a line longer: the first of
+  the wrap's lines reaches the column's edge as the lines over it do
+  (`wrapped`'s `flush`: the line over it — wherever it starts: beside a
+  drop capital, a first line's indent — is justified; the look takes
+  the line as `just` to that width, the wrap's other lines keep plain
+  spaces (`word-spacing: normal` on `.pdf-wrap`), the save's `justTo`
+  is `flushTo`). It stood ragged over its new line in the middle of a
+  flush paragraph (lab.pdf's comment, news.pdf's first paragraph).
+  Screen and save agree (scratch `sc.mjs <file> <find> <replace>
+  <regex of a changed line>` → sc.png: the screen round that line).
+  news.pdf's round trip 7 lines off (8), the paragraph on four lines
+  again.
+  Round trips of the rest: tkt 0, bill 10, ds 5, recipe 20, prog 4,
+  menu 2, rep2 0, sr 0, gl 18, ls 10 lines off — every word back, the
+  differing lines read and the pages looked at (bill's small print: a
+  sentence gone from the first column's foot to the second's top; gl's
+  entries a word narrower): other line breaks only.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
