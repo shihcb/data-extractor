@@ -2422,6 +2422,12 @@ function PicCover({ show, rect, bg, extra }) {
 }
 
 const BREAKS = /[ \t\r\n]+/;
+// A justified line's new words are spread to its width when they fill
+// this much of it: 60% — or 85% where they end a sentence. (A paragraph
+// of two lines made one — its last line now — was spread across the
+// column with gaps a word wide; a narrow column's lines of three or
+// four words do fill only two thirds of it, and stay spread.)
+const justFill = (text) => (/[.;:!?]["”’)\]]*$/.test(text.trim()) ? 0.85 : 0.6);
 
 export default function PdfEditor({ active }) {
   const [doc, setDoc] = useState(null); // { id, name, bytes, pages: [{ key, num, url, items, width, height }] }
@@ -3707,7 +3713,7 @@ export default function PdfEditor({ active }) {
         let track = 0; // space after each letter (letter-spaced print)
         // (a justified line's words spread over its width again: see lookOf)
         // (pushed along its row, it still ends where it did: that much less wide)
-        const justTo = raw.just && (!item.moved || item.shoved) && !item.restyled ? Math.max(0, raw.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0;
+        const justTo = raw.just && (!item.moved || item.shoved) && !item.restyled && !lastNow.has(item.id) ? Math.max(0, raw.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0;
         const gapsIn = (t) => (t.trim().match(/ /g) || []).length;
         let wordGap = 0; // (added to each space: `Tw`, or the words placed apart)
         if (original) {
@@ -3733,7 +3739,7 @@ export default function PdfEditor({ active }) {
           };
           lay(0);
           const gaps = gapsIn(drawnText);
-          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * 0.6) lay((justTo - newWidth) / gaps);
+          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * justFill(edit.text)) lay((justTo - newWidth) / gaps);
           else if (raw.hscale && !item.restyled && !fits.current.get(raw.id)?.unfit) {
             squeeze = raw.hscale;
             newWidth *= squeeze;
@@ -3797,7 +3803,7 @@ export default function PdfEditor({ active }) {
             newWidth = pos;
           }
           const gaps = mixed ? 0 : gapsIn(safe.text || '');
-          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * 0.6) {
+          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * justFill(edit.text)) {
             // (`Tw` is scaled with the letters: asked for less by as much)
             wordGap = (justTo - newWidth) / gaps / squeeze;
             newWidth = justTo;
@@ -4015,6 +4021,23 @@ export default function PdfEditor({ active }) {
     }
   };
 
+  // Lines that are their paragraph's last now: the line under each gave
+  // all its words up (a paragraph of two lines made one). Such a line
+  // isn't spread to its old width, justified though it was — "4.69% fixed
+  // until 30 April 2029, then our SVR, currently 7.24%" stood across its
+  // cell with gaps a word wide.
+  const lastNow = useMemo(() => {
+    const out = new Set();
+    if (!doc) return out;
+    const gone = (q) => !!edits[q.id] && !String(edits[q.id].text ?? '').trim();
+    doc.pages.forEach((p) => {
+      if (!p.items.some(gone)) return;
+      flowsOf(p.items).forEach((row) => {
+        if (row.under && row.under.items.every(gone) && !row.items.every(gone)) row.items.forEach(q => out.add(q.id));
+      });
+    });
+    return out;
+  }, [doc, edits]);
   // How words are shown: in the PDF's own font when it has every letter,
   // else in the closest standard font
   // squeezed or stretched to take the original's room
@@ -4028,17 +4051,18 @@ export default function PdfEditor({ active }) {
     // while typing (any letter it lacks shows in the stand-in meanwhile)
     // A justified line stays justified: the room its new words leave is
     // spread over its spaces (`word`, in ems, as the look's squeeze scales
-    // it) — when they take 60% of its width or more, and no more than all
+    // it) — when they take 60% of its width or more (85% where they end a
+    // sentence: `justFill`), and no more than all
     // of it. Not while it's typed in (the caret would jump about).
     const spread = (css, squeeze, track, base = 0) => {
-      if (!item.just || typing || (item.moved && !item.shoved) || item.restyled) return 0;
+      if (!item.just || typing || (item.moved && !item.shoved) || item.restyled || lastNow.has(item.id)) return 0;
       const gaps = (text.trim().match(/ /g) || []).length;
       // (pushed along its row by the pieces before it, a justified piece
       // still ends where it did — its margin: that much less wide. Spread
       // to its old width, it ran 40pt past the margin.)
       const room = Math.max(0, item.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) / item.pdf.size;
       const natural = (cssWidthEm(css.letterSpacing ? { ...css, letterSpacing: undefined } : css, text) + base * gaps) * squeeze + (track || 0) * Math.max(0, [...text].length - 1);
-      return gaps && natural < room && natural >= room * 0.6 ? (room - natural) / gaps / squeeze : 0;
+      return gaps && natural < room && natural >= room * justFill(text) ? (room - natural) / gaps / squeeze : 0;
     };
     // (`base`: what the PDF's own space is wider or narrower by than the
     // browser's for its font — the save writes the PDF's, and a full line

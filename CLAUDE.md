@@ -2108,6 +2108,31 @@ Editing in the PDF editor:
   Round trips after the sharing rule in `replaceAcross` ("the" → "the
   very" → back): word, rl4, chrome2, contract come back to their own
   words (lost.py), the lines differing as before (16, 0, 6, 4).
+- A bank's mortgage offer (LibreOffice from `mort.html` → mort.pdf: a
+  key-facts table of label / value rows, justified conditions numbered
+  1. 2. with (a) (b) under them, amounts in bold inside sentences, two
+  signature columns), ten replacements. Amounts, dates, the solicitor's
+  name over a line's end, the bold figures: right. One thing put right:
+  a justified paragraph of two lines made one — its words made shorter,
+  the second line's all taken up — was spread across its column with
+  gaps a word wide: it's the paragraph's last line now. A line whose
+  line under it gave up all its words isn't spread (`lastNow`: by the
+  page's rows and the row under each, `flowsOf`, worked out from the
+  changes; `lookOf`'s `spread` and the save's `justTo`), and a line
+  whose new words end a sentence is spread only when they fill 85% of
+  its width (`justFill`; 60% otherwise, as before: a narrow column's
+  lines of three or four words fill two thirds of it — at 85% for all,
+  chrome2.pdf's round trip went from 6 lines off to 22).
+  The sooner wrap looked at on older probes (lo3, stmt, news, form2,
+  cert): cells, boxed values, headings and centred lines as before.
+  Left: lines LibreOffice spreads word by word across the page — a
+  justified paragraph's line ended by a line break ("Mr John Smith and
+  Ms Olivia Carter" over an address, judg.pdf's "In the High Court of
+  Justice"): the gaps are far over the 2em a justified line's words may
+  stand apart, so each word is a piece; a phrase replaced over them
+  goes into the first, narrowed and set small, and the old run stays in
+  the file under its cover. One run with every space widened alike
+  (`js`) should make them one line whatever the gap.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
