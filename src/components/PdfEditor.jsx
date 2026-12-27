@@ -4721,7 +4721,25 @@ export default function PdfEditor({ active }) {
             const grew = mates.map((o) => { const e = edits[o.id]; return e && !e.style && e.text !== o.str ? widthOf(o, e.text) - widthOf(o, o.str) : 0; });
             const at = mates.indexOf(q);
             const shift = -grew.slice(at).reduce((t, v) => t + v, 0);
-            if (Math.abs(shift) > 0.01) out.set(q.id, shift);
+            // (the row longer than the room it has leftwards — up to what
+            // stands before it on its line, a wall, or half an em from the
+            // paper's edge: narrowed as one about its right end, to 75% at
+            // most. An invoice's number made far longer ran back over the
+            // firm's name beside it.)
+            const first = mates[0];
+            const last = mates[mates.length - 1];
+            const x1 = last.pdf.x + last.pdf.width;
+            const total = x1 - first.pdf.x + grew.reduce((t, v) => t + v, 0);
+            const em = q.pdf.size;
+            const before = p.items.filter(o => o.pdf && !o.added && !mates.includes(o) && Math.abs(o.pdf.y - first.pdf.y) < 0.6 * Math.max(em, o.pdf.size) && o.pdf.x + o.pdf.width <= first.pdf.x + 1)
+              .reduce((m, o) => Math.max(m, o.pdf.x + Math.max(o.pdf.width, edits[o.id] && edits[o.id].text !== o.str && (!o.align || o.align === 'left') ? widthOf(o, edits[o.id].text) : 0)), -Infinity);
+            const wl = wallBy(first, -1);
+            const leftEdge = t && !t[1] && t[0] > 0 ? -t[4] / t[0] : 0;
+            const room = x1 - Math.max(leftEdge + 0.5 * em, wl === null ? -Infinity : wl + 0.25 * em, before + em);
+            const f = total > x1 - first.pdf.x + 0.5 && total > room + 0.5 ? Math.max(0.75, room / total) : 1;
+            const moved = f < 1 ? x1 + (q.pdf.x + shift - x1) * f - q.pdf.x : shift;
+            if (Math.abs(moved) > 0.01 || f < 1) out.set(q.id, Math.abs(moved) > 0.01 ? moved : 1e-6);
+            if (f < 1) fitMap.set(q.id, { squeeze: f, size: 0 });
           } catch { /* (stays) */ }
         } else         if (q.rowMid) {
           by = 0;

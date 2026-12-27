@@ -2545,6 +2545,21 @@ Editing in the PDF editor:
   had a tinted box on the paper on screen.
   gr.pdf and stmt.pdf: screen and save alike. (big.pdf's times drift
   with the machine: 3.8–4.7s for the build before too.)
+- How a short line is held, on a made-up page (scratch `mkal.mjs` →
+  al.pdf: a right-aligned date alone, a heading, a justified paragraph
+  of two lines, a label over a value, a centred caption under a
+  picture, "Table 4" / "Room 12" / "Garden shed" one under the other,
+  three names with prices at the right, an indented quote, a signature
+  at the right, a centred end line): every line marked as a person
+  would hold it, and nine replacements — longer each — right on screen
+  and in the save. Nothing to put right there.
+  A row held by its right end as one (`rowEnd`: inv2.pdf's "No." + the
+  invoice's number) was never fitted: made far longer it ran back over
+  the firm's name beside it. Longer than the room it has leftwards —
+  up to what stands before it on its line (an em short), a wall, or
+  half an em from the paper's edge — it's narrowed as one about its
+  right end, to 75% at most (the pushes' `rowEnd` branch, as `rowMid`'s).
+  inv2's round trip 0; al.pdf's 4 (a word on the next line).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
