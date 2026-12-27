@@ -2372,6 +2372,26 @@ Editing in the PDF editor:
   home.pdf's tag is set smaller to stay on it; dark.pdf's pills are
   fitted inside the pills; a page dark all through has the whole page
   for its ground. big.pdf's open and replace all as fast (4.5s, 3.6s).
+- The ground, the rest (scratch `mkgr.mjs` → gr.pdf: white words at
+  the right of a dark band, on a gradient band, in a pill, on a yellow
+  note). A right-held line stops at its ground's left end too (the
+  right-held room). The ground is walked step by step against the step
+  before (not the line's own colour), as long as it's still dark: along
+  a gradient the colour drifts, and the walk stopped half-way — a line
+  with the whole band free was narrowed and set small; its ends are
+  then found to a quarter of a hundredth of the page. And a line alone
+  on a dark band or pill, which no line of the page's tells as
+  right-held or centred, is held as it stands on that ground (the
+  pushes, at its first change: `q.onGround` sets its `align`): by its
+  middle when it's as far in from both ends (1.5em and more), by its
+  right end when it ends within 1.6em of the ground's and starts three
+  times as far in. "Sold out" in its pill grew to the right; "Status:
+  open" at a band's right end ran off it; both shorter, they stood off
+  their place. The line's reading at the open (`markAligned`) is as it
+  was: baselines untouched. A light ground (a yellow note) is no
+  ground: dark words run off it onto the paper, readable.
+  Left: home.pdf's tag given three times its words still ends a word
+  past the tag (75% × 70% is as far as fitting goes: `over`).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

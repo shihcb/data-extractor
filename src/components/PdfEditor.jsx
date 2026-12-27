@@ -4313,14 +4313,23 @@ export default function PdfEditor({ active }) {
         try {
           const img = imgRefs.current[`${doc.id}-${o.page + 1}`];
           const b = o.box.sample || o.box;
+          // (step by step against the step before, not the line's own
+          // ground: along a gradient the colour drifts, and the walk
+          // stopped half-way along a band — as long as it's still dark)
+          let ref = e.bg;
           const same = (left) => {
             const c = sampleColors(img, { ...b, left, width: 0.6 }, true).bg;
-            return Math.abs(c[0] - e.bg[0]) + Math.abs(c[1] - e.bg[1]) + Math.abs(c[2] - e.bg[2]) < 60;
+            if (c[0] + c[1] + c[2] >= 600 || Math.abs(c[0] - ref[0]) + Math.abs(c[1] - ref[1]) + Math.abs(c[2] - ref[2]) >= 60) return false;
+            ref = c;
+            return true;
           };
           let l = b.left;
           while (l > 0.5 && same(l - 1)) l -= 1;
+          for (let k = 0; k < 4 && l > 0.2 && same(l - 0.25); k++) l -= 0.25;
+          ref = e.bg;
           let r = b.left + b.width;
           while (r < 99.5 && same(r + 0.4)) r += 1;
+          for (let k = 0; k < 4 && r < 99.8 && same(r - 0.35); k++) r += 0.25;
           const unit = o.pdf.width / b.width;
           out = { x0: o.pdf.x - (b.left - l) * unit, x1: o.pdf.x + o.pdf.width + (r - b.left - b.width) * unit };
         } catch { /* (no ground known) */ }
@@ -4695,6 +4704,25 @@ export default function PdfEditor({ active }) {
             if (up > 1 && plain <= q.pdf.width + 0.5) { fitMap.set(q.id, { squeeze: 1, size: 0, unfit: true }); return; }
           } catch { /* (as it was) */ }
         }
+        // (alone on a dark band or a pill, with no line of the page's to
+        // be told by: held as it stands on that ground — by its middle when
+        // it's as far in from both ends, by its right end when it ends
+        // close to the ground's and starts well in from its start. "Sold
+        // out" in its pill grew to the right; "Status: open" at a band's
+        // right end ran off it. Told once, at the line's first change.)
+        if (!q.align && !q.rowMid && !q.rowEnd && !q.just && !q.added && !q.pdf.angle && q.onGround === undefined) {
+          q.onGround = null;
+          const g = groundOf(q, edit);
+          const alone = !row.some((o, k) => k !== i && Math.abs(base(o) - base(q)) <= 0.5 && g && o.pdf.x + o.pdf.width > g.x0 && o.pdf.x < g.x1);
+          if (g && alone && g.x1 - g.x0 < 0.9 * (Number.isFinite(sheet) ? sheet : Infinity)) {
+            const em = q.pdf.size;
+            const l = q.pdf.x - g.x0;
+            const r = g.x1 - q.pdf.x - q.pdf.width;
+            if (l > 1.5 * em && Math.abs(l - r) < Math.max(3, 0.12 * (l + r))) q.onGround = 'center';
+            else if (r < 1.6 * em && l > 3 * em && l > 3 * r) q.onGround = 'right';
+            if (q.onGround) q.align = q.onGround;
+          }
+        }
         // (held by its right end — an amount in its column: it grows
         // leftwards, and is fitted to the room it has that way, up to the
         // piece before it on its row or the page's left edge. "625.00" and
@@ -4711,7 +4739,9 @@ export default function PdfEditor({ active }) {
               : LEADS.test(q.str) && bNow ? before.pdf.x + bNow : before.pdf.x + Math.max(before.pdf.width, bNow);
             const leftEdge = t && !t[1] && t[0] > 0 ? -t[4] / t[0] : 0;
             const wall = wallBy(q, -1);
-            const room = q.pdf.x + q.pdf.width - Math.max(before ? bEnd + 0.3 * q.pdf.size : leftEdge + 0.5 * q.pdf.size, wall === null ? -Infinity : wall + 0.25 * q.pdf.size);
+            // (nor further left than the dark ground it stands on reaches)
+            const ground = groundOf(q, edit);
+            const room = q.pdf.x + q.pdf.width - Math.max(before ? bEnd + 0.3 * q.pdf.size : leftEdge + 0.5 * q.pdf.size, wall === null ? -Infinity : wall + 0.25 * q.pdf.size, ground ? ground.x0 + 0.3 * q.pdf.size : -Infinity);
             const was = widthOf(q, q.str);
             const now = widthOf(styled(q, edit.style), edit.text);
             if (now > was && now > Math.max(room, was) + 0.5) {
