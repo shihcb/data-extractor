@@ -2427,6 +2427,20 @@ Editing in the PDF editor:
   line got its patch, which cut the boxes' sides.
   Old-words sweep after it (chrome2, rl9): nothing left, round trips as
   they were (6, 4).
+- Patches that needn't be, swept (scratch `pt.py <saved> <original>`:
+  the filled rectangles a save adds, a page; after one replace all on
+  stmt, inv, pay, lo3, inv2, rep2, tt, quote, form2, chrome4, word,
+  bill, news, gov, tkt, mix, hard): none anywhere but lo2.pdf's six
+  (its rules and highlights covered and drawn again, as meant).
+  Two spaces in a row (gov.pdf's notes: "3  The fee…", one run): pdf.js
+  gives them as one, so the line was a space shorter than its width —
+  changed, its letters were stretched to fill it, and a same-width swap
+  moved the words. Read back from the page's run when the line is that
+  one run with no word spacing and the words agree (`linesOf`, after
+  `respaced`): the line keeps both spaces, and nothing moves. Find
+  doesn't mind ("3 The fee" finds it). Not a justified run nor a line
+  of several runs (min.pdf's "2.  Budget…", LibreOffice's: still one
+  space — MN).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

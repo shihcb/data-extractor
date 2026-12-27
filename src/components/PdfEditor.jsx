@@ -366,6 +366,15 @@ function linesOf(content, inks, runs, walls) {
     if (!item0.str || item0.dir === 'ttb') return;
     const item = { ...item0 };
     item.str = unspaced(printable(respaced(item)));
+    // (two spaces in a row — a note's "3  The fee…" — come as one: read
+    // back from the page's run when the line is that one run, its spaces
+    // as they are (no word spacing). Written again with one, the words
+    // after it stood a space to the left, or the line was stretched.)
+    if (runs && / /.test(item.str)) {
+      const [, , , , e0, f0] = item.transform;
+      const own = runs.filter(q => Math.abs(q.y - f0) < 0.5 && Math.abs(q.x - e0) < 0.5);
+      if (own.length === 1 && !own[0].tw && / {2}/.test(own[0].t || '') && own[0].t.replace(/ +/g, ' ').trim() === item.str.trim()) item.str = own[0].t.trimEnd();
+    }
     // A space placed on its own (wide word spacing) carries the line on
     // over it, so the next word joins the line instead of starting another
     if (!item.str.trim()) {
