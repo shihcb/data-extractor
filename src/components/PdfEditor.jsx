@@ -1093,6 +1093,7 @@ async function picturesOf(page, OPS) {
   // underlined words is one: a filled bar or a stroked line, not part of
   // the text): where each is, how thick, and its colour
   const rules = [];
+  const dots = [];
   out.rules = rules;
   const walls = [];
   out.walls = walls;
@@ -1124,6 +1125,9 @@ async function picturesOf(page, OPS) {
       walls.push({ x: x0, y0, y1 }, { x: x1, y0, y1 });
       return;
     }
+    // (a dot of a dotted leader — a browser's dotted border: a row of tiny
+    // filled squares)
+    if (filled && !stroked && colour && x1 - x0 > 0.05 && x1 - x0 <= 1.6 && thick > 0.05 && thick <= 1.6) { dots.push({ x: x0, y: Math.min(a[1], b[1]), s: Math.max(x1 - x0, thick), ink: colour }); return; }
     if (!colour || thick <= 0 || x1 - x0 < 3) return;
     // (a taller filled box may be a highlight behind some words: `tall`)
     if (thick > 2 && (!filled || thick > 40)) return;
@@ -1271,6 +1275,15 @@ async function picturesOf(page, OPS) {
       out.push({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys), dots: px > 0 && wide > 0 ? px / wide : 0 });
     }
   });
+  // Rows of dots: a leader from a contents line's words to its page number
+  out.leaders = [];
+  dots.sort((p, q) => q.y - p.y || p.x - q.x);
+  for (let i = 0; i < dots.length;) {
+    let j = i;
+    while (j + 1 < dots.length && Math.abs(dots[j + 1].y - dots[i].y) < 0.3 && dots[j + 1].x - dots[j].x < 5 && dots[j + 1].x > dots[j].x) j++;
+    if (j - i >= 5) out.leaders.push({ x0: dots[i].x, x1: dots[j].x + dots[j].s, y: dots[i].y, s: dots[i].s, pitch: (dots[j].x - dots[i].x) / (j - i), ink: dots[i].ink });
+    i = j + 1;
+  }
   return out;
 }
 
@@ -2992,7 +3005,7 @@ export default function PdfEditor({ active }) {
           // No annotations read: the page's own text
         }
         page.cleanup();
-        pages.push({ num: n, url, px, items, marks: items.marks || [], scan, scanBox, scanDots, walls: pictures?.walls || [], rules: (pictures?.rules || []).filter(r => !r.tall), view: pageView, width: viewport.width, height: viewport.height });
+        pages.push({ num: n, url, px, items, marks: items.marks || [], leaders: pictures?.leaders || [], scan, scanBox, scanDots, walls: pictures?.walls || [], rules: (pictures?.rules || []).filter(r => !r.tall), view: pageView, width: viewport.width, height: viewport.height });
         // How many are left, said in the stats (a few times a second: a
         // long PDF takes seconds, with only the button's spinner to show)
         if (view.numPages - n > 0 && performance.now() - said > 150) {
@@ -3792,6 +3805,34 @@ export default function PdfEditor({ active }) {
         // (and so does one set flush right)
         const shift = item.picture ? 0 : rtl || item.align === 'right' ? width - newWidth : item.align === 'center' ? (width - newWidth) / 2 : 0;
         if (shift) runs.forEach((r) => { r.along += shift; });
+        // A dotted leader drawn as dots (a web page's contents line, an
+        // index): where the new words reach over it the dots are covered,
+        // and where they stop short of it dots are added — at the leader's
+        // own pitch, size and colour. A term made longer was written over
+        // its dots; shorter, it left a gap before them.
+        if (pass === 0 && !angle && !rtl && !item.picture && edit.text !== raw.str) {
+          const leaders = (doc.pages.find(pp => pp.num - 1 === item.page)?.leaders || []).filter(l => l.y > raw.pdf.y - 0.2 * raw.pdf.size && l.y < raw.pdf.y + 0.6 * raw.pdf.size);
+          const was0 = raw.pdf.x;
+          const was1 = raw.pdf.x + raw.pdf.width;
+          const now0 = x + shift;
+          const now1 = x + shift + newWidth;
+          const ink = (c) => (Array.isArray(c) && c.length >= 3 ? rgb(...c.slice(0, 3).map(v => (Math.max(...c.slice(0, 3)) > 1 ? v / 255 : v))) : rgb(0, 0, 0));
+          leaders.forEach((l) => {
+            const pad = l.s;
+            // (the leader after the words)
+            if (l.x0 > was1 - 1 && l.x0 - was1 < 1.5 * raw.pdf.size) {
+              const gap = Math.max(1, l.x0 - was1);
+              if (now1 + gap > l.x0) page.drawRectangle({ x: l.x0 - pad, y: l.y - pad, width: Math.min(l.x1 + pad, now1 + gap) - l.x0 + pad, height: l.s + 2 * pad, color: color(edit.bg), borderWidth: 0 });
+              else for (let dx = l.x0 - l.pitch; dx > now1 + gap - 0.01; dx -= l.pitch) page.drawRectangle({ x: dx, y: l.y, width: l.s, height: l.s, color: ink(l.ink), borderWidth: 0 });
+            }
+            // (the leader before them: a page number held by its right end)
+            if (l.x1 < was0 + 1 && was0 - l.x1 < 1.5 * raw.pdf.size) {
+              const gap = Math.max(1, was0 - l.x1);
+              if (now0 - gap < l.x1) page.drawRectangle({ x: Math.max(l.x0 - pad, now0 - gap), y: l.y - pad, width: l.x1 + pad - Math.max(l.x0 - pad, now0 - gap), height: l.s + 2 * pad, color: color(edit.bg), borderWidth: 0 });
+              else for (let dx = l.x1 - l.s + l.pitch; dx + l.s < now0 - gap + 0.01; dx += l.pitch) page.drawRectangle({ x: dx, y: l.y, width: l.s, height: l.s, color: ink(l.ink), borderWidth: 0 });
+            }
+          });
+        }
         // A rule or highlight on only some of its words, the words changed:
         // covered where it was, and drawn again under the same words as
         // they stand now (they stayed where they were, and the words moved

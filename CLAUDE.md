@@ -1873,6 +1873,28 @@ Editing in the PDF editor:
   just before it.
   Left (DL): the index's dotted leaders are rules: a term made longer
   is written over the dots.
+- The round trips' differences, read one by one (rl7, rl8, word2,
+  chrome4, ds, after cv's): other line breaks only — a paragraph comes
+  back a word narrower or wider; chrome4's hyphenated words whole. (ds's
+  warning looks wrong in `pdftotext -layout` — the ⚠ sits between two
+  baselines — and is right on the page.) Small capitals a browser drew
+  read "The" before a change and "THE" after (the letters are written
+  as the capitals they are).
+- Dotted leaders drawn as dots (a browser's dotted border is a row of
+  tiny filled squares: gl.pdf's index): `picturesOf` gathers them
+  (`leaders`: six dots and more in a row, their pitch, size and
+  colour; kept on the page). In the save, where a changed line's new
+  words reach over the leader beside it the dots are covered, and
+  where they stop short of it dots are added at the leader's own
+  pitch — for the words before the leader and for the page number
+  after it (held by its right end). "kerning pairs" made longer was
+  written over its dots; "ligatures" made "lig." left a gap.
+  Left: on screen the gap after a shortened term shows no new dots
+  (the save has them); a leader drawn as one dashed stroke isn't
+  handled.
+  (The 120-page file's times on the build machine drift: 2.5s one
+  hour, 4.2s another, the same for a build ten commits old — compare
+  two builds in one sitting.)
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
