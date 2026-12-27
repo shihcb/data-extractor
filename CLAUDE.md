@@ -1895,6 +1895,19 @@ Editing in the PDF editor:
   (The 120-page file's times on the build machine drift: 2.5s one
   hour, 4.2s another, the same for a build ten commits old — compare
   two builds in one sitting.)
+- A Word document of every kind of list (python-docx → LibreOffice,
+  scratch `mkli.py` → li.pdf: bullets, numbers, bullets nested two
+  deep, entries starting with a typed dash) and a bilingual page
+  (Chromium, `mkbi.mjs` → bi.pdf: English and French side by side in a
+  table's cells, justified, with « », narrow no-break spaces before
+  ; : ? and "12 €"), ten replacements and a round trip each: every
+  entry stays its own, the French spaces and signs are kept, same-width
+  swaps move nothing. Nothing to put right; li.pdf's entries are in
+  rb.sh (19 checks now).
+  Tried and taken back: keeping the two spaces after a heading's number
+  ("2.  Budget…": pdf.js gives them as one) from the run's own words —
+  one heading came out right, another moved 2.4pt where it had moved
+  0.9. Left as it was.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
