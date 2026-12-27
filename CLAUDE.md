@@ -1847,6 +1847,32 @@ Editing in the PDF editor:
   sentence. The bullets re-break; lists.pdf's lists, poem and listing
   stay as they are; rl8's blocks, news.pdf's quote and pr.pdf's
   paragraphs re-break as before.
+- The re-breaking rules have a check of their own (scratch `rb.sh`,
+  run inside srv.sh: "rb: N ok, 0 failed"): pages that must not
+  re-break (lists.pdf's entries, poem and listing, longer and shorter;
+  form2's options; cv.pdf's bullets after a round trip) and pages that
+  must (pp.pdf's bullet, sr.pdf's cell, rl8's blocks, news.pdf's quote,
+  gl.pdf's hanging entry). Run before any change to `reflow` is kept.
+- A glossary and index page (Chromium, scratch `mkgl.mjs` → gl.pdf: two
+  columns of entries with hanging indents — a term in bold, a dash, a
+  definition on two or three lines —, an index with dotted leaders),
+  ten replacements: the entries re-break inside their indents. Put
+  right: an entry of two lines whose term was made longer had its
+  second line narrowed and set small with a third of the column free —
+  by its two lines alone the longer one was "the column". With a
+  hanging indent (its lines after the first start further in) an entry
+  of one or two lines has the column of the lines that start where its
+  own do, in its font (`edgeOf`).
+  And, found by rb.sh: cv.pdf's one-line bullets ran into one another
+  on a second save — "…from 3.9 to 4.6 Set up the" / "design system
+  used by 14 teams Hired and managed five designers" (the first bullet,
+  long since the first save, was re-broken as a paragraph down through
+  the next two). A list mark from a symbol font is no line of the
+  page's, but where it stands is kept (the page's `marks`): `reflow`
+  never runs on into, nor takes words up from, a line with a mark
+  just before it.
+  Left (DL): the index's dotted leaders are rules: a term made longer
+  is written over the dots.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

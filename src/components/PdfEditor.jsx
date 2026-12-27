@@ -588,7 +588,8 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
     // A list's bullet from a symbol font (a private-use character: no
     // letter anyone could type) isn't a line to change: it opened as a box
     // with an empty square in it, was counted as text and stopped Tab
-    if (/^[\uE000-\uF8FF\s]+$/u.test(item.str)) return;
+    // (where it stands is kept — `marks`: the words after it start an entry)
+    if (/^[\uE000-\uF8FF\s]+$/u.test(item.str)) { if (item.str.trim()) (items.marks = items.marks || []).push({ x: e, y: f }); return; }
     // A space at the end isn't a word to change (nor room it takes)
     const trailing = item.str.length - item.str.replace(/\s+$/, '').length;
     item.str = item.str.slice(0, item.str.length - trailing);
@@ -2991,7 +2992,7 @@ export default function PdfEditor({ active }) {
           // No annotations read: the page's own text
         }
         page.cleanup();
-        pages.push({ num: n, url, px, items, scan, scanBox, scanDots, walls: pictures?.walls || [], rules: (pictures?.rules || []).filter(r => !r.tall), view: pageView, width: viewport.width, height: viewport.height });
+        pages.push({ num: n, url, px, items, marks: items.marks || [], scan, scanBox, scanDots, walls: pictures?.walls || [], rules: (pictures?.rules || []).filter(r => !r.tall), view: pageView, width: viewport.width, height: viewport.height });
         // How many are left, said in the stats (a few times a second: a
         // long PDF takes seconds, with only the button's spinner to show)
         if (view.numPages - n > 0 && performance.now() - said > 150) {
@@ -5991,6 +5992,11 @@ export default function PdfEditor({ active }) {
             || (row[0].pdf.x - r[0].pdf.x > 0 && row[0].pdf.x - r[0].pdf.x < 6 * em && (Math.abs(r[0].pdf.x + span(r) - row[0].pdf.x - span(row)) < 1.5
               // (or with the capital there to its left: the paragraph's last line may be the one under it)
               || plain.some(o => o.pdf.size >= 1.8 * em && o.pdf.x < row[0].pdf.x && o.pdf.x >= r[0].pdf.x - 1 && o.pdf.y - 0.3 * o.pdf.size < row[0].pdf.y && o.pdf.y + o.pdf.size > row[0].pdf.y)))));
+        // (nor into a bullet's entry: a list mark from a symbol font stands
+        // just before it on its line — it's no line of the page's, and a
+        // CV's one-line bullets were run into one another once the first
+        // had been made longer and saved)
+        if (b && (p.marks || []).some(m => Math.abs(m.y - b[0].pdf.y) < 0.5 * em && m.x < b[0].pdf.x && b[0].pdf.x - m.x < 4 * em)) b = undefined;
         // (nor over a level rule between the two — a table's next row: a
         // cell's last words went down into the cell under it, "External
         // auditors" before "Book Room 4 for the next meeting")
@@ -6098,6 +6104,22 @@ export default function PdfEditor({ active }) {
           // width: with it, every line "would have fitted" one more word,
           // and the paragraph wasn't re-broken again)
           const all = [...new Set([r, ...block])];
+          // (an entry of one or two lines has the column of the lines that
+          // start where its own do, in its font — a glossary's entries with
+          // hanging indents, each a block of its own: by its two lines
+          // alone the entry's longer one was "the column", and its second
+          // line was narrowed with a third of the column free)
+          // (only with a hanging indent — its lines after the first start
+          // further in: a CV's one-line bullets, given the column of the
+          // bullets around them, took each other's words up)
+          if (all.length < 3 && Math.abs(base - r[0].pdf.x) > 0.5 * r[0].pdf.size) {
+            const em0 = r[0].pdf.size;
+            rows.forEach((o) => {
+              if (all.includes(o) || !kin(o[0].fontKey, r[r.length - 1].fontKey) || Math.abs(o[0].pdf.size - em0) > 0.02 * em0) return;
+              if (Math.abs(o[0].pdf.x - base) > 1 || o.reduce((n, q) => n + q.str.trim().split(/\s+/).length, 0) < 5) return;
+              all.push(o);
+            });
+          }
           const ends = all.map(o => o[0].pdf.x + span(o) - base).sort((a, b) => b - a);
           const longest = all.find(o => o[0].pdf.x + span(o) - base === ends[0]);
           const ours = !!longest && longest.some(q => q.hscale < 0.99 || /-\d{3,}$/.test(doc.fonts?.[q.fontKey]?.name || '') || (!doc.fonts?.[q.fontKey]?.family && all.some(o => o.some(x => doc.fonts?.[x.fontKey]?.family))));
