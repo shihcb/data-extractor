@@ -2098,6 +2098,16 @@ Editing in the PDF editor:
   findText.js, through `brokenWord`): it wasn't found at all.
   Left: the comment's last line, made a line longer with "Authorised
   by" two lines under it, is narrowed to 75% (no room to wrap).
+- The wrap is tried sooner: when a changed line would be narrowed
+  enough to show (under 90%) and there's a line free under it, it goes
+  on two lines at full width (or as little narrowed as gets every word
+  in) — the wrap was only tried once 75% wasn't enough, so a
+  paragraph's last line given a line's worth of words stood at 76% over
+  an empty row (lab.pdf's comment). With nothing free under it, it's
+  narrowed as before. rb 19 ok.
+  Round trips after the sharing rule in `replaceAcross` ("the" → "the
+  very" → back): word, rl4, chrome2, contract come back to their own
+  words (lost.py), the lines differing as before (16, 0, 6, 4).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

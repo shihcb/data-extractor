@@ -4644,7 +4644,10 @@ export default function PdfEditor({ active }) {
             // (still over its own room — its column, the margin —, not only
             // when it would leave the paper: a story's last line ran 35pt
             // past its column, narrowed, with two free lines under it)
-            const two = (smaller < 1 || now * squeeze > room + 0.5) && !by && !follows(i + 1) && !q.rule && !q.struck && !q.parts && !q.just
+            // (or narrowed enough to show — under 90% — with a line free
+            // under it: a paragraph's last line given a line's worth of
+            // words stood at 76% over an empty row)
+            const two = (smaller < 1 || now * squeeze > room + 0.5 || squeeze < 0.9) && !by && !follows(i + 1) && !q.rule && !q.struck && !q.parts && !q.just
               // (as wide as the page's own margin allows, not out to the
               // paper's edge: a paragraph's last line made three lines
               // came out wider than the paragraph)
