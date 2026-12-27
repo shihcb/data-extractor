@@ -2496,6 +2496,20 @@ Editing in the PDF editor:
   background, so the patch's own fades are as ever.
   badge.pdf (the band's heading, a name, the seats): screen and save
   alike.
+- The screen against the save, more of the sweep (scratch `sw.sh <name>
+  <f1> <r1> …` inside srv.sh → ss-<name>.png and sv-<name>.pdf, then
+  `cmpx.py sv-<name>.pdf …`): contract (justified clauses, the
+  underlined phrase), chrome2 (three justified columns, a table),
+  menu (leaders and prices), lo3 (cells), lo2 (struck, highlighted and
+  underlined words), invite (spaced rows): screen and save alike.
+  What both showed on invite.pdf, put right: its row of two pieces held
+  by its middle (`rowMid`), given more words, ran out over the card's
+  border lines both sides — such a row wasn't fitted at all. A row
+  longer than the room its middle has both ways (a wall each side — a
+  drawn border — or half an em from the paper's edge) is narrowed as
+  one about its middle, to 75% at most (the pushes' `rowMid` branch:
+  each piece's `squeeze`, and its place scaled about the middle).
+  paper.pdf's authors' row and both round trips as they were (0, 13).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

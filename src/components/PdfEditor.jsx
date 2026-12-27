@@ -4697,7 +4697,26 @@ export default function PdfEditor({ active }) {
             const grew = mates.map((o) => { const e = edits[o.id]; return e && !e.style && e.text !== o.str ? widthOf(o, e.text) - widthOf(o, o.str) : 0; });
             const at = mates.indexOf(q);
             const shift = grew.slice(0, at).reduce((t, v) => t + v, 0) - grew.reduce((t, v) => t + v, 0) / 2;
-            if (Math.abs(shift) > 0.01) out.set(q.id, shift);
+            // (the row longer than the room its middle has both ways — up
+            // to a wall each side (a card's border) or half an em from the
+            // paper's edge: narrowed as one about its middle, to 75% at
+            // most. An invitation's spaced row given more words ran out
+            // over the card's border lines both sides.)
+            const first = mates[0];
+            const last = mates[mates.length - 1];
+            const x0 = first.pdf.x;
+            const x1 = last.pdf.x + last.pdf.width;
+            const mid = (x0 + x1) / 2;
+            const total = x1 - x0 + grew.reduce((t, v) => t + v, 0);
+            const em = q.pdf.size;
+            const wl = wallBy(first, -1);
+            const wr = wallBy(last, 1);
+            const leftEdge = t && !t[1] && t[0] > 0 ? -t[4] / t[0] : 0;
+            const room = 2 * Math.min(mid - Math.max(leftEdge + 0.5 * em, wl === null ? -Infinity : wl + 0.25 * em), Math.min(sheet - 0.5 * em, wr === null ? Infinity : wr - 0.25 * em) - mid);
+            const f = total > x1 - x0 + 0.5 && Number.isFinite(room) && total > room + 0.5 ? Math.max(0.75, room / total) : 1;
+            const moved = f < 1 ? mid + (q.pdf.x + shift - mid) * f - q.pdf.x : shift;
+            if (Math.abs(moved) > 0.01 || f < 1) out.set(q.id, Math.abs(moved) > 0.01 ? moved : 1e-6);
+            if (f < 1) fitMap.set(q.id, { squeeze: f, size: 0 });
           } catch { /* (stays) */ }
         } else if (Math.abs(by) > 0.01) { out.set(q.id, by); fromMap.set(q.id, movers.slice()); }
         const edit = edits[q.id];
