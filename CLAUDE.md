@@ -2649,6 +2649,18 @@ Editing in the PDF editor:
   or its middle as it's typed, and undone the page is as it was but
   for the selected line's outline and its buttons. Nothing to put
   right.
+- A phrase from a page's foot on to the next page's top — a sentence
+  or a name the page break parted: fd.pdf's "…ends the first page and
+  goes" / "Second page: the pump…" — is found and replaced (`spanPass`,
+  after the column's foot): one of the page's last four lines (a
+  footer may stand under it) with none of its size right under it, and
+  one of the next page's first four lines of that size (a header may
+  stand over it) that the phrase goes on in. Both lines are marked, it
+  counts once, Enter goes to it, "replace" and replace all share the
+  new words between the two (`putSpan`, as any two lines). A footer
+  and the next page's header ("Page 1 of 3" / the report's name, other
+  sizes) aren't joined. The find checks, fn (30), rl9's "on the next
+  page" (6) and big.pdf's times as they were.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

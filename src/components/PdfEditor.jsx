@@ -6094,7 +6094,7 @@ export default function PdfEditor({ active }) {
     if (!(severalWords || (brokenAt && !loose))) return;
     const firstWord = findKey.trim().split(/\s+/)[0];
     const manyWords = findKey.trim().split(/\s+/).length >= 3;
-    doc.pages.forEach((p) => {
+    doc.pages.forEach((p, pi) => {
       const rows = p.items.filter(q => q.box && textOf(q).trim());
       rows.forEach((a) => {
         // (only a line whose end could start the phrase: asked of every
@@ -6166,6 +6166,19 @@ export default function PdfEditor({ active }) {
               && q.box.left - (a.box.left + a.box.width) < Math.max(top.box.width, a.box.width)
               && !rows.some(r => r !== q && r.pdf && Math.abs(r.pdf.size - q.pdf.size) <= 0.02 * q.pdf.size && q.box.top - r.box.top > h * 0.5 && q.box.top - r.box.top < h * 2.2 && over(r, q)))
               .sort((p1, p2) => p1.box.left - p2.box.left).find(across) || null;
+          }
+        }
+        // (or, at a page's foot, the top of the next page: a sentence or
+        // a name the page break parted — "…and goes" / "Second page…"
+        // wasn't found. One of the page's last four lines (a footer may
+        // stand under it) with none of its size right under it, and one
+        // of the next page's first four of that size (a header may
+        // stand over it) that the phrase goes on in.)
+        if (!across(b) && foot && a.pdf && !a.pdf.angle && doc.pages[pi + 1]) {
+          const lowest = [...rows].sort((q, r) => r.box.top - q.box.top).slice(0, 4);
+          if (lowest.includes(a)) {
+            b = doc.pages[pi + 1].items.filter(q => q.box && q.pdf && !q.pdf.angle && textOf(q).trim()).sort((q, r) => q.box.top - r.box.top).slice(0, 4)
+              .filter(q => Math.abs(q.pdf.size - a.pdf.size) <= 0.02 * a.pdf.size).find(across) || null;
           }
         }
         if (across(b)) {
