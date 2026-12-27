@@ -2467,6 +2467,19 @@ Editing in the PDF editor:
   of 21 lines off, other line breaks (short ragged paragraphs).
   Left: a turned line isn't kept on its ground (the place, far longer,
   still reaches past the circle both sides, narrowed).
+- Turned lines held by their right end or their middle, on screen
+  (scratch `sc.mjs` on poster.pdf and rot.pdf): the save had them right,
+  the screen drew them from their start — "September" in the tilted
+  circle stood off to the right until saved. On screen a turned line
+  is turned about its start as ever, then slid back along its own way
+  by what it grew, all of it (right) or half (centre): `translateX(calc(
+  -100% × k × squeeze + its old width × k))` after the `rotate`, the old
+  width in `cqw` (the text layer is a container), `text-align` for a
+  shorter one (`turnedHeld`, `slide` where a line's `pos` is made).
+  An exam paper (LibreOffice from HTML, scratch `exam.html` → exam.pdf:
+  centred headings, an instructions box, numbered questions with
+  sub-parts, marks in brackets at the right, E<sub>k</sub> and v<sup>2</sup>, answer
+  lines of dots and of underscores), ten replacements: all right.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

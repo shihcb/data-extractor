@@ -7381,7 +7381,16 @@ export default function PdfEditor({ active }) {
                     const flushRight = item.align === 'right' && !item.box.turn && !item.picture;
                     // (centred: held by its middle)
                     const centred = item.align === 'center' && !item.box.turn && !item.picture;
+                    // (a turned line held by its right end or its middle — a
+                    // sideways table's amount, a tilted circle's date: turned
+                    // about its start as ever, then slid back along its own
+                    // way by what it grew, all of it or half. The layer is a
+                    // container: 1cqw is a hundredth of the page's width.)
+                    const squeezed = typing ? look.squeeze : narrowed;
+                    const turnedHeld = item.box.turn && !item.picture && (item.align === 'right' || item.align === 'center') ? (item.align === 'right' ? 1 : 0.5) : 0;
+                    const slide = turnedHeld ? `translateX(calc(${-100 * turnedHeld * (squeezed || 1)}% + ${item.box.width * turnedHeld}cqw)) ` : '';
                     const pos = {
+                      ...(turnedHeld ? { textAlign: item.align } : null),
                       ...(flushRight ? { right: `${100 - item.box.left - item.box.width}%`, textAlign: 'right', transformOrigin: '100% 0' } : null),
                       ...(centred ? { textAlign: 'center', transformOrigin: '50% 0' } : null),
                       left: flushRight ? 'auto' : centred ? `${item.box.left + item.box.width / 2}%` : `${item.box.left}%`,
@@ -7394,7 +7403,7 @@ export default function PdfEditor({ active }) {
                       // Turned with the text (about its top-left corner)
                       // (the shift up goes along the text's own up, so after the turn)
                       // (and squeezed to the original's room, when it's a stand-in)
-                      transform: `${centred ? 'translateX(-50%) ' : ''}${item.box.turn ? `rotate(${item.box.turn}deg) ` : ''}translateY(${Math.min(0, shift)}em)${typing && look.squeeze !== 1 ? ` scaleX(${look.squeeze})` : narrowed !== 1 ? ` scaleX(${narrowed})` : ''}`,
+                      transform: `${centred ? 'translateX(-50%) ' : ''}${item.box.turn ? `rotate(${item.box.turn}deg) ` : ''}${slide}translateY(${Math.min(0, shift)}em)${typing && look.squeeze !== 1 ? ` scaleX(${look.squeeze})` : narrowed !== 1 ? ` scaleX(${narrowed})` : ''}`,
                       ...look.css,
                     };
                     // A picture of text being changed: covered whole on screen too
