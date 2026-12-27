@@ -6154,6 +6154,24 @@ export default function PdfEditor({ active }) {
         };
         const narrow0 = celled(row) && blockOf(row).length >= 3 && /^\p{Ll}/u.test(b[0].str.trim());
         if (!proven && ((!narrow0 && !full(row, col, b)) || !broken(row, b, column))) return;
+        // (a code listing isn't re-broken: fixed-width lines one under the
+        // other — "total = 0" took "count = count +" up from the line under)
+        if (!proven && row.some(q => q.font?.base === 'Courier')) return;
+        // (nor lines the page didn't wrap: in a paragraph every line but the
+        // last is full — the next line's first word wouldn't have fitted on
+        // it. A poem's lines, a list's entries end where their words do: one
+        // of the block's rows with room for the word under it says so, and
+        // "and takes the sand away" no longer runs on into the next line.)
+        if (!proven && !narrow0 && !row.some(q => q.just)) {
+          const rowsOf = [...new Set([row, ...blockOf(row)])].sort((r1, r2) => r2[0].pdf.y - r1[0].pdf.y);
+          for (let k = 0; k + 1 < rowsOf.length; k++) {
+            const r1 = rowsOf[k];
+            const r2 = rowsOf[k + 1];
+            if (r1.some(q => q.just) || r1[0].pdf.y - r2[0].pdf.y > 1.7 * r1[0].pdf.size) continue;
+            const word = r2[0].str.trim().split(BREAKS)[0] || '';
+            if (wide(r1, q => q.str) + natural(r2[0], ` ${word}`) < col.column * 0.97) return;
+          }
+        }
         // (a line of prose: five words or more, unless it's justified — an
         // address's lines, one under the other and about as long, passed
         // for a paragraph: the widest of them is its own "column", and

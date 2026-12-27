@@ -1820,6 +1820,19 @@ Editing in the PDF editor:
   on each side of the row (`celled`, by the page's `walls`): by their
   words a list's short entries and a cell's wrapped lines are alike.
   The lists stay lists; sr.pdf's comment still re-breaks in its cell.
+- lists.pdf, the rest (entries made longer and shorter, by every
+  re-breaking rule): the lists, the glossary and the tags keep their
+  lines. Two faults, both older than the narrow-column rule: a code
+  listing's line made shorter took words up from the line under it
+  ("total = 0 count = count +" / "1"), and a poem's line made longer
+  ran on into the next. `reflow` leaves fixed-width lines alone
+  (Courier: a listing), and re-breaks a ragged block only when the page
+  wrapped it: every row of it but the last is full — the first word of
+  the row under wouldn't have fitted on it (within 3% of the column).
+  One row with room for that word says the lines end where their words
+  do: a poem, a list of long entries, lines broken by hand.
+  Round trips after it: word2 4 lines off (12), word 12 (16), chrome4
+  16 (20), news 3 (7); the rest as they were.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
