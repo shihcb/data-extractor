@@ -2223,6 +2223,17 @@ Editing in the PDF editor:
   before `markAligned`). menu.pdf's prices still end at 510.35 and its
   round trip is 2 lines off; the eighteen older files' justified
   counts, rb (19) as they were.
+- brk.pdf, the rest: same-width swaps in a subscription's amount at
+  its decimal tab, an agenda line, its time, and the justified
+  paragraph either side of its break move nothing (kw.py's "moved" on
+  an agenda line is pdftotext cutting "officers.....8.10" another way:
+  the places are the same). Its round trip brought the agenda's lines
+  back a dot short of their times — the room for the dots, reckoned
+  from a line saved once, came a hair under a whole dot: a dot that's
+  all but there counts (`reflow`'s first pass: + 0.2 of a dot). The
+  dots back as they were (104, 117); brk.pdf 4 lines off (the
+  paragraph's break a word on); word3's leaders and round trip (2) as
+  before; rb 19 ok.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

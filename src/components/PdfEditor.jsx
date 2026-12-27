@@ -6113,7 +6113,9 @@ export default function PdfEditor({ active }) {
         const unit = q.pdf.width / natural(q, q.str);
         const dot = natural(q, lead[2].repeat(20)) / 20;
         const give = longer ? natural(after, ae.text) * (after.pdf.width / natural(after, after.str)) - after.pdf.width : 0;
-        const n = Math.max(3, Math.floor(((q.pdf.width - give) / unit - natural(q, words)) / dot));
+        // (a dot that's all but there counts: a line saved once and changed
+        // back came a dot short of its time)
+        const n = Math.max(3, Math.floor(((q.pdf.width - give) / unit - natural(q, words)) / dot + 0.2));
         const text = !longer && words === lead[1].trimEnd() ? q.str : words + lead[2].repeat(n);
         if (text !== text0) putText(next, q, text);
       } catch { /* (as typed) */ }
