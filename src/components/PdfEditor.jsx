@@ -909,12 +909,16 @@ function markAligned(items, pageMid, walls = []) {
     let near = 0;
     let rights = 0;
     let mids = 0;
-    const mid = a.pdf.x + a.pdf.width / 2;
+    // (a letter-spaced line's width takes in the space after its last
+    // letter: its middle is half of that further left — spaced capitals,
+    // centred among centred lines, were 1.5pt off them all and "flush right")
+    const midOf = (q) => q.pdf.x + (q.pdf.width - (q.letter ? q.letter * q.pdf.size : 0)) / 2;
+    const mid = midOf(a);
     lines.forEach((b) => {
       if (b === a) return;
       if (Math.abs(b.pdf.x - a.pdf.x) < 0.75) lefts++;
       if (Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75) rights++;
-      if (Math.abs(b.pdf.x + b.pdf.width / 2 - mid) < 0.75) {
+      if (Math.abs(midOf(b) - mid) < 0.75) {
         mids++;
         if (Math.abs(b.pdf.y - a.pdf.y) < 4 * Math.max(em, b.pdf.size)) near++;
       }
@@ -1040,8 +1044,15 @@ function markAligned(items, pageMid, walls = []) {
       group.forEach(b => seen.add(b));
       if (group.length < 2 || group.some(b => b.just || LEADS.test(b.str))) return;
       const x0 = group[0].pdf.x;
-      const end = group[group.length - 1].pdf.x + group[group.length - 1].pdf.width;
-      if (Math.abs((x0 + end) / 2 - pageMid) > 1.5 || x0 - margin < 2 * a.pdf.size) return;
+      const lastOf = group[group.length - 1];
+      // (less the space after a letter-spaced row's last letter)
+      const end = lastOf.pdf.x + lastOf.pdf.width - (lastOf.letter ? lastOf.letter * lastOf.pdf.size : 0);
+      // (the page's widest line may be such a row — an invitation's line
+      // of spaced capitals in two pieces — where three lines and more are
+      // centred on its middle: it needn't be set in from the margin)
+      const rowMiddle = (x0 + end) / 2;
+      const among = lines.filter(b => !group.includes(b) && b.align === 'center' && Math.abs(b.pdf.x + (b.pdf.width - (b.letter ? b.letter * b.pdf.size : 0)) / 2 - rowMiddle) < 1).length >= 3;
+      if (Math.abs(rowMiddle - pageMid) > 1.5 || (x0 - margin < 2 * a.pdf.size && !among)) return;
       if (lines.some(b => !group.includes(b) && Math.abs(b.pdf.x - x0) < 1)) return;
       if (group.reduce((n, b) => n + b.str.trim().split(/\s+/).length, 0) > 16) return;
       const id = group[0].id;
@@ -2805,7 +2816,7 @@ export default function PdfEditor({ active }) {
         // its spacing.
         if (pictures?.runs) {
           items.forEach((it) => {
-            if (!it.pdf || it.pdf.angle || it.picture || it.added || it.str.length < 8) return;
+            if (!it.pdf || it.pdf.angle || it.picture || it.added || it.str.length < 3) return;
             const on = pictures.runs.filter(r => Math.abs(r.y - it.pdf.y) < 0.5 && r.x > it.pdf.x - 0.5 && r.x < it.pdf.x + it.pdf.width - 0.5 && r.x1 !== undefined).sort((a, b) => a.x - b.x);
             const one = (r) => [...(r.t || '')].length === 1 && /\S/.test(r.t);
             const gaps = [];
@@ -2814,7 +2825,10 @@ export default function PdfEditor({ active }) {
             // line starts in: this editor's lines, saved with theirs)
             const tc = on.find(r => (r.t || '').trim())?.tc;
             if (tc > 0.008 * it.pdf.size && tc < 0.6 * it.pdf.size && !it.tracked) { it.letter = tc / it.pdf.size; return; }
-            if (gaps.length < 6 || gaps.length < 0.6 * on.length) return;
+            // (a short word — "AT TWO", "O'CLOCK" on an invitation's second
+            // line — by two gaps, when all of it is set letter by letter)
+            const short = it.str.length < 8 && on.filter(r => (r.t || '').trim()).every(one);
+            if (gaps.length < (short ? 2 : 6) || gaps.length < 0.6 * on.length) return;
             gaps.sort((a, b) => a - b);
             const mid = gaps[gaps.length >> 1];
             if (mid > 0.008 * it.pdf.size && mid < 0.6 * it.pdf.size && gaps[gaps.length >> 2] > 0.5 * mid) it.letter = mid / it.pdf.size;
@@ -2951,6 +2965,10 @@ export default function PdfEditor({ active }) {
         // words were spread out when the dots were made up again, and the
         // dots ran into the time after them)
         items.forEach((it) => { if (it.just && !it.just.hard && /([.…·_-])\1{5,}\s*$/.test(it.str || '')) delete it.just; });
+        // (nor words set evenly apart by their letter-spacing — an
+        // invitation's line of spaced capitals, centred: its new words
+        // were spread to the old width, the gaps between them a word wide)
+        items.forEach((it) => { if (it.just && !it.just.whole && !it.just.hard && it.letter >= 0.1) delete it.just; });
         if (!(viewport.rotation % 360)) markAligned(items, (page.view[0] + page.view[2]) / 2, pictures?.walls || []);
         // (turned lines too — a table set sideways: the lines of one angle in
         // their own frame, so a turned amount is held by its right end. Not
@@ -3809,6 +3827,8 @@ export default function PdfEditor({ active }) {
           // spaces are, again; in the font's own standard face the letters
           // came out 1–2% wide and every word half a point off)
           if (raw.just?.whole && !fit.track && fit.squeeze > 1) fit = { squeeze: 1, track: 0 };
+          // (the page's own letter-spacing, in a stand-in too)
+          if (raw.letter && !item.restyled && !fit.track) fit = { squeeze: 1, track: raw.letter * size };
           squeeze = fit.squeeze;
           track = fit.track;
           if (safe.text) runs = [{ text: safe.text, along: 0 }];
@@ -3818,13 +3838,14 @@ export default function PdfEditor({ active }) {
           newWidth = safe.text && !mixed ? drawnWidth(font, safe.text, size) * squeeze + track * Math.max(0, [...safe.text].length - 1) : 0;
           if (mixed) {
             squeeze = 1;
-            track = 0;
+            track = raw.letter && !item.restyled ? raw.letter * size : 0;
             runs = [];
             let pos = 0;
             mixed.forEach((q) => {
-              if (!q.font) { pos += (info.spaceWidth || info.spaceGuess || 0.278) * size * [...q.text].length; return; }
+              const n = [...q.text].length;
+              if (!q.font) { pos += ((info.spaceWidth || info.spaceGuess || 0.278) * size + track) * n; return; }
               runs.push({ text: q.text, along: pos, font: q.font });
-              pos += q.font === font ? drawnWidth(font, q.text, size) : q.font.widthOfTextAtSize(q.text, size);
+              pos += (q.font === font ? drawnWidth(font, q.text, size) : q.font.widthOfTextAtSize(q.text, size)) + track * n;
             });
             newWidth = pos;
           }
@@ -4135,6 +4156,7 @@ export default function PdfEditor({ active }) {
     // widths as the page gives them reach to the next word, and the
     // stand-in was taken for letter-spaced print: "S i g n e d  f o r")
     if (item.just?.hard) fit = { squeeze: 1, track: 0 };
+    if (item.letter && !item.restyled && !fit.track) fit = { squeeze: 1, track: item.letter };
     // (spaced out like the original: letter-spaced print stays letter-spaced)
     return spaced({ css: fit.track ? { ...stand, letterSpacing: `${fit.track.toFixed(4)}em` } : stand, text, squeeze: fit.squeeze, track: fit.track });
   };
@@ -6070,7 +6092,7 @@ export default function PdfEditor({ active }) {
     // looked for would be found there again, for good)
     for (let n = 0; n < row.hits; n++) {
       const parts = row.items.map(now);
-      const done = replaceAlong(parts, findText, replaceText, { ocr: row.items.some(ocrRead), whole: wholeWords, loose: nearly, sizes: row.items.map(q => q.pdf.size) }, row.seps);
+      const done = replaceAlong(parts, findText, replaceText, { ocr: row.items.some(ocrRead), whole: wholeWords, loose: nearly, sizes: row.items.map(q => q.pdf.size), wrapAt: row.wrapAt }, row.seps);
       if (!done) return;
       // (two rows: the lower one doesn't start with the space its first
       // words are left with)

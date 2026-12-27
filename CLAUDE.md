@@ -2302,6 +2302,38 @@ Editing in the PDF editor:
   they "ran on" from one another by a justified row's 1.6em (`follows`
   is never true of a hard line). Both at full size, spread as they
   were. mort's round trip 0, judg's 3, rb 19 ok.
+- The stand-in path swept (scratch `tz.py <saved>`: every line the save
+  wrote narrowed, stretched or letter-spaced, with its font and size):
+  "the" → "the «x»" (letters the subsets haven't) on thirteen files of
+  LibreOffice's and Chromium's — nothing letter-spaced, nothing fitted
+  wrongly; the narrowed lines are lines that grew.
+  An invitation (Chromium, scratch `mkinv.mjs` → invite.pdf: every
+  line centred, capitals letter-spaced 3pt, names in 30pt italics),
+  ten replacements. Put right:
+  a line of letter-spaced capitals was a "justified line" — its words
+  stand evenly apart by their spacing — so its new words were spread to
+  the old width, a word's width between them: words joined by
+  `justified` aren't `just` where the line is letter-spaced (`letter`
+  0.1em and more; the open);
+  and it was "flush right", not centred: a letter-spaced line's width
+  takes in the space after its last letter, so its middle is half of
+  that off the other lines' (`markAligned`'s `midOf`; `rowMid`'s end);
+  a short word set letter by letter ("AT TWO", "O'CLOCK": under eight
+  letters) is told as letter-spaced by two gaps;
+  the page's letter-spacing is kept in a stand-in too (the save's and
+  the look's `fit.track`) and in a line written in two fonts (`mixed`:
+  `Tc`, and each run placed by it) — the new words came out unspaced
+  beside spaced ones;
+  a phrase over two rows of pieces replaced by another number of words
+  is shared between the rows as it is down two plain lines
+  (`replaceAlong`'s `wrapAt` / `split`: the upper row's first piece of
+  it and the lower row's first): "AT TWO" / "O'CLOCK" given six words
+  had them all on the upper row.
+  Left: that upper row is two pieces centred as one; it isn't told as
+  such (its first piece starts at the page's own margin, where other
+  lines do), so "AT HALF PAST THREE" grows rightwards and is set small.
+  ls.pdf's swaps and round trip (10), the eighteen older files' marks
+  and justified counts, txt, rb (19), the find checks as they were.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

@@ -399,6 +399,18 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
   for (let k = i; k <= j; k++) counts.push(words(joined.slice(Math.max(s, starts[k]), Math.min(e, starts[k] + parts[k].length))).length);
   const put = words(cased(replacement, joined.slice(s, e), query));
   const shared = put.length === counts.reduce((a, b) => a + b, 0) && counts.every(c => c > 0);
+  // Two rows (`wrapAt`: the lower row's first piece) and not as many new
+  // words: each row takes its part of them by its part of the old ones,
+  // the upper in its first piece of the phrase, the lower in its own
+  // first — "at two" / "o'clock" given six words had them all on the
+  // upper row, set tiny and off the card.
+  const lower = opts?.wrapAt;
+  let split = 0;
+  if (!shared && lower > i && lower <= j && put.length >= 2) {
+    const upper = counts.slice(0, lower - i).reduce((a, b) => a + b, 0);
+    const total = counts.reduce((a, b) => a + b, 0);
+    if (upper > 0 && upper < total) split = Math.min(put.length - 1, Math.max(1, Math.round(put.length * upper / total)));
+  }
   const out = parts.slice();
   // Two pieces that meet inside a word — small capitals' big first letter
   // and the smaller ones after it ("T" + "HE"), "1" + "st": the first
@@ -427,7 +439,7 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
   for (let k = i; k <= j; k++) {
     const head = k === i ? parts[k].slice(0, s - starts[k]) : '';
     const tail = k === j ? parts[k].slice(e - starts[k]) : '';
-    const mid = shared ? put.splice(0, counts[k - i]).join(' ') : k === i ? put.join(' ') : '';
+    const mid = shared ? put.splice(0, counts[k - i]).join(' ') : split ? (k === i ? put.slice(0, split).join(' ') : k === lower ? put.slice(split).join(' ') : '') : k === i ? put.join(' ') : '';
     // (a piece that starts right where the one before ends — the O of
     // "H2O" — keeps the space its own words began with: there's none
     // between the pieces, and "CO2" met the "and" after it)
@@ -438,7 +450,7 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
   // (all of it in the first piece: the full stop or comma the last piece is
   // left starting with goes after it — a space apart from it on the page,
   // "1st March." → "2nd April" read "2nd April .")
-  if (!shared && j > i && seps?.[j - 1] !== '') {
+  if (!shared && !split && j > i && seps?.[j - 1] !== '') {
     const m = /^[.,;:!?)\]%»”’]+/.exec(out[j]);
     if (m && out[i].trim()) {
       out[i] += m[0];
