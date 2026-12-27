@@ -5699,6 +5699,10 @@ export default function PdfEditor({ active }) {
   // piece of a phrase that runs on: what Enter goes to, once a match, not
   // once for each line it's on)
   const heads = new Set();
+  // (and the other lines or pieces of the phrase each one starts: marked
+  // stronger with it when Enter goes there)
+  const phrases = new Map();
+  const phrase = (head, ids) => { const set = phrases.get(head) || new Set(); ids.forEach(id => set.add(id)); phrases.set(head, set); };
   // (how many times the words are there — what the stats say: a line
   // holding them twice is two, a phrase wrapped over two lines one. By
   // lines marked, 61 names on three pages were "matches 75".)
@@ -5817,6 +5821,7 @@ export default function PdfEditor({ active }) {
           found += 1;
           matches.add(a.id);
           heads.add(a.id);
+          phrase(a.id, [b.id]);
           matches.add(b.id);
         } else if (manyWords && a.pdf && !a.pdf.angle) {
           // Down the lines under it, each the nearest lower one that lies
@@ -5850,6 +5855,7 @@ export default function PdfEditor({ active }) {
               found += 1;
               on.forEach(q => matches.add(q.id));
               heads.add(a.id);
+              phrase(a.id, on.map(q => q.id));
             }
           }
         }
@@ -5874,7 +5880,7 @@ export default function PdfEditor({ active }) {
       if (!hits.length) return;
       rowSpans.push({ ...row, hits: hits.length });
       found += hits.length;
-      hits.forEach(([i, j]) => { heads.add(row.items[i].id); for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
+      hits.forEach(([i, j]) => { heads.add(row.items[i].id); phrase(row.items[i].id, row.items.slice(i, j + 1).map(q => q.id)); for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
     }));
   }
   // A phrase that runs from a row of several pieces on to the row under it
@@ -5907,7 +5913,7 @@ export default function PdfEditor({ active }) {
       if (!hits.length) return;
       rowSpans.push({ items, seps, hits: hits.length, wrapAt: nA });
       found += hits.length;
-      hits.forEach(([i, j]) => { heads.add(items[i].id); for (let k = i; k <= j; k++) matches.add(items[k].id); });
+      hits.forEach(([i, j]) => { heads.add(items[i].id); phrase(items[i].id, items.slice(i, j + 1).map(q => q.id)); for (let k = i; k <= j; k++) matches.add(items[k].id); });
     }));
   };
   wrapPass(false);
@@ -5941,7 +5947,7 @@ export default function PdfEditor({ active }) {
         if (!hits.length) return;
         rowSpans.push({ ...row, hits: hits.length });
         found += hits.length;
-        hits.forEach(([i, j]) => { heads.add(row.items[i].id); for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
+        hits.forEach(([i, j]) => { heads.add(row.items[i].id); phrase(row.items[i].id, row.items.slice(i, j + 1).map(q => q.id)); for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
       });
     });
     // (and down two lines: "typography with two rounds of revisions" where
@@ -6533,6 +6539,7 @@ export default function PdfEditor({ active }) {
   // marked stronger than the rest
   const [findAt, setFindAt] = useState(null); // { key, id }
   const currentMatch = findAt && findAt.key === findKey && matches.has(findAt.id) ? findAt.id : null;
+  const currentAlso = (currentMatch && phrases.get(currentMatch)) || null;
   const glide = useRef({ pieces: [], frame: 0 });
   const glideBy = (dx, dy) => {
     const sc = scrollRef.current;
@@ -7320,7 +7327,7 @@ export default function PdfEditor({ active }) {
                       <TextItem
                         key={item.id}
                         data-item={item.id}
-                        className={`pdf-text-item ${leadsUnder.current.has(raw.id) ? 'lead' : ''} ${!gone && matches.has(item.id) ? 'match' : ''} ${!gone && item.id === currentMatch ? 'current' : ''} ${!gone && ((raw.unsure && !edit) || lossy.has(raw.id) || (edit && fits.current.get(raw.id)?.over)) ? 'unsure' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
+                        className={`pdf-text-item ${leadsUnder.current.has(raw.id) ? 'lead' : ''} ${!gone && matches.has(item.id) ? 'match' : ''} ${!gone && (item.id === currentMatch || currentAlso?.has(item.id)) ? 'current' : ''} ${!gone && ((raw.unsure && !edit) || lossy.has(raw.id) || (edit && fits.current.get(raw.id)?.over)) ? 'unsure' : ''} ${movable ? 'movable' : ''} ${movable && item.id === targetId ? 'picked' : ''} ${!gone && raw.id === selected && editing !== raw.id ? 'selected' : ''}`}
                         edited={!!edit}
                         // (its words as they were, in a new look or place: nothing to blank)
                         instant={!!edit && !raw.added && edit.text === raw.str}

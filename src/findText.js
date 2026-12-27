@@ -148,7 +148,32 @@ export function findIn(text, query, { ocr = false, whole = false, loose = false 
 // makes "TOTAL" "SUM" and "Total" "Sum" (and "Queen Street" "King Avenue"). Finding never minds case, so a
 // heading in capitals was otherwise left with small letters in it. Typed
 // with a capital anywhere ("Sum", "iPhone"), it goes in as typed.
+// A close match's marks stay: found with punctuation left out of the
+// comparing ("Services means the design" for “Services” means the design,
+// "Hosting 12 months" for "Hosting (12 months)"), the words found have
+// marks at their edges that weren't typed. Where the new words are as many
+// as the old (and as the ones typed), each takes the marks its old word
+// had where the typed one had none: “Works” means the planning, "Server
+// (24 months)". Else it goes in as typed.
+function marked(put, was, query) {
+  const split = (t) => t.trim().split(/\s+/).filter(Boolean);
+  const [p, w, q] = [split(put), split(was), split(query)];
+  if (!p.length || p.length !== w.length || q.length !== w.length) return put;
+  const lead = (t) => t.match(/^[^\p{L}\p{N}]*/u)[0];
+  const trail = (t) => (/[\p{L}\p{N}]/u.test(t) ? t.match(/[^\p{L}\p{N}]*$/u)[0] : '');
+  let changed = false;
+  const out = p.map((word, i) => {
+    const pre = lead(w[i]) && !lead(q[i]) && !lead(word) && /[\p{L}\p{N}]/u.test(w[i]) ? lead(w[i]) : '';
+    const post = trail(w[i]) && !trail(q[i]) && !trail(word) ? trail(w[i]) : '';
+    if (pre || post) changed = true;
+    return pre + word + post;
+  });
+  return changed ? out.join(' ') : put;
+}
 export function cased(replacement, was, query = '') {
+  return marked(casedOnly(replacement, was, query), was, query);
+}
+function casedOnly(replacement, was, query = '') {
   // A number typed plain takes the thousands of the one it replaces:
   // "1250" → "1300" makes "1,250.00" "1,300.00" (and "1'250" "1'300")
   // (its decimals after it, if it has them: "12000.00" → "12,000.00")

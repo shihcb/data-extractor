@@ -1982,6 +1982,30 @@ Editing in the PDF editor:
   on to the next, and each is one undo (scratch `k1.mjs <file> <find>
   <replace>`: Enter, Enter, replace, replace, undo, undo, redo — what's
   current, marked and changed after each).
+- A close match's marks stay when it's replaced (`marked`, through
+  `cased` in findText.js — so in a line, down the lines and along a row
+  alike): the words found have marks at their edges that weren't typed
+  (“Services” for "Services", "(12" for "12", "Carter," for "carter").
+  Where the new words are as many as the old ones and the ones typed,
+  each takes the marks its old word had where the typed one had none:
+  "Services means the design" → "Works means the planning" gives
+  “Works” means the planning (the closing quote was lost), "thirty 30
+  days written notice" → "sixty 60 days prior notice" gives "sixty (60)
+  days’ prior notice", "olivia carter accounts" → "jane doe finance"
+  "Jane Doe, Finance". Not as many words: it goes in as typed, as
+  before. To take a mark out, type it in the find box (then it's no
+  close match). Marks inside a word (a date's, a code's) are the new
+  word's own.
+  The current match is marked stronger on every line and piece it's on
+  (`phrases`: each head's other ids; `currentAlso`), not only its first.
+  Probed and right as they were: wrong or missing accents ("Musee",
+  "cote", "Etudiants"), straight for curly quotes and apostrophes, two
+  spaces, a space typed last or first, whole words with a phrase over a
+  line's end or down three lines (no part-words), and rl9.pdf's "on the
+  next page" → "overleaf" → back: six of six each way. (Back again in a
+  saved file the row is narrowed where "page." could go down: after the
+  save "…overleaf." ends its line with a full stop, short — a
+  paragraph's last line to all appearances.)
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
