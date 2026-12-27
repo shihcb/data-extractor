@@ -236,11 +236,15 @@ export function replaceIn(text, query, replacement, opts) {
 // the word began, the hyphen gone. A hyphen of the word's own ("state-" /
 // "of-the-art") is kept in the comparing.
 export const BREAK = /\p{L}[-‐\u00ad]$/u;
+export const SPLIT = /[\p{L}\p{N}]\/$/u;
 function brokenWord(a, b, query, replacement, opts) {
   const head = a.trimEnd();
   const tail = b.trimStart();
-  if (!BREAK.test(head) || !/^\p{L}/u.test(tail)) return null;
-  for (const start of [head.slice(0, -1), head]) {
+  // (or one broken after a slash, nothing added: a unit in a narrow cell,
+  // "mL/min/" / "1.73m²", a path, a web address)
+  const slash = SPLIT.test(head) && /^[\p{L}\p{N}]/u.test(tail);
+  if (!slash && (!BREAK.test(head) || !/^\p{L}/u.test(tail))) return null;
+  for (const start of slash ? [head] : [head.slice(0, -1), head]) {
     const joined = start + tail;
     const cut = start.length;
     const hit = findIn(joined, query, opts).find(([s, e]) => s < cut && e > cut);
@@ -277,9 +281,16 @@ export function replaceAcross(a, b, query, replacement, opts) {
   const words = (t) => t.trim().split(/\s+/).filter(Boolean);
   const onFirst = words(joined.slice(s, a.length)).length;
   const put = words(cased(replacement, was, query));
-  const shared = put.length === words(was).length && onFirst > 0 && onFirst < put.length;
-  const first = shared ? put.slice(0, onFirst).join(' ') : put.join(' ');
-  const second = shared ? put.slice(onFirst).join(' ') : '';
+  const total = words(was).length;
+  // (not as many words: each line takes its part of the new ones by its
+  // part of the old — "Report date: 21 March" / "2024", flush right, given
+  // "Thursday 21 March 2024" had it all on the first line, narrowed into
+  // the title beside it, and the second line empty)
+  const n = put.length === total ? onFirst
+    : onFirst > 0 && onFirst < total && put.length >= 2 ? Math.min(put.length - 1, Math.max(1, Math.round(put.length * onFirst / total))) : put.length;
+  const shared = n > 0 && n < put.length;
+  const first = shared ? put.slice(0, n).join(' ') : put.join(' ');
+  const second = shared ? put.slice(n).join(' ') : '';
   let rest = b.slice(e - a.length - 1);
   // (all of it on the first line: the comma or full stop the second line
   // is left starting with goes after the new words — "…go to John" /

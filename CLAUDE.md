@@ -2079,6 +2079,25 @@ Editing in the PDF editor:
   the plain words before it can't pass it — narrowing is all a change
   of words can do. It needs pieces that change rows: the design PM
   waits for, too.)
+- lab.pdf, the rest (its ruled tables, the header at the right, the
+  comment): results in their right-held cells, flags, units and the
+  re-broken comment come out right. Two things put right:
+  a phrase down two lines replaced by another number of words is shared
+  out between the two (`replaceAcross`): each line takes its part of
+  the new words by its part of the old ones, one word at least each —
+  it all went on the first line. "Report date: 21 March" / "2024",
+  flush right beside the laboratory's name, given "Thursday 21 March
+  2024", was narrowed into the name with its second line empty; now
+  "…Thursday 21 March" / "2024". inv.pdf's "John Smith" → "Dr. Jane
+  O’Neil-Smith" over a line's end is "…go to Dr. Jane" / "O’Neil-Smith,
+  who handled…". One new word for a phrase, or none, still goes on the
+  first line, the comma after it with it;
+  a word broken after a slash at a line's end, nothing added — a unit
+  in a narrow cell, "mL/min/" / "1.73m²", a web address — is found
+  whole and replaced across the two (`SPLIT` beside `BREAK` in
+  findText.js, through `brokenWord`): it wasn't found at all.
+  Left: the comment's last line, made a line longer with "Authorised
+  by" two lines under it, is narrowed to 75% (no room to wrap).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { ArrowDown, CopyPlus, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, ScanSearch, Search, Sparkles, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress, readingIn } from '../ocr';
-import { BREAK, alongHits, fold, replaceAlong, findIn, replaceIn, replaceAcross, replaceDown } from '../findText';
+import { BREAK, SPLIT, alongHits, fold, replaceAlong, findIn, replaceIn, replaceAcross, replaceDown } from '../findText';
 import { removeText } from '../pdfText';
 import { baseName, canvasToBlob, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
 import { MOTION, MOTION_MS, canAnimate, motionEase, prefersReducedMotion } from '../motion';
@@ -5751,7 +5751,7 @@ export default function PdfEditor({ active }) {
   // (or a word the page broke with a hyphen at a line's end: "infor-" /
   // "mation" is found as "information")
   const severalWords = /\S\s+\S/.test(findKey.trim());
-  const brokenAt = findKey.trim() ? doc.pages.some(p => p.items.some(q => BREAK.test(textOf(q).trimEnd()))) : false;
+  const brokenAt = findKey.trim() ? doc.pages.some(p => p.items.some(q => BREAK.test(textOf(q).trimEnd()) || SPLIT.test(textOf(q).trimEnd()))) : false;
   // (`loose`: the close matches' pass — spaces and punctuation left out)
   const spanPass = (loose) => {
     if (!(severalWords || (brokenAt && !loose))) return;
@@ -5765,7 +5765,7 @@ export default function PdfEditor({ active }) {
         const tail = textOf(a).slice(-(findKey.length + (loose ? 16 : 4)));
         // (a broken word's first half must be in what's looked for)
         const end = textOf(a).trimEnd();
-        const half = BREAK.test(end) ? fold(end.slice(0, -1).split(/\s+/).pop(), { ocr: ocrRead(a) }).s : '';
+        const half = BREAK.test(end) ? fold(end.slice(0, -1).split(/\s+/).pop(), { ocr: ocrRead(a) }).s : SPLIT.test(end) ? fold(end.split(/\s+/).pop(), { ocr: ocrRead(a) }).s : '';
         const broken = !loose && !!half && fold(findKey, { ocr: ocrRead(a) }).s.includes(half);
         if (!broken && !(severalWords && findIn(tail, firstWord, { ocr: ocrRead(a), loose }).length)) return;
         // The line under it: the nearest one lower down (not far) that lies
