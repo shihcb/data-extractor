@@ -3803,7 +3803,7 @@ export default function PdfEditor({ active }) {
           // write, a minus sign say, threw and the whole save failed)
           const was = item.str ? encodable(font, item.str).text : '';
           const fitTo = raw.just && !raw.just.whole && !item.moved ? raw.just.words + raw.just.gaps * drawnWidth(font, ' ', size) : width;
-          let fit = was && !item.restyled && !fits.current.get(raw.id)?.unfit ? fitWidth(fitTo, drawnWidth(font, was, size), [...was].length, raw.tracked) : { squeeze: 1, track: 0 };
+          let fit = was && !item.restyled && !fits.current.get(raw.id)?.unfit && !raw.just?.hard ? fitWidth(fitTo, drawnWidth(font, was, size), [...was].length, raw.tracked) : { squeeze: 1, track: 0 };
           // (a justified line the page gave whole is wider than its letters
           // by its stretched spaces: they aren't stretched to fill it — its
           // spaces are, again; in the font's own standard face the letters
@@ -4131,6 +4131,10 @@ export default function PdfEditor({ active }) {
     const room = item.just && !item.just.whole ? (item.just.words + item.just.gaps * cssWidthEm(stand, ' ') * item.pdf.size) / item.pdf.size : item.pdf.width / item.pdf.size;
     let fit = item.restyled || fits.current.get(item.id)?.unfit ? { squeeze: 1, track: 0 } : fitWidth(room, cssWidthEm(stand, item.str), [...item.str].length, item.tracked);
     if (item.just?.whole && !fit.track && fit.squeeze > 1) fit = { squeeze: 1, track: 0 };
+    // (nor a line spread right across its column — `hard`: its words'
+    // widths as the page gives them reach to the next word, and the
+    // stand-in was taken for letter-spaced print: "S i g n e d  f o r")
+    if (item.just?.hard) fit = { squeeze: 1, track: 0 };
     // (spaced out like the original: letter-spaced print stays letter-spaced)
     return spaced({ css: fit.track ? { ...stand, letterSpacing: `${fit.track.toFixed(4)}em` } : stand, text, squeeze: fit.squeeze, track: fit.track });
   };
@@ -4227,6 +4231,10 @@ export default function PdfEditor({ active }) {
         const q = row[i];
         const before = row[i - 1];
         if (!q || !before) return false;
+        // (a line spread right across its cell is a line of its own: two
+        // of them side by side — "Signed for the Society", "Accepted by the
+        // borrowers" — were fitted as one sentence, both set tiny)
+        if (q.just?.hard || before.just?.hard) return false;
         const gap = q.pdf.x - (before.pdf.x + before.pdf.width);
         const em = Math.max(q.pdf.size, before.pdf.size);
         // (in a justified row the gap is a stretched space: up to 1.6em,

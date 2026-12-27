@@ -2282,6 +2282,26 @@ Editing in the PDF editor:
   2px out, 1px white — not a shadow: a changed line's shadow is its
   cover's) shows on a dark page and is nothing on white. ed, r7, r57
   (idle: no frames) as they were.
+- The harsh probe ("the" → "the very long-awaited" everywhere, saved
+  and looked at) on word, rl8, contract, lab, mort. Paragraphs with a
+  line free under them grow by it (lab.pdf's comment: four lines for
+  three). word.pdf's two paragraphs gain 40% with a heading or the next
+  paragraph right under them: their rows are filled to the margin and
+  what's left over lands on one row, set small and past the margin
+  (measured from the save: `pdftotext -bbox`, each row's reach — the
+  picture, cropped, made full rows look short). That's the fitting's
+  limit, not a row that could have sent words on.
+  mort.pdf's two signature lines, side by side and both spread across
+  their cells (`hard`), showed two faults, put right: written in a
+  stand-in (the new words had a hyphen the subset hasn't) they came
+  out letter-spaced — "S i g n e d  f o r" — since a hard line's words
+  as the page gives them reach to the next word, and the stand-in was
+  fitted to that as to letter-spaced print (no `fitWidth` for a hard
+  line, in the look and in the save); and changed together they were
+  fitted as one sentence, both narrowed and set small — 11pt apart
+  they "ran on" from one another by a justified row's 1.6em (`follows`
+  is never true of a hard line). Both at full size, spread as they
+  were. mort's round trip 0, judg's 3, rb 19 ok.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
