@@ -3714,7 +3714,10 @@ export default function PdfEditor({ active }) {
           squeeze = fit.squeeze;
           track = fit.track;
           if (safe.text) runs = [{ text: safe.text, along: 0 }];
-          newWidth = safe.text ? drawnWidth(font, safe.text, size) * squeeze + track * Math.max(0, [...safe.text].length - 1) : 0;
+          // (not when it's written in two fonts: its words as typed may hold a
+          // letter the stand-in can't measure — "ŵ" in a standard font threw,
+          // and the whole save failed: "couldn't save: WinAnsi cannot encode")
+          newWidth = safe.text && !mixed ? drawnWidth(font, safe.text, size) * squeeze + track * Math.max(0, [...safe.text].length - 1) : 0;
           if (mixed) {
             squeeze = 1;
             track = 0;

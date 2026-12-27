@@ -1755,6 +1755,16 @@ Editing in the PDF editor:
   ems and more on both sides, are centred (`markAligned`'s last rule:
   five words at most) — a sheet set to the left of its paper has no
   other line with that middle, nor the page's.
+- The stand-ins, swept (scratch: "the" → "the & Q7é ŵ ж 中" on files
+  with embedded fonts, then `pdffonts` on the save): DejaVu Serif →
+  Merriweather, Carlito → Lato, Caladea and the Liberation faces → the
+  standard font or the PDF's own where it has the letters. What it
+  showed: the save failed outright — "couldn't save: WinAnsi cannot
+  encode "ŵ"" — whenever a changed line held a letter the standard
+  stand-in can't write and the line was written in two fonts (`mixed`:
+  the PDF's own for the letters it has): the line as typed was measured
+  in the stand-in first. It isn't measured there when it's mixed; the
+  letters neither font has are "?", as said in the toast.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
