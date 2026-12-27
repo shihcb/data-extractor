@@ -7466,7 +7466,11 @@ export default function PdfEditor({ active }) {
                           fontSize: 'calc(var(--fs) * 1cqw)',
                           transformOrigin: '0 0',
                           transform: raw.box.turn ? `rotate(${raw.box.turn}deg)` : undefined,
-                          boxShadow: `0 0 0 0.06em ${rgbCss((typing ? draftColors : edit).bg)}`,
+                          // (a tenth of an em higher too: with no words of its
+                          // own over it — the line moved, or set smaller to fit —
+                          // the tops of the old capitals and tall letters, which
+                          // stand a hair over the font's ascent, showed above it)
+                          boxShadow: `0 0 0 0.06em ${rgbCss((typing ? draftColors : edit).bg)}, 0 -0.1em 0 0.06em ${rgbCss((typing ? draftColors : edit).bg)}`,
                         }}
                       />
                     ) : null;
@@ -7592,6 +7596,10 @@ export default function PdfEditor({ active }) {
                       ) : null];
                     }
                     const bare = !edit?.style?.mark && ((raw.added && !edit?.style?.match) || item.moved);
+                    const COMB = /^\S( \S){2,}$/;
+                    const combN = raw.tracked && !raw.pdf?.angle && edit && !edit.style && COMB.test(raw.str || '') && COMB.test(edit.text || '') && edit.text.length === raw.str.length ? (raw.str.length + 1) / 2 : 0;
+                    const combPitch = combN ? (raw.pdf.width / raw.pdf.size - 0.6) / (combN - 1) : 0;
+                    const combMask = combPitch > 1.1 ? `repeating-linear-gradient(to right, #000 0, #000 0.85em, transparent 0.85em, transparent ${combPitch}em)` : null;
                     const patch = edit?.style?.mark ? MARK : edit?.bg;
                     return [cover, under, ruleCover, (
                       <TextItem
@@ -7610,6 +7618,11 @@ export default function PdfEditor({ active }) {
                           // (a new line covers nothing, on screen as in the saved
                           // PDF: moved onto another colour, a patch showed as a box)
                           background: bare ? 'transparent' : rgbCss(patch),
+                          // (letters a box apart — a form's comb field: the patch
+                          // only where the letters stand, a band each, so the
+                          // boxes' sides between them stay; in the save the old
+                          // letters come out of the page and nothing is covered)
+                          ...(combMask ? { maskImage: combMask, WebkitMaskImage: combMask } : null),
                           color: rgbCss(inkOf(edit, edit.style)),
                           boxShadow: `${!gone && matches.has(item.id) ? 'inset 0 0 0 100vmax rgba(250, 204, 21, 0.28), ' : ''}0 0 0 0.06em ${bare ? 'transparent' : rgbCss(patch)}`,
                         } : null}

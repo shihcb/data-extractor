@@ -2480,6 +2480,22 @@ Editing in the PDF editor:
   centred headings, an instructions box, numbered questions with
   sub-parts, marks in brackets at the right, E<sub>k</sub> and v<sup>2</sup>, answer
   lines of dots and of underscores), ten replacements: all right.
+- The screen against the save, as a sweep (scratch `ss.mjs <file> <f1>
+  <r1> …` → ss.png: the first page on screen after the replace alls, the
+  scroller opened out, three device pixels a pixel; `cmpx.py <saved> x0
+  y0 x1 y1` → ssx.png: the same part of both, the screen over the
+  save). gov.pdf showed two things the save doesn't have, put right:
+  a line set smaller to fit (a boxed value) left the tops of its old
+  capitals and tall letters showing over the cover — with no words of
+  its own over it the cover of a line moved or resized (`under`) reaches
+  a tenth of an em higher;
+  and the patch of a comb line ("B S 8") hid its boxes' sides between
+  the letters. The patch is masked to a band a letter (`combMask`: a
+  repeating gradient at the boxes' pitch, 0.85em on) when the new
+  letters are one to a box as the old ones were — the mask, not the
+  background, so the patch's own fades are as ever.
+  badge.pdf (the band's heading, a name, the seats): screen and save
+  alike.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
