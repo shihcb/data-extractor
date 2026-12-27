@@ -6137,12 +6137,20 @@ export default function PdfEditor({ active }) {
         // ending stayed on one line, narrowed and set small, with its own
         // second line empty under it)
         const proven = proven2.current.has(`${row[row.length - 1].id}>${b[0].id}`);
-        if (!proven && (!full(row, col, b) || !broken(row, b, column))) return;
+        // (in a narrow column a row needn't reach most of the way across: three
+        // or four words a line, the next word is often a long one)
+        const narrow0 = blockOf(row).length >= 3 && /^\p{Ll}/u.test(b[0].str.trim());
+        if (!proven && ((!narrow0 && !full(row, col, b)) || !broken(row, b, column))) return;
         // (a line of prose: five words or more, unless it's justified — an
         // address's lines, one under the other and about as long, passed
         // for a paragraph: the widest of them is its own "column", and
         // "Acme Trading Ltd" made longer ran on into the street's line)
-        if (!proven && !row.some(q => q.just) && row.reduce((n, q) => n + q.str.trim().split(BREAKS).length, 0) < 5) return;
+        // (fewer will do in a narrow column of them — a table cell's wrapped
+        // comment, three or four words a line: three rows and more one
+        // under the other, the row under going on in small letters. "times
+        // tables every" made longer was set tiny in the middle of its cell.)
+        const narrowCol = blockOf(row).length >= 3 && /^\p{Ll}/u.test(b[0].str.trim()) && row.reduce((n, q) => n + q.str.trim().split(BREAKS).length, 0) >= 2;
+        if (!proven && !narrowCol && !row.some(q => q.just) && row.reduce((n, q) => n + q.str.trim().split(BREAKS).length, 0) < 5) return;
         // (nor into a line that starts with a label — "Ref: …", "Date: …":
         // lines stacked one under the other, the changed one their widest
         // and so its own "column"; "Total due: …" made longer ran on into
@@ -6166,7 +6174,7 @@ export default function PdfEditor({ active }) {
           if (n) {
             col = edgeOf(row, b);
             column = roomOf(row, col);
-            if (!full(row, col, b)) return;
+            if (!full(row, col, b) && !(blockOf(row).length >= 3 && /^\p{Ll}/u.test(b[0].str.trim()))) return;
           }
           const l = row[row.length - 1];
           const f = b[0];

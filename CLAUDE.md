@@ -1791,6 +1791,26 @@ Editing in the PDF editor:
   margin. A paragraph of one or two lines has its story's column
   (`columnOf`: the column of the rows in its font and size that start
   where it does, when it fits in it as it is).
+- Opens and saves that might fail, the rest (scratch `op.mjs <file>`:
+  what's shown and said): an empty page, 300 empty pages (5.6s), a
+  1 × 1pt page, a 40 × 20pt one, a page 5m wide, a password-protected
+  PDF ("is password-protected"), one locked against changes, a file cut
+  in half, junk and an empty file ("isn't a PDF this can open") — all
+  said plainly, nothing thrown. A form's field and a scanned page's
+  read line changed to odd letters, by replace all and by hand: saved.
+- A school report (python-docx → LibreOffice, scratch `mksr.py` →
+  sr.pdf: a centred title, two grids, a teacher's comment wrapped over
+  five or six short lines in each row's cell, a justified paragraph, a
+  signature line), ten replacements: all in place but one — a comment's
+  line made longer ("times tables every") was set tiny in the middle
+  of its cell, the lines under it short. A narrow column's rows are
+  re-broken too (`reflow`): three rows and more one under the other,
+  the row under going on in small letters — such a row needn't hold
+  five words nor reach most of the way across (three or four words a
+  line, the next word is often a long one), only have been wrapped by
+  the page. The comment re-breaks inside its cell; chrome2.pdf's
+  three-line cell does too (its round trip settles on other breaks: 6
+  lines off for 0). A cell with no free line still narrows its words.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
