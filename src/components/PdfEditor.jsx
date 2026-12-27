@@ -465,12 +465,13 @@ function linesOf(content, inks, runs, walls) {
         if (/^[.…·_\-\s]{6,}$/.test(along[k].t) && /[.…·_-]{6}/.test(along[k].t) && !/^[.…·_\-\s]+$/.test(along[k + 1].t)) { wall = { x: along[k + 1].x - 0.05 }; led = true; }
       }
     }
-    // (or a list's mark set as a run of its own — "(a)", "(ii)", "3." —
+    // (or a list's mark set as a run of its own — "(a)", "(ii)", "3.", a
+    // judgment's "[3]", a clause's "1.1" —
     // and its words a tab on: one line with them, a justified entry wasn't
     // told as justified, and came back ragged, the tab a single space)
     if (!wall || !wall.y1) {
       const along = on.filter(r => (r.t || '').trim()).sort((p, q) => p.x - q.x);
-      if (along.length > 1 && (!wall || wall.x < along[1].x) && Math.abs(along[0].x - l.e) < 0.5 && /^(\(?([a-z]{1,4}|\d{1,3})[.)])$/i.test(along[0].t.trim()) && along[1].x - along[0].x > 1.2 * l.size) { wall = { x: along[1].x - 0.05 }; marked = true; }
+      if (along.length > 1 && (!wall || wall.x < along[1].x) && Math.abs(along[0].x - l.e) < 0.5 && /^(\(?([a-z]{1,4}|\d{1,3})[.)]|\[\d{1,3}\]|\d{1,2}(\.\d{1,2}){1,3}\.?)$/i.test(along[0].t.trim()) && along[1].x - along[0].x > 1.2 * l.size) { wall = { x: along[1].x - 0.05 }; marked = true; }
     }
     if (!wall) return [l];
     const after = on.filter(r => r.x > wall.x && (r.t || '').trim()).sort((p, q) => p.x - q.x)[0];
@@ -479,8 +480,12 @@ function linesOf(content, inks, runs, walls) {
     // (a mark whose run's width isn't known: about half an em a letter)
     const before0 = on.filter(r => r.x < wall.x).sort((p, q) => q.x - p.x)[0];
     if (marked && before0 && before0.x1 === undefined) before0.x1 = Math.min(wall.x - 0.1, before0.x + 0.5 * l.size * before0.t.trim().length);
+    // (the mark itself, where spaces set one by one stand between it and its words)
+    if (marked && before && before.x1 === undefined) before.x1 = Math.min(wall.x - 0.1, before.x + 0.5 * l.size * before.t.trim().length);
     if (!after || !before || !(before.x1 < wall.x + 0.5)) return [l];
-    const head = after.t.trim().slice(0, 4);
+    // (its first word's start: a letter the run can't name comes as a gap —
+    // "Mr  ohn" for "Mr John")
+    const head = after.t.trim().split(/\s+/)[0].slice(0, 4);
     const share = (wall.x - l.e) / l.width;
     let cut = -1;
     for (let k = 0; k < l.str.length; k++) {

@@ -2037,6 +2037,24 @@ Editing in the PDF editor:
   a gap between runs and is parted): pdf.js gives the spaces as one,
   and changed, the words start right after the number and the line is
   no longer justified (as min.pdf's two spaces, far more visible).
+- A paragraph's number in brackets, and a clause's "1.1", are list
+  marks too (`cells`' `marked`: "[3]", "[12]", "2.1", "1.2.3" beside
+  "(a)", "(ii)", "3."): a run of their own with the words a tab's width
+  on — in judg.pdf four no-break spaces between, each set as a run of
+  its own — they were one line with their words ("[3] The Defendant
+  relies on…"): changed, the words started right after the number,
+  12pt to the left, and the justified line came back ragged. Parted,
+  the number never moves, the words keep their start and are told as
+  justified. Two things in the way, put right: the mark's own width,
+  when its run doesn't say it, is reckoned for the mark (not for the
+  space set as a run just before the words); and the words are found in
+  the line by their first word's start, not their first four letters —
+  a letter the run can't name comes as a gap ("Mr  ohn" for "Mr John").
+  Same-width swaps in paragraphs [3], [4], [5]: nothing moves. Only
+  judg.pdf's lines change (51 for 46); the eighteen older files' marks
+  and justified counts, txt and rb (19) as they were.
+  (min.pdf's "2.  Budget…" is another case — two spaces inside one run
+  — and is as it was.)
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
