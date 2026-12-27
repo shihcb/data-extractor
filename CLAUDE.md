@@ -2205,6 +2205,24 @@ Editing in the PDF editor:
   differing lines read and the pages looked at (bill's small print: a
   sentence gone from the first column's foot to the second's top; gl's
   entries a word narrower): other line breaks only.
+- The full pass again (every scratch script: r2–r72 for the other tabs
+  too, e1, f3 45 ok, find, find2, col, txt, the al / jc / line-count
+  baselines, rd / mk / ra): all pass; the known script-side ones as
+  before (r35, r32, r20's 401; r23 / r46 / r48 want 120s).
+  A club's notice from Word (python-docx → LibreOffice, scratch
+  `mkbrk.py` → brk.pdf: lines ended by line breaks, a justified
+  paragraph with a break in its middle, an agenda with a right tab and
+  a leader of dots to the time, subscriptions at a decimal tab), ten
+  replacements: the paragraph re-broken across its break, the leaders
+  made up again, the amounts at their decimal point. One thing put
+  right: the agenda's lines — "Any other business......" up to the
+  time — all end where their dots do, so each was "justified by a
+  neighbour"; the time made longer, the dots were made up again and the
+  words spread out over the line's old width, the dots running into
+  the time. A line that ends in a leader isn't justified (the open,
+  before `markAligned`). menu.pdf's prices still end at 510.35 and its
+  round trip is 2 lines off; the eighteen older files' justified
+  counts, rb (19) as they were.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

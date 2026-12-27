@@ -2946,6 +2946,11 @@ export default function PdfEditor({ active }) {
             if (!more) break;
           }
         }
+        // (a line that ends in a tab's leader isn't justified, though a
+        // contents' or an agenda's lines all end where their dots do: its
+        // words were spread out when the dots were made up again, and the
+        // dots ran into the time after them)
+        items.forEach((it) => { if (it.just && !it.just.hard && /([.…·_-])\1{5,}\s*$/.test(it.str || '')) delete it.just; });
         if (!(viewport.rotation % 360)) markAligned(items, (page.view[0] + page.view[2]) / 2, pictures?.walls || []);
         // (turned lines too — a table set sideways: the lines of one angle in
         // their own frame, so a turned amount is held by its right end. Not
