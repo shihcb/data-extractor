@@ -68,6 +68,15 @@ export function fold(text, { ocr = false, loose = false } = {}) {
       i = end;
       continue;
     }
+    // (`loose`: a date's "12th" is its "12" — the st / nd / rd / th after
+    // a figure isn't compared — and "&" is "and")
+    if (loose && i > 0 && DIGIT.test(text[i - 1]) && /^(st|nd|rd|th)(?!\p{L})/iu.test(text.slice(i, i + 3))) { i += 2; lastSpace = false; continue; }
+    if (loose && ch === '&') {
+      for (const c of 'and') { s += c; from.push(i); to.push(end); }
+      lastSpace = false;
+      i = end;
+      continue;
+    }
     for (const c of plain(ch)) {
       if (GONE.test(c)) continue;
       // (`loose`: only letters and numbers are compared — see findIn)
@@ -117,7 +126,15 @@ export function findIn(text, query, { ocr = false, whole = false, loose = false 
     // comparing, and "very" taken out of the middle of words)
     const edged = (/^\s/.test(query) && a > 0 && WORD_CHAR.test(text[a - 1]) && WORD_CHAR.test(q[0]))
       || (/\s$/.test(query) && b < text.length && WORD_CHAR.test(text[b]) && WORD_CHAR.test(q[q.length - 1]));
-    const inside = edged || (whole && ((a > 0 && WORD_CHAR.test(text[a - 1]) && WORD_CHAR.test(q[0])) || numBefore || numAfter
+    // (a number of four figures and more isn't found inside a longer one:
+    // "1250.00" was found in "£11,250.00" too, and a replace all made
+    // that amount "£11,300.00". A figure — or a figure and a thousands'
+    // mark — right before it, or a figure right after it, and it's
+    // another number.)
+    const long = !ocr && (q.match(/\d/g) || []).length >= 4;
+    const inNumber = long && ((DIGIT.test(q[0]) && (DIGIT.test(text[a - 1] || '') || numBefore))
+      || (DIGIT.test(q[q.length - 1]) && (DIGIT.test(text[b] || '') || numAfter)));
+    const inside = edged || inNumber || (whole && ((a > 0 && WORD_CHAR.test(text[a - 1]) && WORD_CHAR.test(q[0])) || numBefore || numAfter
       || (b < text.length && WORD_CHAR.test(text[b]) && WORD_CHAR.test(q[q.length - 1]))));
     // (nor, in OCR'd words, from half-way through a letter spread in two:
     // "no" isn't in "more" for the "rn" its "m" is compared as)

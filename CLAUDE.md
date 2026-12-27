@@ -2560,6 +2560,24 @@ Editing in the PDF editor:
   half an em from the paper's edge — it's narrowed as one about its
   right end, to 75% at most (the pushes' `rowEnd` branch, as `rowMid`'s).
   inv2's round trip 0; al.pdf's 4 (a word on the next line).
+- Find, as a person types, on a made-up page (scratch `mkfd.mjs` →
+  fd.pdf, `fq.mjs`): a name, amounts with and without their sign and
+  thousands, a phone number in other groups, an email, "well known" /
+  "wellknown" for "well-known" (over a line's end too), straight for
+  curly quotes, "[1]", "a.b", "(x)", "iphone", "the the": found as
+  they should be. Put right:
+  a number of four figures and more isn't found inside a longer one
+  (`findIn`'s `inNumber`: a figure, or a figure and a thousands' mark,
+  right before it, or a figure right after it): "1250.00" was found in
+  "£11,250.00" as well as in "£1,250.00", and replace all made that
+  amount "£11,300.00". Shorter figures are found anywhere, as before
+  ("24" in "2024"; whole words for the rest).
+  And as close matches (`fold`'s `loose`): a figure's st / nd / rd / th
+  isn't compared ("12 March 2024" finds "12th March 2024" and the other
+  way round), and "&" is "and" ("and sons" finds "& Sons").
+  "the" → "the the" replaces each once. Left: a phone number in its
+  international form ("+44 117…" for "0117…"); "250.00" no longer
+  finds "1,250.00" (it's inside that number).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
