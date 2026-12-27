@@ -829,6 +829,35 @@ function rowsOf(items) {
   return out;
 }
 
+// Every line of the page as a row — one piece or several on a baseline —
+// with the row under it (the nearest lower one of its size that lies
+// under it sideways): what a phrase runs on to at a row's end.
+const FLOWS = new WeakMap();
+function flowsOf(items) {
+  if (FLOWS.has(items)) return FLOWS.get(items);
+  const multi = rowsOf(items);
+  const inRow = new Set(multi.flatMap(r => r.items));
+  const bases = basesOf(items);
+  const rows = [...multi, ...items
+    .filter(q => q.pdf && q.box && !q.added && !q.pdf.angle && q.pdf.width > 0 && (!q.picture || q.read) && !inRow.has(q))
+    .map(q => ({ items: [q], seps: [] }))].map((r) => {
+    const first = r.items[0];
+    const last = r.items[r.items.length - 1];
+    return { ...r, x0: first.pdf.x, x1: last.pdf.x + last.pdf.width, y: bases.get(first.id) ?? first.pdf.y, size: Math.max(...r.items.map(q => q.pdf.size)) };
+  });
+  rows.forEach((a) => {
+    let b = null;
+    rows.forEach((q) => {
+      const down = a.y - q.y;
+      if (q === a || !(down > a.size * 0.5 && down < a.size * 3.5) || Math.abs(q.size - a.size) > 0.02 * a.size || !(q.x0 < a.x1 && q.x1 > a.x0)) return;
+      if (!b || q.y > b.y) b = q;
+    });
+    a.under = b;
+  });
+  FLOWS.set(items, rows);
+  return rows;
+}
+
 const LEADS = /^([.…·_-])\1{5,}/;
 function markAligned(items, pageMid, walls = []) {
   const lines = items.filter(it => it.pdf && !it.picture && !it.added && Math.abs(it.pdf.angle || 0) < 0.01 && it.pdf.width > 0);
@@ -5829,6 +5858,40 @@ export default function PdfEditor({ active }) {
       hits.forEach(([i, j]) => { for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
     }));
   }
+  // A phrase that runs from a row of several pieces on to the row under it
+  // — a sentence with a bold or linked word in it, wrapped by the page:
+  // "(the “Supplier”) and Northwind Consulting" / "LLP of 7 Harbour Road"
+  // — is found over the two rows' pieces as one row would be, and
+  // replaced the same way (`putRow`). Two plain lines are `spans`' own.
+  const wrapPass = (loose) => {
+    if (!severalWords) return;
+    const firstWord = findKey.trim().split(/\s+/)[0];
+    const name = loose ? 'wrapsLoose' : 'wraps';
+    const seen = asked.current[name] || (asked.current[name] = new Map());
+    doc.pages.forEach(p => flowsOf(p.items).forEach((A) => {
+      const B = A.under;
+      if (!B || (A.items.length === 1 && B.items.length === 1)) return;
+      const items = [...A.items, ...B.items];
+      const nA = A.items.length;
+      const parts = items.map(textOf);
+      const seps = [...A.seps, ' ', ...B.seps];
+      const key = `${nA}\u0001${parts.join('\u0001')}`;
+      let hits = seen.get(key);
+      if (hits === undefined) {
+        const o = { ocr: items.some(ocrRead), whole: wholeWords, loose };
+        // (only a row whose end could start the phrase)
+        const tail = parts.slice(0, nA).join(' ').slice(-(findKey.length + 16));
+        hits = findIn(tail, firstWord, { ocr: o.ocr, loose }).length ? alongHits(parts, findKey, o, seps).filter(([i, j]) => i < nA && j >= nA) : [];
+        seen.set(key, hits);
+      }
+      hits = hits.filter(([i, j]) => !(j === i + 1 && spans.some(sp => sp.a === items[i] && sp.b === items[j])));
+      if (!hits.length) return;
+      rowSpans.push({ items, seps, hits: hits.length, wrapAt: nA });
+      found += hits.length;
+      hits.forEach(([i, j]) => { for (let k = i; k <= j; k++) matches.add(items[k].id); });
+    }));
+  };
+  wrapPass(false);
   // Nothing found as typed: once more with spaces and punctuation left out
   // of the comparing (three letters or numbers at least) — a code typed
   // without its spaces, a phrase without its brackets, a date with other
@@ -5865,6 +5928,7 @@ export default function PdfEditor({ active }) {
     // (and down two lines: "typography with two rounds of revisions" where
     // the page has "…typography, with two rounds of" / "revisions…")
     spanPass(true);
+    wrapPass(true);
     nearly = matches.size > 0;
   }
   const putRow = (next, row) => {
@@ -5875,6 +5939,12 @@ export default function PdfEditor({ active }) {
       const parts = row.items.map(now);
       const done = replaceAlong(parts, findText, replaceText, { ocr: row.items.some(ocrRead), whole: wholeWords, loose: nearly, sizes: row.items.map(q => q.pdf.size) }, row.seps);
       if (!done) return;
+      // (two rows: the lower one doesn't start with the space its first
+      // words are left with)
+      if (row.wrapAt) {
+        const k = done.parts.findIndex((t, i) => i >= row.wrapAt && t.trim());
+        if (k >= 0) done.parts[k] = done.parts[k].trimStart();
+      }
       done.parts.forEach((t, i) => { if (t !== parts[i]) putText(next, row.items[i], t); });
     }
   };

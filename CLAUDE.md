@@ -1938,6 +1938,28 @@ Editing in the PDF editor:
   pass; r35's one failure is its own (it reads the stats' numbers
   twice), r32–r34 want fonts.googleapis.com, which the build machine
   can't reach, e25 needs arguments, r53 / r57 need 270s each.
+- A phrase that runs from a row of several pieces on to the row under
+  it — a sentence with a bold, italic or linked word in it, wrapped by
+  the page: "(the “Supplier”) and" + "Northwind Consulting" / "LLP" +
+  "of 7 Harbour Road…" — is found and replaced (`wrapPass`, after the
+  rows' own; `flowsOf`: every line of the page as a row, one piece or
+  several, with the row under it — the nearest lower one of its size
+  lying under it sideways, kept per page). The two rows' pieces are
+  taken as one row's would be (`alongHits` / `putRow`, a space between
+  the rows): every piece holding part of it is marked, the replacement
+  is shared out by words when it has as many (the bold words still
+  bold, each row keeping its own), else it goes in the first piece.
+  Only a row whose end could start the phrase is tried; two plain lines
+  stay `spans`' (not counted twice); as a close match too. The lower
+  row's first words don't start with a space (`wrapAt`). contract.pdf's
+  "Northwind Consulting LLP" → "Southwind Advisory Partners LLP" over
+  the line's end, rl9.pdf's "lower than planned, though the delay" over
+  an italic run, a comma and a coloured one. big.pdf's replace all is
+  as fast (3.6s).
+  Left: with the lower row's first piece emptied in a justified row,
+  the next piece starts 2.7pt in from the row's start (a try at moving
+  it up in the pushes changed nothing and was taken back); a phrase
+  over three rows of pieces isn't found (`chains` are plain lines).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
