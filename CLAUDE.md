@@ -1765,6 +1765,18 @@ Editing in the PDF editor:
   the PDF's own for the letters it has): the line as typed was measured
   in the stand-in first. It isn't measured there when it's mixed; the
   letters neither font has are "?", as said in the toast.
+- Saves that fail, hunted (scratch `fs.mjs <file> <find> <replace>`:
+  SAVED, or FAILED with the toast): "the" made nothing, an emoji with a
+  joiner and a tab, 300 letters, three spaces, Hebrew words, signs
+  ("ﬁ ½ € ’ — … ☑ →"), and every "." and every "e" taken out — on
+  files from pdf-lib, ReportLab, LibreOffice (Writer and Calc),
+  Chromium (a letter-spaced one too) and a turned page: every one
+  saves.
+  A letter the font hasn't is written in plain letters where it has a
+  plain form (`plainOf`, in `encodable`): a ligature typed or pasted
+  ("ﬁ" → "fi"), a fraction, a circled or full-width figure, a minus
+  sign ("−" → "-"), an arrow ("→" → "->") — "?" was written. Such
+  letters aren't flagged as lost.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

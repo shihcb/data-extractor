@@ -171,23 +171,34 @@ const WRITABLE = /[\u0020-\u007e\u00a0-\u00ff€‚ƒ„…†‡ˆ‰Š‹ŒŽ�
 
 // Characters the standard fonts can't write become "?" (they only cover
 // Western European letters and common symbols).
-function encodable(font, text) {
+// (a letter the font hasn't, in plain letters where it has a plain form —
+// a ligature typed or pasted ("ﬁ" → "fi"), a fraction ("½" → "1/2"), a
+// circled or full-width figure, a minus sign, an arrow: read the same,
+// where "?" was written)
+const PLAIN = { '−': '-', '‐': '-', '‑': '-', '‒': '-', '⁄': '/', '∕': '/', '→': '->', '←': '<-', '↔': '<->', '≤': '<=', '≥': '>=', '≠': '!=', '′': "'", '″': '"', '∗': '*', '⋅': '·' };
+function plainOf(ch) {
+  const t = [...(PLAIN[ch] || ch.normalize('NFKD'))].map(c => PLAIN[c] || c).join('');
+  return t !== ch && !/[\u0300-\u036f]/.test(t) ? t : '';
+}
+function encodable(font, text, deep = false) {
   let out = '';
   let lost = false;
   // (a font file of ours writes a letter it hasn't as a blank: asked first)
   const kit = font.embedder?.font;
+  const miss = (ch) => {
+    const alt = deep ? '' : plainOf(ch);
+    const got = alt ? encodable(font, alt, true) : null;
+    if (got && !got.lost) { out += got.text; return; }
+    out += '?';
+    lost = true;
+  };
   for (const ch of text) {
-    if (kit?.hasGlyphForCodePoint && ch.trim() && !kit.hasGlyphForCodePoint(ch.codePointAt(0))) {
-      out += '?';
-      lost = true;
-      continue;
-    }
+    if (kit?.hasGlyphForCodePoint && ch.trim() && !kit.hasGlyphForCodePoint(ch.codePointAt(0))) { miss(ch); continue; }
     try {
       font.encodeText(ch);
       out += ch;
     } catch {
-      out += '?';
-      lost = true;
+      miss(ch);
     }
   }
   return { text: out, lost };
@@ -6503,6 +6514,8 @@ export default function PdfEditor({ active }) {
       let bad = '';
       for (const ch of text) {
         if (!ch.trim() || WRITABLE.test(ch) || own?.has(ch.codePointAt(0)) || bad.includes(ch)) continue;
+        // (written in plain letters: "ﬁ" as "fi")
+        if (plainOf(ch) && [...plainOf(ch)].every(c => WRITABLE.test(c))) continue;
         bad += ch;
       }
       if (bad) out.set(id, bad);
