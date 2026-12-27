@@ -2661,6 +2661,23 @@ Editing in the PDF editor:
   and the next page's header ("Page 1 of 3" / the report's name, other
   sizes) aren't joined. The find checks, fn (30), rl9's "on the next
   page" (6) and big.pdf's times as they were.
+- The page pair on a Word-like contract (python-docx → LibreOffice,
+  scratch `mkpb.py` → pb.pdf: two pages, a header and "Page N of 2" on
+  each, justified paragraphs, one broken over the page break): "to
+  this" / "agreement, with reasonable skill" is found over the break
+  and replaced, each line on its own page; the header isn't joined to
+  the line over it ("LLP Page 1": nothing).
+  A lone line at a page's foot, made longer, went on two lines with
+  the page free: it had taken the column of a narrow paragraph far up
+  the page ("a paragraph of one or two lines has its story's column").
+  Only rows within twenty-five lines of it are its story (`columnOf`).
+  news.pdf's last paragraph keeps its column; rb 19; round trips of
+  chrome2 / word / news as they were (6, 16, 7).
+  Left (PB3): pb.pdf's round trip ("the" → "the very" → back) brings
+  each seven-line paragraph back on six, a short ragged line in its
+  middle ("…from time to time." / "The Supplier shall … schedule to
+  this" / "agreement…"): 77 lines off, every word back. The first save
+  is right.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

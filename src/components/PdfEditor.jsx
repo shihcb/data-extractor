@@ -4538,7 +4538,11 @@ export default function PdfEditor({ active }) {
           // paragraphs over them, ran on across the sidebar beside them)
           heads.forEach((h) => {
             if (columns.has(h.ids[0]) || h.words < 3) return;
-            const mate = heads.find(u => u !== h && columns.has(u.ids[0]) && Math.abs(u.o.pdf.x - h.o.pdf.x) < 1 && u.fonts.has(h.o.fontKey) && Math.abs(u.o.pdf.size - h.o.pdf.size) < 0.1);
+            // (rows near it — within twenty-five lines: a lone line at a
+            // page's foot took the column of a narrow paragraph at its
+            // top, and made longer went on two lines with the page free)
+            const mate = heads.find(u => u !== h && columns.has(u.ids[0]) && Math.abs(u.o.pdf.x - h.o.pdf.x) < 1 && u.fonts.has(h.o.fontKey) && Math.abs(u.o.pdf.size - h.o.pdf.size) < 0.1
+              && Math.abs(base(u.o) - base(h.o)) < 25 * h.o.pdf.size);
             if (mate && h.end <= columns.get(mate.ids[0]) + 1.5 * h.o.pdf.size) h.ids.forEach(id => columns.set(id, columns.get(mate.ids[0])));
           });
         }
