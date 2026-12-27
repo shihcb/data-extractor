@@ -2608,6 +2608,11 @@ Editing in the PDF editor:
   and save alike. Left: a centred line doesn't wrap ("Open until
   Friday" centred in a tall cell is narrowed).
   Round trips of sr / chrome2 / stmt as they were (0, 6, 0); rb 19.
+- The full pass again (the other tabs' r2–r72, col, r56, e1, f3 45 ok,
+  find, find2, fn 30, txt; with the editor's own from the round before:
+  rb 19, r7, ed, e2–e23, e12, g9): all pass. Script-side as before
+  (r35, r20's 401; r32–r34 and r17 not run: fonts.googleapis.com, and
+  over 130s).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
