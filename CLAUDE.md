@@ -2272,6 +2272,16 @@ Editing in the PDF editor:
   band still keeps its name on one line (the foot would be on the
   paper); quote.pdf's white headings are fitted inside their dark
   cells. dark.pdf's round trip: 10 of 15 lines off, other line breaks.
+- The screen on a dark page (scratch `dk.mjs <file> [regex of a line]`
+  → dk1.png: find's tint and the current match; dk2.png: after a
+  replace all, a line selected): the tint and the stronger mark show,
+  covers are the ground's colour, the changed lines' dashed outlines
+  show. The selected line's outline didn't — it's near-black, "the
+  page's own ink" on white paper: a white line just outside it
+  (`.pdf-text-item.selected::after`, `.picked`, `:focus-visible`: a box
+  2px out, 1px white — not a shadow: a changed line's shadow is its
+  cover's) shows on a dark page and is nothing on white. ed, r7, r57
+  (idle: no frames) as they were.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

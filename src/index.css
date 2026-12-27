@@ -2218,11 +2218,27 @@ html.pdf-picking .pdf-page * {
 /* The line last tapped: the trash deletes it. In the page's own ink, not
    the app's: the paper is white in the dark too, and the app's white
    outline there couldn't be seen on it (nor the keys' ring on a line) */
+/* (and a white line just outside it: nothing on white paper, the outline
+   itself on a page that's dark — release notes in a dark theme, a band) */
 .pdf-text-item.selected {
   outline: 1px solid #09090b;
 }
 .pdf-text-item:focus-visible {
   outline: 2px solid #09090b;
+}
+/* (the white line: its own box round the line's — a changed line's own
+   shadow is its cover's) */
+.pdf-text-item.selected::after,
+.pdf-text-item.movable.picked::after,
+.pdf-text-item:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+}
+.pdf-text-item:focus-visible::after {
+  inset: -3px;
 }
 
 .size-field .text-input.num {
