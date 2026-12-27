@@ -2578,6 +2578,23 @@ Editing in the PDF editor:
   "the" → "the the" replaces each once. Left: a phone number in its
   international form ("+44 117…" for "0117…"); "250.00" no longer
   finds "1,250.00" (it's inside that number).
+- The last rounds' find rules have a check of their own (scratch
+  `fn.mjs`, no server: "fn: 30 ok, 0 failed" — numbers inside longer
+  ones, ordinals and "&" as close matches, whole words with units,
+  `combed`, `cased`): run after any change to findText.js. A number of
+  four figures and more isn't found at the START of a longer one
+  either ("0117" in "01174960123", "1250" in "12,500.00": replaced,
+  that amount would be "13000.00").
+  fd.pdf, the rest: "a" → "aa" replaces each once (32); "ACME" → "Acme"
+  goes in as typed; replace one by one with the keys goes down page 1
+  and on to page 2 (`k1.mjs`). The keys while a line is open (scratch
+  `ky.mjs` on rem.pdf and gov.pdf): Tab goes along a table's row and
+  on to the next, Shift + Tab back; Escape drops what was typed;
+  Ctrl + Z in the line takes the typing back, Enter then leaves no
+  change; a boxed value typed far too long runs past its box while it's
+  typed (as ever) and is fitted on Enter. Nothing to put right.
+  Left: a phrase from a page's last line on to the next page's first
+  ("…and goes" / "Second page…") isn't found.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
