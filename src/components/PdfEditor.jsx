@@ -6168,6 +6168,12 @@ export default function PdfEditor({ active }) {
             const r1 = rowsOf[k];
             const r2 = rowsOf[k + 1];
             if (r1.some(q => q.just) || r1[0].pdf.y - r2[0].pdf.y > 1.7 * r1[0].pdf.size) continue;
+            // (two rows of one sentence: the row under starts where this one
+            // does, in small letters. A slide's bullets stand a line's depth
+            // apart — the next entry's capital says nothing about this one,
+            // and a bullet of two lines was narrowed with its second line
+            // half empty.)
+            if (Math.abs(r2[0].pdf.x - r1[0].pdf.x) > r1[0].pdf.size || !/^[^\p{L}\p{N}]*[\p{Ll}\p{N}]/u.test(r2[0].str.trim()) || /[.!?:]$/.test(r1[r1.length - 1].str.trim())) continue;
             const word = r2[0].str.trim().split(BREAKS)[0] || '';
             if (wide(r1, q => q.str) + natural(r2[0], ` ${word}`) < col.column * 0.97) return;
           }

@@ -1833,6 +1833,20 @@ Editing in the PDF editor:
   do: a poem, a list of long entries, lines broken by hand.
   Round trips after it: word2 4 lines off (12), word 12 (16), chrome4
   16 (20), news 3 (7); the rest as they were.
+- Slides from a presentation (python-pptx → LibreOffice Impress,
+  scratch `mkpp.py` → pp.pdf: 720 × 540pt pages, a centred title and
+  subtitle, bullets at two levels in 28 and 24pt, a text box turned
+  12°, a small footer), ten replacements: titles keep their middles,
+  the turned box and the footer change in place, sub-bullets stay
+  under their bullets. What it showed: a bullet of two lines made
+  longer was narrowed with its second line half empty — the rule of
+  the round before ("every row of a ragged block is full") took the
+  next bullet's line for proof the block wasn't wrapped. Only two rows
+  of one sentence count there: the row under starts where the row
+  does, in small letters (or a figure), and the row doesn't end a
+  sentence. The bullets re-break; lists.pdf's lists, poem and listing
+  stay as they are; rl8's blocks, news.pdf's quote and pr.pdf's
+  paragraphs re-break as before.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
