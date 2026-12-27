@@ -2408,6 +2408,25 @@ Editing in the PDF editor:
   smaller inside its box, as before the sooner wrap.
   Left: "3  The fee…" in the notes loses one of its two spaces (MN);
   a value far too long still ends at the box's side (`over`, said).
+- Comb boxes (gov.pdf's date of birth, a figure a box, each a piece;
+  its postcode, read as "B S 8" + "1 A B"): found by "14031986", "14 03
+  1986", "BS8 1AB" (close matches, over the pieces). Replaced, all the
+  new figures went into the first box, tiny, the others left empty. As
+  many new letters as there were go one to a box, in the old ones'
+  places (`combed` in findText.js: three letters and more, each a
+  "word" of its own; through `cased` in a line and `replaceAlong` over
+  pieces; a date typed with its dots or slashes gives its figures
+  alone; typed small, capitals where the old ones are). Another number
+  of letters goes in as before.
+  A line of letters a box apart ("B S 8", as wide as 1.15em a letter
+  and more) is `tracked` (the open): written again at its boxes' pitch.
+  And such a line's old letters come out of the file without a patch:
+  the blank between two runs the page placed apart is no gap where the
+  line has a space for it (`removeText`'s boxes carry `gaps`, the
+  line's spaces; up to 1.6em each) — taken for words left behind, the
+  line got its patch, which cut the boxes' sides.
+  Old-words sweep after it (chrome2, rl9): nothing left, round trips as
+  they were (6, 4).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

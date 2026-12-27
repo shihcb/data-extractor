@@ -2975,6 +2975,13 @@ export default function PdfEditor({ active }) {
             if (!more) break;
           }
         }
+        // (letters set one to a box — a form's comb field, read as
+        // "B S 8": changed, they keep their boxes' pitch, spaced out to
+        // the old width as letter-spaced print is)
+        items.forEach((it) => {
+          if (!it.pdf || it.pdf.angle || it.tracked || it.letter || !/^\S( \S){2,}$/.test(it.str || '')) return;
+          if (it.pdf.width >= 1.15 * it.pdf.size * ((it.str.length + 1) / 2)) it.tracked = true;
+        });
         // (two letters of a letter-spaced line come as "A T" — `unspaced`
         // wants three: beside a spaced piece of their font and size on
         // their baseline they're one word, spaced as it is)
@@ -3698,7 +3705,7 @@ export default function PdfEditor({ active }) {
       // (with the standard fonts' widths, which files using them leave out)
       const textLib = { ...lib, standardFonts: await import('@pdf-lib/standard-fonts').catch(() => null) };
       doc.pages.forEach((p) => {
-        const boxes = p.items.filter(item => (edits[item.id] || pushes.has(item.id)) && !item.picture && !item.added && !item.scan && !item.annot).map(item => ({ id: item.id, ...item.pdf, ...item.run }));
+        const boxes = p.items.filter(item => (edits[item.id] || pushes.has(item.id)) && !item.picture && !item.added && !item.scan && !item.annot).map(item => ({ id: item.id, ...item.pdf, ...item.run, gaps: (String(item.str || '').trim().match(/\s+/g) || []).length }));
         if (!boxes.length) return;
         try {
           removeText(textLib, pdf.getPage(p.num - 1), boxes).forEach(id => gone.add(id));

@@ -543,8 +543,16 @@ export function removeText(lib, page, boxes) {
     const spans = f.covered.sort((p, q) => p[0] - q[0]);
     let reach = 0;
     let gap = 0;
+    // (the blank between two words the page placed apart is no gap, where
+    // the line has a space for it — `gaps`, its spaces: letters set one
+    // to a box, read as "B S 8", are three runs a box's width apart; taken
+    // for words left behind, the line got a patch over its boxes' sides)
+    let free = f.b.gaps || 0;
     for (const [lo, hi] of spans) {
-      if (lo > reach) gap += lo - reach;
+      if (lo > reach) {
+        if (reach > 0 && free > 0 && lo - reach <= 1.6 * f.b.size) free--;
+        else gap += lo - reach;
+      }
       reach = Math.max(reach, hi);
     }
     gap += Math.max(0, f.b.width - reach);

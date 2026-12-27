@@ -170,7 +170,24 @@ function marked(put, was, query) {
   });
   return changed ? out.join(' ') : put;
 }
+// Letters set one to a box (a form's comb fields: a date, a postcode,
+// read as "B S 8" or as a piece a letter): as many new letters as there
+// were go one to a box again, in the old ones' places. null otherwise.
+export function combed(was, replacement) {
+  const old = was.trim().split(/\s+/).filter(Boolean);
+  if (old.length < 3 || old.some(w => [...w].length !== 1)) return null;
+  // (a date typed with its dots or slashes: its figures alone)
+  let put = [...replacement.replace(/\s+/g, '')];
+  if (put.length !== old.length) put = put.filter(c => /[\p{L}\p{N}]/u.test(c));
+  if (put.length !== old.length) return null;
+  const caps = /\p{Lu}/u.test(was) && !/\p{Ll}/u.test(was) && replacement === replacement.toLowerCase();
+  let k = 0;
+  return was.replace(/\S/gu, () => (caps ? put[k++].toUpperCase() : put[k++]));
+}
 export function cased(replacement, was, query = '') {
+  // (not when the words looked for were typed spaced out themselves)
+  const comb = /^\S(\s\S)+$/.test(query.trim()) ? null : combed(was, replacement);
+  if (comb) return comb;
   return marked(casedOnly(replacement, was, query), was, query);
 }
 function casedOnly(replacement, was, query = '') {
@@ -397,6 +414,19 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
   const words = (t) => t.trim().split(/\s+/).filter(Boolean);
   const counts = [];
   for (let k = i; k <= j; k++) counts.push(words(joined.slice(Math.max(s, starts[k]), Math.min(e, starts[k] + parts[k].length))).length);
+  // (comb boxes over several pieces — a letter a piece, or "B S 8" +
+  // "1 A B": each new letter in the place of an old one. All in the
+  // first piece, a date's eight figures stood tiny in its first box.)
+  const comb = combed(joined.slice(s, e), replacement);
+  if (comb) {
+    const res = parts.slice();
+    for (let k = i; k <= j; k++) {
+      const a = Math.max(s, starts[k]);
+      const b = Math.min(e, starts[k] + parts[k].length);
+      res[k] = parts[k].slice(0, a - starts[k]) + comb.slice(a - s, b - s) + parts[k].slice(b - starts[k]);
+    }
+    return { parts: res, from: i, to: j };
+  }
   const put = words(cased(replacement, joined.slice(s, e), query));
   const shared = put.length === counts.reduce((a, b) => a + b, 0) && counts.every(c => c > 0);
   // Two rows (`wrapAt`: the lower row's first piece) and not as many new
