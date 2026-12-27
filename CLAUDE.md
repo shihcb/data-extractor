@@ -2006,6 +2006,37 @@ Editing in the PDF editor:
   saved file the row is narrowed where "page." could go down: after the
   save "…overleaf." ends its line with a full stop, short — a
   paragraph's last line to all appearances.)
+- A utility bill (Chromium, scratch `mkbill.mjs` → bill.pdf: white
+  words on a coloured band, a usage table with wrapped cells, a bar
+  chart of rectangles with small figures over them, a tear-off slip
+  with the account number again, small print justified in two columns),
+  a tagged PDF/A (LibreOffice with `UseTaggedPDF` and
+  `SelectPdfVersion` 2 → tg.pdf) and a court's judgment (LibreOffice
+  from `judg.html` → judg.pdf: centred headings, parties in a table
+  without borders, numbered paragraphs, a block quote set in, italic
+  case names, raised footnote marks, footnotes under a rule), ten
+  replacements each. The bill came out right all through (the band's
+  words stay white, a cell's two lines made one, the chart's figure,
+  the small print re-broken over its columns). The tagged file keeps
+  its structure tree, language, metadata and marked content after a
+  save and reads right (new words are written outside the tags; no
+  validator on the build machine to say more). The judgment showed one
+  thing, put right:
+  the judge's name under "Before:", centred, was "flush right" — one
+  line somewhere on the page happened to end where it does — and made
+  longer it grew leftwards, off-centre. A line centred among centred
+  lines is centred (`markAligned`'s `amid`, before the flush-right
+  rule): two lines and more share its middle, more than share its
+  start or its end (one at most), and one of them is close by, or
+  there are three, or the middle is the page's. "Hearing dates: …"
+  (one line starts where it does) is centred now too, and paper.pdf's
+  title's second line. The eighteen older files' marks are as they
+  were; rb 19 ok.
+  Left: paragraphs numbered "[3]" with a run of no-break spaces after
+  the number in one run of text (HTML's way; a word processor's tab is
+  a gap between runs and is parted): pdf.js gives the spaces as one,
+  and changed, the words start right after the number and the line is
+  no longer justified (as min.pdf's two spaces, far more visible).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

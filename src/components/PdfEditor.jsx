@@ -923,7 +923,13 @@ function markAligned(items, pageMid, walls = []) {
     // bullet's line whose end met a table column's was held by it)
     const prose = a.str.trim().split(/\s+/).length >= 6 && (pageMid === undefined || a.pdf.x < pageMid || lines.some(b => b !== a && Math.abs(b.pdf.y - a.pdf.y) > 0.5 && Math.abs(b.pdf.y - a.pdf.y) < 1.8 * em
       && Math.abs(b.pdf.size - em) < 0.15 * em && b.pdf.width > 0.6 * a.pdf.width && b.pdf.x < a.pdf.x + a.pdf.width && b.pdf.x + b.pdf.width > a.pdf.x));
-    if (!prose && rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
+    // (centred among centred lines — two and more share its middle, one of
+    // them close by, three of them, or the middle the page's — though one line somewhere
+    // happens to end, or start, where it does: a judge's name under
+    // "Before:" was "flush right" by one such line and grew leftwards)
+    const amid = mids >= 2 && mids > lefts + rights && lefts + rights <= 1 && (near || mids >= 3 || (pageMid !== undefined && Math.abs(mid - pageMid) < 1));
+    if (amid) a.align = 'center';
+    else if (!prose && rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
     // Centred: its middle lines up with other lines' middles and neither
     // end does with theirs — or, on its own, with the page's middle
     // (one line's middle somewhere else on the page is chance: two, or one
