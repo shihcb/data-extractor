@@ -2441,6 +2441,12 @@ Editing in the PDF editor:
   doesn't mind ("3 The fee" finds it). Not a justified run nor a line
   of several runs (min.pdf's "2.  Budget…", LibreOffice's: still one
   space — MN).
+- The full pass again (every scratch script, the other tabs' r2–r72
+  too, with the editor's own from the round before: ed, e1–e23, f3 45
+  ok, find, find2, col, txt, the al / jc baselines, rb 19): all pass.
+  Script-side as before: r35, r32–r34 (fonts.googleapis.com), r20's
+  401; r17 needs over 130s (its lines printed are right), r56 150s,
+  col 200s.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
