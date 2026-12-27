@@ -3822,7 +3822,7 @@ export default function PdfEditor({ active }) {
         // (pushed along its row, it still ends where it did: that much less wide)
         // (or the first of a wrap's lines in a justified paragraph: `flush`)
         const flushTo = two && !raw.just ? fits.current.get(raw.id)?.flush || 0 : 0;
-        const justTo = flushTo || (raw.just && (!item.moved || item.shoved) && !item.restyled && (!lastNow.has(item.id) || raw.just.hard) ? Math.max(0, raw.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0);
+        const justTo = flushTo || (raw.just && (!item.moved || item.shoved) && !item.restyled && (!lastNow.has(item.id) || raw.just.hard) ? Math.max(0, raw.just.width + (tailRoom.get(raw.id) || 0) - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0);
         const gapsIn = (t) => (t.trim().match(/ /g) || []).length;
         let wordGap = 0; // (added to each space: `Tw`, or the words placed apart)
         if (original) {
@@ -4152,6 +4152,28 @@ export default function PdfEditor({ active }) {
     });
     return out;
   }, [doc, edits]);
+  // A justified piece whose row's later pieces all gave their words up (a
+  // bold run at the row's end gone down a row as its paragraph re-broke)
+  // is the row's last now: its room reaches the row's old end — spread to
+  // its own old width, the row ended short in a flush paragraph.
+  const tailRoom = useMemo(() => {
+    const out = new Map();
+    if (!doc) return out;
+    const gone = (q) => !!edits[q.id] && !String(edits[q.id].text ?? '').trim();
+    doc.pages.forEach((p) => {
+      if (!p.items.some(gone)) return;
+      flowsOf(p.items).forEach((row) => {
+        if (row.items.length < 2) return;
+        let k = row.items.length - 1;
+        while (k > 0 && gone(row.items[k])) k--;
+        const q = row.items[k];
+        if (k === row.items.length - 1 || !q.just || gone(q)) return;
+        const more = row.x1 - (q.pdf.x + q.pdf.width);
+        if (more > 0) out.set(q.id, more);
+      });
+    });
+    return out;
+  }, [doc, edits]);
   // How words are shown: in the PDF's own font when it has every letter,
   // else in the closest standard font
   // squeezed or stretched to take the original's room
@@ -4177,7 +4199,7 @@ export default function PdfEditor({ active }) {
       // (pushed along its row by the pieces before it, a justified piece
       // still ends where it did — its margin: that much less wide. Spread
       // to its old width, it ran 40pt past the margin.)
-      const room = Math.max(0, item.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) / item.pdf.size;
+      const room = Math.max(0, item.just.width + (tailRoom.get(item.id) || 0) - (typeof item.shoved === 'number' ? item.shoved : 0)) / item.pdf.size;
       const natural = (cssWidthEm(css.letterSpacing ? { ...css, letterSpacing: undefined } : css, text) + base * gaps) * squeeze + (track || 0) * Math.max(0, [...text].length - 1);
       return gaps && natural < room && natural >= room * (item.just.hard ? 0 : justFill(text)) ? (room - natural) / gaps / squeeze : 0;
     };
@@ -4817,10 +4839,15 @@ export default function PdfEditor({ active }) {
         // beside 11pt neighbours.)
         if (q.unfit && (!follows(i) || !q.align || q.align === 'left') && !follows(i + 1) && !edit.style && edit.text) {
           try {
-            const look = lookOf(q, edit.text);
-            const plain = widthOf(q, edit.text) / (look.squeeze || 1);
+            // (its words as they are, not spread to its width: a justified
+            // line measured as wide as it was, over its narrowing, and
+            // never went back)
+            const bare = q.just ? { ...q, just: { ...q.just, width: 0 } } : q;
+            const look = lookOf(bare, edit.text);
+            const plain = widthOf(bare, edit.text) / (look.squeeze || 1);
             const up = q.unfit.size ? q.unfit.size / q.pdf.size : 1;
-            if (plain * up <= q.pdf.width + 0.5) { fitMap.set(q.id, { squeeze: 1, size: up > 1 ? q.unfit.size : 0, unfit: true }); return; }
+            // (as much over as the re-breaking fills a row to: 0.6%)
+            if (plain * up <= q.pdf.width * 1.006 + 0.5) { fitMap.set(q.id, { squeeze: 1, size: up > 1 ? q.unfit.size : 0, unfit: true }); return; }
             if (up > 1 && plain <= q.pdf.width + 0.5) { fitMap.set(q.id, { squeeze: 1, size: 0, unfit: true }); return; }
           } catch { /* (as it was) */ }
         }

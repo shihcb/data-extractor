@@ -2693,6 +2693,24 @@ Editing in the PDF editor:
   word3 / contract / rent / pr / chrome2 / rl9 as they were (16, 12, 2,
   4, 6, 4, 6, 4; chrome4 20 — it was 20 before this change too), the
   jc baseline, rb 19.
+- The round trips looked at, not counted (scratch `rtlx.py <file>`:
+  the original's first page beside the second save's, rtl/<file>.png):
+  chrome4 and word2 come back right (other breaks only). word.pdf's
+  first paragraph showed two things, put right:
+  a justified row whose last piece gave all its words up — a bold run
+  at the row's end gone down a row as the paragraph re-broke — ended
+  short of the margin: the last piece left with words has the row's
+  room to its old end (`tailRoom`, worked out from the changes; the
+  look's `spread` and the save's `justTo`);
+  a justified line an earlier save narrowed never went back to full
+  width when made shorter (`unfit`): its new words were measured spread
+  to its old width, then divided by its narrowing — always "too long".
+  They're measured as they are (the line's `just` with no width), and
+  may be 0.6% over, as the re-breaking fills a row.
+  Left: word.pdf's second row ("for it and … to the client.") stays
+  short after the round trip — the bold run can't come back up a row
+  (PX); contract.pdf's clause 3.1: its last line comes back spread
+  flush; rent.pdf's signature line loses the spaces round its dots.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
