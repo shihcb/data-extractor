@@ -2133,6 +2133,27 @@ Editing in the PDF editor:
   goes into the first, narrowed and set small, and the old run stays in
   the file under its cover. One run with every space widened alike
   (`js`) should make them one line whatever the gap.
+- A line a word processor spreads right across its column — a justified
+  paragraph's line ended by a line break (Shift + Enter): mort.pdf's
+  "Mr John Smith and Ms Olivia Carter" over an address, "Total amount"
+  in a cell, judg.pdf's "In the High Court of Justice" — is one line
+  (`justified(lines, runs)`'s `oneRun`: words of one run of the page's
+  text are joined however far apart, three and more evenly set or two;
+  the page writes it as one run with the same big move at every space).
+  Each word was a piece of its own: a name replaced over them went into
+  the first piece, narrowed and set small, and the old run stayed in
+  the file under its cover. Such a line is `just.hard` (a gap of 2em
+  and more): spread to its width again whatever its new words fill, as
+  the lines beside it are (not `justFill`, not `lastNow`), and never
+  re-broken (`reflow`'s `fixed`: joined to the address lines under it,
+  the three came out as one). A same-width swap in it moves nothing;
+  the old words come out of the file. judg.pdf 46 lines for 51; the
+  eighteen older files' marks, justified counts and line counts, txt,
+  rb (19) and the round trips of chrome2 / word as they were.
+  A word in capitals — "MR JUSTICE SMITH" found by "Justice" — takes
+  its replacement in capitals when that's typed in ordinary case
+  (`cased`: six letters of capitals; it wanted two words): it came out
+  "MR Jutsice SMITH".
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

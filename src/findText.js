@@ -182,13 +182,14 @@ function casedOnly(replacement, was, query = '') {
   if (num && !(num[2] && num[2][0] === sep[1])) return num[1].replace(/\B(?=(\d{3})+$)/g, sep[1]) + (num[2] || '');
   // A name typed with its capitals, put where the old one stands all in
   // capitals — a CV's heading, "OLIVIA CARTER" found by "Olivia Carter" —
-  // goes in in capitals: two words or more of capitals, six letters at
-  // least (not an acronym), the words looked for not typed in capitals
+  // goes in in capitals: six letters of capitals at least (not an
+  // acronym; one word will do — "MR JUSTICE SMITH" found by "Justice" came
+  // out "MR Jutsice SMITH"), the words looked for not typed in capitals
   // themselves (that asks for the case to change), and the new ones in
   // ordinary case (a capital only where a word starts: not "iPhone").
   if (replacement && query && replacement !== replacement.toUpperCase() && query !== query.toUpperCase()) {
     const l = was.match(/\p{L}/gu) || [];
-    const caps = l.length >= 6 && l.every(ch => ch !== ch.toLowerCase() || ch === ch.toUpperCase()) && l.some(ch => ch !== ch.toLowerCase()) && was.trim().split(/\s+/).filter(w => /\p{L}/u.test(w)).length >= 2;
+    const caps = l.length >= 6 && l.every(ch => ch !== ch.toLowerCase() || ch === ch.toUpperCase()) && l.some(ch => ch !== ch.toLowerCase()) ;
     const plain = replacement.split(/[^\p{L}\p{N}]+/u).filter(Boolean).every(w => w.slice(1) === w.slice(1).toLowerCase());
     if (caps && plain && replacement !== replacement.toLowerCase()) return replacement.toUpperCase();
   }

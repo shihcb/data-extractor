@@ -500,7 +500,7 @@ function linesOf(content, inks, runs, walls) {
     delete right.just;
     return [left, ...cells(right)];
   };
-  return justified(lines.flatMap(cells));
+  return justified(lines.flatMap(cells), runs);
 }
 
 // A justified line set word by word (Chromium's narrow columns: every
@@ -509,10 +509,18 @@ function linesOf(content, inks, runs, walls) {
 // gaps between them all the same (within an eighth) and under 2em, are one
 // line. A column's gutter is another width than the spaces either side of
 // it, and parts the lines there. Two words alone tell nothing, and stay.
-function justified(lines) {
+function justified(lines, runs) {
   const out = [];
   let run = [];
   const gapTo = (a, b) => b.e - (a.e + a.width);
+  // (two words of one run of the page's text, however far apart: a word
+  // processor spreads a justified paragraph's line that ends in a line
+  // break — "Mr John Smith and Ms Olivia Carter" over an address — right
+  // across the column, one run with the same big move at every space.
+  // Each word was a piece of its own: a name replaced over them went
+  // into the first, narrowed and set small, the old run left in the file
+  // under its cover.)
+  const oneRun = (a, b) => !!runs && runs.some(r => Math.abs(r.y - a.f) < 0.5 && r.x1 !== undefined && r.x <= a.e + 0.5 && r.x1 >= b.e + b.width - 0.5);
   const close = () => {
     // (not a row of figures: a table's cells, each at the right of its
     // column and a cell's padding apart — "1", "£3,200.00", "20%",
@@ -524,7 +532,7 @@ function justified(lines) {
       const last = run[run.length - 1];
       // (`just`: its words' own widths and the gaps between them — changed,
       // it's spread out to its width again)
-      out.push({ ...first, str: run.map(l => l.str).join(' '), width: last.e + last.width - first.e, pad: [first.pad?.[0] || 0, last.pad?.[1] || 0], just: { words: run.reduce((n, l) => n + l.width, 0), gaps: run.length - 1 } });
+      out.push({ ...first, str: run.map(l => l.str).join(' '), width: last.e + last.width - first.e, pad: [first.pad?.[0] || 0, last.pad?.[1] || 0], just: { words: run.reduce((n, l) => n + l.width, 0), gaps: run.length - 1, ...(run.some((l, k) => k > 0 && gapTo(run[k - 1], l) >= 2 * l.size) ? { hard: true } : null) } });
     } else out.push(...run);
     run = [];
   };
@@ -539,7 +547,7 @@ function justified(lines) {
     // spread out word by word)
     // (a piece of several words in a justified line has spaces as wide as
     // the gaps around it — the page gave it whole because they're small)
-    const wide = fits && gap > 0.15 * l.size && gap < (/\s/.test(l.str.trim()) || /\s/.test(last.str.trim()) ? 0.6 : 2) * l.size;
+    const wide = fits && gap > 0.15 * l.size && (gap < (/\s/.test(l.str.trim()) || /\s/.test(last.str.trim()) ? 0.6 : 2) * l.size || (gap < 40 * l.size && oneRun(last, l)));
     const even = wide && (run.length < 2 || Math.abs(gap - gapTo(run[run.length - 2], last)) < 0.125 * gap);
     if (!even) {
       // (the word before may start a new run with this one: its gap to it
@@ -563,7 +571,10 @@ function justified(lines) {
     const b = out[i + 1];
     const pair = b && !a.angle && !b.angle && a.fontName === b.fontName && Math.abs(a.size - b.size) < a.size * 0.02 && Math.abs(a.f - b.f) < a.size * 0.1
       && !!a.slant === !!b.slant && gapTo(a, b) > 0.6 * a.size && gapTo(a, b) < 12 * a.size;
-    if (pair && edges.some(([font, x0, x1, y]) => font === a.fontName && Math.abs(y - a.f) > 0.5 && Math.abs(y - a.f) < 3.2 * a.size && Math.abs(x0 - a.e) < 1 && Math.abs(x1 - (b.e + b.width)) < 1.5 && x1 - x0 > (a.width + b.width) * 1.02)) {
+    if (pair && oneRun(a, b)) {
+      done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0], just: { words: a.width + b.width, gaps: 1, ...(gapTo(a, b) >= 2 * a.size ? { hard: true } : null) } });
+      i++;
+    } else if (pair && edges.some(([font, x0, x1, y]) => font === a.fontName && Math.abs(y - a.f) > 0.5 && Math.abs(y - a.f) < 3.2 * a.size && Math.abs(x0 - a.e) < 1 && Math.abs(x1 - (b.e + b.width)) < 1.5 && x1 - x0 > (a.width + b.width) * 1.02)) {
       done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0], just: { words: a.width + b.width, gaps: 1 } });
       i++;
     } else done.push(a);
@@ -3713,7 +3724,7 @@ export default function PdfEditor({ active }) {
         let track = 0; // space after each letter (letter-spaced print)
         // (a justified line's words spread over its width again: see lookOf)
         // (pushed along its row, it still ends where it did: that much less wide)
-        const justTo = raw.just && (!item.moved || item.shoved) && !item.restyled && !lastNow.has(item.id) ? Math.max(0, raw.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0;
+        const justTo = raw.just && (!item.moved || item.shoved) && !item.restyled && (!lastNow.has(item.id) || raw.just.hard) ? Math.max(0, raw.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0;
         const gapsIn = (t) => (t.trim().match(/ /g) || []).length;
         let wordGap = 0; // (added to each space: `Tw`, or the words placed apart)
         if (original) {
@@ -3739,7 +3750,7 @@ export default function PdfEditor({ active }) {
           };
           lay(0);
           const gaps = gapsIn(drawnText);
-          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * justFill(edit.text)) lay((justTo - newWidth) / gaps);
+          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * (raw.just.hard ? 0 : justFill(edit.text))) lay((justTo - newWidth) / gaps);
           else if (raw.hscale && !item.restyled && !fits.current.get(raw.id)?.unfit) {
             squeeze = raw.hscale;
             newWidth *= squeeze;
@@ -3803,7 +3814,7 @@ export default function PdfEditor({ active }) {
             newWidth = pos;
           }
           const gaps = mixed ? 0 : gapsIn(safe.text || '');
-          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * justFill(edit.text)) {
+          if (justTo && gaps && newWidth < justTo && newWidth >= justTo * (raw.just.hard ? 0 : justFill(edit.text))) {
             // (`Tw` is scaled with the letters: asked for less by as much)
             wordGap = (justTo - newWidth) / gaps / squeeze;
             newWidth = justTo;
@@ -4055,14 +4066,17 @@ export default function PdfEditor({ active }) {
     // sentence: `justFill`), and no more than all
     // of it. Not while it's typed in (the caret would jump about).
     const spread = (css, squeeze, track, base = 0) => {
-      if (!item.just || typing || (item.moved && !item.shoved) || item.restyled || lastNow.has(item.id)) return 0;
+      // (`hard`: a line the page spread right across its column — one
+      // ended by a line break in a justified paragraph: spread again
+      // whatever its words fill, as the lines beside it are)
+      if (!item.just || typing || (item.moved && !item.shoved) || item.restyled || (lastNow.has(item.id) && !item.just.hard)) return 0;
       const gaps = (text.trim().match(/ /g) || []).length;
       // (pushed along its row by the pieces before it, a justified piece
       // still ends where it did — its margin: that much less wide. Spread
       // to its old width, it ran 40pt past the margin.)
       const room = Math.max(0, item.just.width - (typeof item.shoved === 'number' ? item.shoved : 0)) / item.pdf.size;
       const natural = (cssWidthEm(css.letterSpacing ? { ...css, letterSpacing: undefined } : css, text) + base * gaps) * squeeze + (track || 0) * Math.max(0, [...text].length - 1);
-      return gaps && natural < room && natural >= room * justFill(text) ? (room - natural) / gaps / squeeze : 0;
+      return gaps && natural < room && natural >= room * (item.just.hard ? 0 : justFill(text)) ? (room - natural) / gaps / squeeze : 0;
     };
     // (`base`: what the PDF's own space is wider or narrower by than the
     // browser's for its font — the save writes the PDF's, and a full line
@@ -6166,7 +6180,8 @@ export default function PdfEditor({ active }) {
       // first words must stay for that, and how many words stand before its
       // first part. A sentence with an underlined phrase in it was narrowed
       // as a row where its last word could have gone down.)
-      const fixed = (q) => !!next[q.id]?.style || q.rule || q.struck || (q.align && q.align !== 'left');
+      // (nor a line ended by a line break: `hard`)
+      const fixed = (q) => !!next[q.id]?.style || q.rule || q.struck || (q.align && q.align !== 'left') || !!q.just?.hard;
       const partEnds = (q, text) => {
         const n = text.trim().split(/\s+/).filter(Boolean).length;
         let keep = 0;
