@@ -2392,6 +2392,22 @@ Editing in the PDF editor:
   ground: dark words run off it onto the paper, readable.
   Left: home.pdf's tag given three times its words still ends a word
   past the tag (75% × 70% is as far as fitting goes: `over`).
+- The ground on screen (scratch `gs.mjs` on gr.pdf: replace all, then
+  typed by hand): the pill's words centred, the band's by their right
+  end, as the save has them. And a government-style form (ReportLab on
+  a canvas, scratch `mkgov.py` → gov.pdf: a white title on a dark band,
+  numbered boxes with their values in Courier, comb boxes of single
+  letters, tick boxes, notes in a narrow tinted column, a footer of
+  three pieces), ten replacements: the title goes on two lines on its
+  band, the footer's pieces and the notes keep their places. One thing
+  put right: a boxed value too long for its box went on two lines, the
+  second written through the box's foot. The wrap's lines don't go
+  through the foot of an outlined box the line stands in
+  (`picturesOf`'s `edges`: the top and bottom of each stroked box, kept
+  on the page; the wrap's `free`): the value is narrowed and set
+  smaller inside its box, as before the sooner wrap.
+  Left: "3  The fee…" in the notes loses one of its two spaces (MN);
+  a value far too long still ends at the box's side (`over`, said).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

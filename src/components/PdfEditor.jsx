@@ -1172,6 +1172,8 @@ async function picturesOf(page, OPS) {
   out.rules = rules;
   const walls = [];
   out.walls = walls;
+  const edges = []; // (an outlined box's top and bottom: the wrap's lines don't go through them)
+  out.edges = edges;
   let stroke = [0, 0, 0];
   let lineW = 1;
   const ruled = (op, box) => {
@@ -1198,6 +1200,7 @@ async function picturesOf(page, OPS) {
       const y0 = Math.min(a[1], b[1]);
       const y1 = Math.max(a[1], b[1]);
       walls.push({ x: x0, y0, y1 }, { x: x1, y0, y1 });
+      edges.push({ x0, x1, y: y0 }, { x0, x1, y: y1 });
       return;
     }
     // (a dot of a dotted leader — a browser's dotted border: a row of tiny
@@ -3116,7 +3119,7 @@ export default function PdfEditor({ active }) {
           // No annotations read: the page's own text
         }
         page.cleanup();
-        pages.push({ num: n, url, px, items, marks: items.marks || [], leaders: pictures?.leaders || [], scan, scanBox, scanDots, walls: pictures?.walls || [], rules: (pictures?.rules || []).filter(r => !r.tall), view: pageView, width: viewport.width, height: viewport.height });
+        pages.push({ num: n, url, px, items, marks: items.marks || [], leaders: pictures?.leaders || [], scan, scanBox, scanDots, walls: pictures?.walls || [], edges: pictures?.edges || [], rules: (pictures?.rules || []).filter(r => !r.tall), view: pageView, width: viewport.width, height: viewport.height });
         // How many are left, said in the stats (a few times a second: a
         // long PDF takes seconds, with only the button's spinner to show)
         if (view.numPages - n > 0 && performance.now() - said > 150) {
@@ -4366,6 +4369,9 @@ export default function PdfEditor({ active }) {
         const free = (k) => {
           const y = q.pdf.y - step * em * k;
           if (p.items.some(r => r !== q && r.pdf && !r.added && over(r.pdf.x, r.pdf.x + r.pdf.width) && r.pdf.y - 0.25 * r.pdf.size < y + 0.8 * em && r.pdf.y + 0.8 * r.pdf.size > y - 0.25 * em)) return false;
+          // (nor through the foot of the box the line stands in — a form's
+          // field: its value's second line was written over the box's edge)
+          if ((p.edges || []).some(r => over(r.x0, r.x1) && r.y > y - 0.3 * em && r.y < q.pdf.y - 0.1 * em)) return false;
           return !(p.rules || []).some(r => over(r.x0, r.x1) && r.y > y - 0.3 * em && r.y < y + 0.95 * em);
         };
         let lines = 1;
