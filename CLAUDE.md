@@ -2637,6 +2637,18 @@ Editing in the PDF editor:
   after it). A narrowed box is as much wider before it's narrowed
   (`minWidth` ÷ the squeeze). stmt.pdf and inv.pdf: screen and save
   alike.
+- By hand, close up, kind by kind (scratch `hd.mjs <file> <part of a
+  line's words> <words to type> <name>` → the line as the page has it,
+  opened, typed + Enter, undone, at three device pixels; `hdx.py
+  <names…>` stacks them and counts the pixels that differ before
+  against undone): a right-held amount (inv.pdf), a payee in a tinted
+  row (stmt.pdf), a pill's centred words and a dark band's right-held
+  ones (gr.pdf), a name before its leader (menu.pdf: the dots made up
+  on Enter), a caption that spills onto a tint (news.pdf). Each opens
+  where its words stand (the box to a tenth of a pixel), keeps its end
+  or its middle as it's typed, and undone the page is as it was but
+  for the selected line's outline and its buttons. Nothing to put
+  right.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
