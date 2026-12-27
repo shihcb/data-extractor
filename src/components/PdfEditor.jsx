@@ -909,15 +909,22 @@ function markAligned(items, pageMid, walls = []) {
     let near = 0;
     let rights = 0;
     let mids = 0;
-    // (a letter-spaced line's width takes in the space after its last
-    // letter: its middle is half of that further left — spaced capitals,
-    // centred among centred lines, were 1.5pt off them all and "flush right")
-    const midOf = (q) => q.pdf.x + (q.pdf.width - (q.letter ? q.letter * q.pdf.size : 0)) / 2;
+    let twins = 0;
+    // (a letter-spaced line is centred with the space after its last
+    // letter, which its width as read leaves out: its middle is half of
+    // that further right — spaced capitals, centred among centred lines,
+    // were 1.5pt off them all and "flush right")
+    const midOf = (q) => q.pdf.x + (q.pdf.width + (q.letter ? q.letter * q.pdf.size : 0)) / 2;
     const mid = midOf(a);
     lines.forEach((b) => {
       if (b === a) return;
-      if (Math.abs(b.pdf.x - a.pdf.x) < 0.75) lefts++;
-      if (Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75) rights++;
+      const sameL = Math.abs(b.pdf.x - a.pdf.x) < 0.75;
+      const sameR = Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75;
+      if (sameL) lefts++;
+      if (sameR) rights++;
+      // (a line of its own width, start to end: it says nothing of which
+      // end the line is held by)
+      if (sameL && sameR) twins++;
       if (Math.abs(midOf(b) - mid) < 0.75) {
         mids++;
         if (Math.abs(b.pdf.y - a.pdf.y) < 4 * Math.max(em, b.pdf.size)) near++;
@@ -948,7 +955,12 @@ function markAligned(items, pageMid, walls = []) {
     // them close by, three of them, or the middle the page's — though one line somewhere
     // happens to end, or start, where it does: a judge's name under
     // "Before:" was "flush right" by one such line and grew leftwards)
-    const amid = mids >= 2 && mids > lefts + rights && lefts + rights <= 1 && (near || mids >= 3 || (pageMid !== undefined && Math.abs(mid - pageMid) < 1));
+    // (two centred lines as wide as each other — an invitation's venue
+    // and its dress code — share both ends: not counted against it)
+    // (only on the page's own middle: a column of amounts as wide as each
+    // other share both ends and a middle too)
+    const tw = pageMid !== undefined && Math.abs(mid - pageMid) < 1 ? 2 * twins : 0;
+    const amid = mids >= 2 && mids > lefts + rights - tw && lefts + rights - tw <= 1 && (near || mids >= 3 || (pageMid !== undefined && Math.abs(mid - pageMid) < 1));
     if (amid) a.align = 'center';
     else if (!prose && rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
     // Centred: its middle lines up with other lines' middles and neither
@@ -1045,13 +1057,13 @@ function markAligned(items, pageMid, walls = []) {
       if (group.length < 2 || group.some(b => b.just || LEADS.test(b.str))) return;
       const x0 = group[0].pdf.x;
       const lastOf = group[group.length - 1];
-      // (less the space after a letter-spaced row's last letter)
-      const end = lastOf.pdf.x + lastOf.pdf.width - (lastOf.letter ? lastOf.letter * lastOf.pdf.size : 0);
+      // (with the space after a letter-spaced row's last letter)
+      const end = lastOf.pdf.x + lastOf.pdf.width + (lastOf.letter ? lastOf.letter * lastOf.pdf.size : 0);
       // (the page's widest line may be such a row — an invitation's line
       // of spaced capitals in two pieces — where three lines and more are
       // centred on its middle: it needn't be set in from the margin)
       const rowMiddle = (x0 + end) / 2;
-      const among = lines.filter(b => !group.includes(b) && b.align === 'center' && Math.abs(b.pdf.x + (b.pdf.width - (b.letter ? b.letter * b.pdf.size : 0)) / 2 - rowMiddle) < 1).length >= 3;
+      const among = lines.filter(b => !group.includes(b) && b.align === 'center' && Math.abs(b.pdf.x + (b.pdf.width + (b.letter ? b.letter * b.pdf.size : 0)) / 2 - rowMiddle) < 1).length >= 3;
       if (Math.abs(rowMiddle - pageMid) > 1.5 || (x0 - margin < 2 * a.pdf.size && !among)) return;
       if (lines.some(b => !group.includes(b) && Math.abs(b.pdf.x - x0) < 1)) return;
       if (group.reduce((n, b) => n + b.str.trim().split(/\s+/).length, 0) > 16) return;

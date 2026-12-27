@@ -2334,6 +2334,25 @@ Editing in the PDF editor:
   lines do), so "AT HALF PAST THREE" grows rightwards and is set small.
   ls.pdf's swaps and round trip (10), the eighteen older files' marks
   and justified counts, txt, rb (19), the find checks as they were.
+- invite.pdf, the rest. The middle of a letter-spaced line had been
+  put right the wrong way: a browser centres such a line with the space
+  after its last letter, which the width as read leaves out, so its
+  middle is half a letter's spacing further RIGHT (`midOf`, `rowMid`'s
+  end: + `letter` × size, not −). With that the card's spaced lines
+  have the page's middle, and its row of two pieces — "TWO THOUSAND
+  AND TWENTY-FOUR ·" + "AT TWO" — is held by its middle as one
+  (`rowMid`; a row may start at the page's own margin where three
+  centred lines and more share its middle: `among`): "AT HALF PAST
+  THREE" at full size, the row centred, where it grew rightwards and
+  was set small.
+  Two centred lines as wide as each other (the venue's address and the
+  dress code) weren't centred — each starts and ends where the other
+  does: on the page's own middle such twins don't count against it
+  (`markAligned`'s `twins`; not elsewhere: a column of amounts as wide
+  as each other is that too, and came out "centred" in four of the
+  baseline files when tried for every middle).
+  invite.pdf's round trip: 0 lines off. The eighteen older files' and
+  the eleven newer ones' marks, justified counts, rb (19) as they were.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
