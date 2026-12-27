@@ -3029,6 +3029,19 @@ export default function PdfEditor({ active }) {
             const flat = group.map(it => ({ id: it.id, str: it.str, just: it.just, pdf: { ...it.pdf, angle: 0, x: it.pdf.x * cos + it.pdf.y * sin, y: -it.pdf.x * sin + it.pdf.y * cos } }));
             markAligned(flat, undefined, []);
             flat.forEach((f, k) => { if (f.align === 'right') group[k].align = 'right'; });
+            // (and by their middles — a poster's date in a tilted circle,
+            // three lines one under the other: a line whose middle two
+            // others of its angle share, close by, and whose start none
+            // does, is centred. "June" made "September" grew to the right
+            // and the place under it ran off the circle.)
+            flat.forEach((f, k) => {
+              if (group[k].align || f.just) return;
+              const mid = f.pdf.x + f.pdf.width / 2;
+              const near = flat.filter(o => o !== f && Math.abs(o.pdf.y - f.pdf.y) < 4 * Math.max(o.pdf.size, f.pdf.size));
+              const mids = near.filter(o => Math.abs(o.pdf.x + o.pdf.width / 2 - mid) < 1).length;
+              const lefts = near.filter(o => Math.abs(o.pdf.x - f.pdf.x) < 0.75).length;
+              if (mids >= 2 && !lefts) group[k].align = 'center';
+            });
           });
         }
         // A line this editor narrowed (and set smaller) to fit long words

@@ -2447,6 +2447,26 @@ Editing in the PDF editor:
   Script-side as before: r35, r32–r34 (fonts.googleapis.com), r20's
   401; r17 needs over 130s (its lines printed are right), r56 150s,
   col 200s.
+- A letter on headed paper (python-docx → LibreOffice, scratch
+  `mkhead.py` → head.pdf: a logo and the firm's name in the header, an
+  address block at the right, "Our ref / Your ref" a tab apart, three
+  justified paragraphs, a signature, a grey footer centred on two
+  lines) and a remittance advice (ReportLab, `mkrem.py` → rem.pdf: a
+  tinted heading row, amounts at the right, a boxed total, a sort code
+  and an account number in comb boxes, an amount in words), ten
+  replacements each: both right all through (head.pdf's round trip: 0
+  lines off). A poster (Chromium, `mkposter.mjs` → poster.pdf: a 64pt
+  title in white on a gradient, a date and place in a red circle
+  turned 8°, three columns, sponsors in a row, a footer of three
+  pieces) showed one thing, put right: the circle's three lines, centred
+  and turned, were held by their starts — "June" made "September" grew
+  to the right and the place under it ran off the circle. Turned lines
+  are held by their middles too (the open, with the turned lines'
+  right ends: a line whose middle two others of its angle share, within
+  four lines, and whose start none does). poster.pdf's round trip: 18
+  of 21 lines off, other line breaks (short ragged paragraphs).
+  Left: a turned line isn't kept on its ground (the place, far longer,
+  still reaches past the circle both sides, narrowed).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
