@@ -2250,6 +2250,16 @@ Editing in the PDF editor:
   (`roomFor`'s `beside`) reckons with a right-held piece as long as its
   new words make it. The address is narrowed to stop short of the
   price. home.pdf's round trip: 4 lines off, every word back.
+- Both sides changed (two things beside each other each made longer in
+  one go) on older files: tkt.pdf's airports left and right, inv2's
+  company name and the invoice's number, slide.pdf's footer pieces,
+  cert.pdf's two signature blocks — each keeps to its side. bill.pdf's
+  band showed one thing, put right: the company's name in white, made
+  too long for the room before the phone number beside it, went on two
+  lines, the second off the band's foot — white on the paper. Words on
+  a dark ground (the change's `bg` under 540 of 765) don't wrap: they're
+  narrowed and set smaller, as a line with no room under it is. rb 19
+  ok.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

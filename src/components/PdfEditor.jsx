@@ -4715,7 +4715,11 @@ export default function PdfEditor({ active }) {
             // (or narrowed enough to show — under 90% — with a line free
             // under it: a paragraph's last line given a line's worth of
             // words stood at 76% over an empty row)
-            const two = (smaller < 1 || now * squeeze > room + 0.5 || squeeze < 0.9) && !by && !follows(i + 1) && !q.rule && !q.struck && !q.parts && !q.just
+            // (not on a dark ground — a name in white on a coloured band:
+            // its second line fell off the band, white on the paper. There
+            // it's narrowed and set smaller, as with no room under it.)
+            const dark = Array.isArray(edit.bg) && edit.bg[0] + edit.bg[1] + edit.bg[2] < 540;
+            const two = !dark && (smaller < 1 || now * squeeze > room + 0.5 || squeeze < 0.9) && !by && !follows(i + 1) && !q.rule && !q.struck && !q.parts && !q.just
               // (as wide as the page's own margin allows, not out to the
               // paper's edge: a paragraph's last line made three lines
               // came out wider than the paragraph)
