@@ -2154,6 +2154,20 @@ Editing in the PDF editor:
   its replacement in capitals when that's typed in ordinary case
   (`cased`: six letters of capitals; it wanted two words): it came out
   "MR Jutsice SMITH".
+- Round trips of the newer files ("the" → "the very" → back): mort,
+  judg and lab come back to their own words. mort.pdf's numbered
+  conditions came back wrongly broken — "3. If you repay … you must
+  pay an" spread wide, "early repayment charge of 3% …" narrowed under
+  it: saved once, an entry is a full justified first line, a short last
+  line and the next entry under them, and its first line — written by
+  this editor, far longer than the other two — didn't count as the
+  column's edge (`edgeOf`, `columnOf`: "one row far longer than the
+  next longest, of this editor's writing, isn't the edge"), so made
+  shorter again it sent its last words down. A justified line at full
+  width is the edge by its nature (`flush`: `just` and not narrowed).
+  mort.pdf: 0 lines off (8); the others as they were (word 16, word2
+  12, chrome2 6, rl9 4, rl8 7, contract 4, cv 0, li 8, lab 6, judg 3:
+  other line breaks only); rb 19 ok.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
