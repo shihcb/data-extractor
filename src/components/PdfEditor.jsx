@@ -4127,6 +4127,7 @@ export default function PdfEditor({ active }) {
   // isn't spread to its old width, justified though it was — "4.69% fixed
   // until 30 April 2029, then our SVR, currently 7.24%" stood across its
   // cell with gaps a word wide.
+  const spills = useRef(new Map()); // (lines grown past their old end onto another ground: the patch only where the old words were)
   const grounds = useRef(new Map()); // (a dark ground's reach either side of a line: `groundOf`)
   const lastNow = useMemo(() => {
     const out = new Set();
@@ -4255,6 +4256,8 @@ export default function PdfEditor({ active }) {
     const fitMap = new Map();
     pushFrom.current = fromMap;
     fits.current = fitMap;
+    const spillMap = new Map();
+    spills.current = spillMap;
     const under = new Set();
     leadsUnder.current = under;
     if (!doc) return out;
@@ -4868,6 +4871,23 @@ export default function PdfEditor({ active }) {
           // past it, over a footnote's mark)
           const held = Math.min(was, q.pdf.width);
           const room = Math.max(held, rooms.soft - by);
+          // (grown past its old end onto another ground — a caption running
+          // on over a tinted sidebar: on screen its patch, as long as the
+          // new words, was a white box on the tint. Told here, by the
+          // ground where the new words end; the screen then covers only
+          // where the old words were, as the save does.)
+          if (now > q.pdf.width + 0.5 * q.pdf.size && Array.isArray(edit.bg) && q.box && !q.pdf.angle && !q.picture) {
+            try {
+              const b = q.box.sample || q.box;
+              const end = Math.min(99, b.left + b.width * Math.min(now, Math.max(room, q.pdf.width)) / q.pdf.width);
+              const key = `${doc.id}:${q.id}:sp${Math.round(end)}`;
+              if (!grounds.current.has(key)) {
+                const c = sampleColors(imgRefs.current[`${doc.id}-${q.page + 1}`], { ...b, left: end - 0.8, width: 0.8 }, true).bg;
+                grounds.current.set(key, Math.abs(c[0] - edit.bg[0]) + Math.abs(c[1] - edit.bg[1]) + Math.abs(c[2] - edit.bg[2]) > 30);
+              }
+              if (grounds.current.get(key)) spillMap.set(q.id, true);
+            } catch { /* (the patch as ever) */ }
+          }
           // (a centred row's piece makes its own room: the row moves apart)
           if (now > was && now > room + 0.5 && !q.rowMid && !q.rowEnd && !labelFree.has(q.id)) {
             const squeeze = Math.max(0.75, room / now);
@@ -7474,7 +7494,7 @@ export default function PdfEditor({ active }) {
                         />
                       )),
                     ] : null;
-                    const under = item.moved && (typing || edit) ? (
+                    const under = (item.moved || (spills.current.get(item.id) && !typing)) && (typing || edit) ? (
                       <PicCover
                         key={`${item.id}-under`}
                         show
@@ -7614,7 +7634,7 @@ export default function PdfEditor({ active }) {
                         })()
                       ) : null];
                     }
-                    const bare = !edit?.style?.mark && ((raw.added && !edit?.style?.match) || item.moved);
+                    const bare = !edit?.style?.mark && ((raw.added && !edit?.style?.match) || item.moved || !!spills.current.get(item.id));
                     const COMB = /^\S( \S){2,}$/;
                     const combN = raw.tracked && !raw.pdf?.angle && edit && !edit.style && COMB.test(raw.str || '') && COMB.test(edit.text || '') && edit.text.length === raw.str.length ? (raw.str.length + 1) / 2 : 0;
                     const combPitch = combN ? (raw.pdf.width / raw.pdf.size - 0.6) / (combN - 1) : 0;

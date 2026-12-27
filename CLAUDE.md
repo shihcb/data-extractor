@@ -2510,6 +2510,20 @@ Editing in the PDF editor:
   one about its middle, to 75% at most (the pushes' `rowMid` branch:
   each piece's `squeeze`, and its place scaled about the middle).
   paper.pdf's authors' row and both round trips as they were (0, 13).
+- The screen against the save, more of the sweep: word (paragraphs
+  re-broken, a bold run), inv2 (the flush-right number row made far
+  longer), home, stmt (a payee narrowed in its cell on tinted rows):
+  alike. news.pdf showed one thing on screen only, put right: a caption
+  grown past its old end ran on over the tinted sidebar, and its patch
+  — as long as the new words — was a white box on the tint. A line
+  grown past its old end onto another ground (the pushes: the page's
+  colour where the new words end against the line's own, read once —
+  `spills`) is drawn bare over a cover of its old box alone (`under`,
+  as a moved line's), as the save has it. big.pdf as fast (4.4s, 3.7s).
+  Left: inv2's long number row ends 3pt either side of where it did
+  (screen and save, by their fonts' widths for a long run of capitals
+  and hyphens); a `rowEnd` row isn't fitted when it meets what's before
+  it (RE).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
