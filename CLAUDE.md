@@ -2595,6 +2595,19 @@ Editing in the PDF editor:
   typed (as ever) and is fitted on Enter. Nothing to put right.
   Left: a phrase from a page's last line on to the next page's first
   ("…and goes" / "Second page…") isn't found.
+- A cell too narrow for its new words where the row is tall (scratch
+  `mkcw.mjs` → cw.pdf: a table whose rows are two and three lines tall
+  by one cell's wrapped words, the others one line; a pair of tall
+  cells): "Fragile" made "Fragile goods inside" stood narrowed and
+  small on one line with two lines free under it in its cell. The
+  wrap's "no sliver under ten ems" doesn't hold in a table's cell (a
+  wall close on each side: `celled` in `wrapped`): its words go on as
+  many lines as are free down to the cell's foot (a level rule: a
+  border), at full size. A cell one line tall still narrows and sets
+  smaller; lo3.pdf's "Fragile goods" is two lines, flush right. Screen
+  and save alike. Left: a centred line doesn't wrap ("Open until
+  Friday" centred in a tall cell is narrowed).
+  Round trips of sr / chrome2 / stmt as they were (0, 6, 0); rb 19.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

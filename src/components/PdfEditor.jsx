@@ -4440,7 +4440,12 @@ export default function PdfEditor({ active }) {
         let lines = 1;
         while (lines < 6 && free(lines)) lines++;
         // (not into a sliver: lines of a word or two, one under another)
-        if (lines < 2 || most + lead < 10 * em) return null;
+        // (but in a table's cell — a wall close on each side — however
+        // narrow: its words are meant to wrap there, and the cell is as
+        // tall as the row's longest. "Fragile goods inside" stood small
+        // on one line with two lines free under it.)
+        const celled = wallBy(q, -1) !== null && wallBy(q, 1) !== null;
+        if (lines < 2 || (most + lead < 10 * em && !celled)) return null;
         const st = styled(q, edit.style);
         const each = words.map(w => widthOf(st, w));
         const space = Math.max(0, widthOf(st, `${words[0]} ${words[1]}`) - each[0] - each[1]);
