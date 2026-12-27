@@ -2972,6 +2972,16 @@ export default function PdfEditor({ active }) {
             if (!more) break;
           }
         }
+        // (two letters of a letter-spaced line come as "A T" — `unspaced`
+        // wants three: beside a spaced piece of their font and size on
+        // their baseline they're one word, spaced as it is)
+        items.forEach((it) => {
+          if (!it.pdf || it.pdf.angle || it.letter || !/^\S \S$/.test(it.str || '')) return;
+          const mate = items.find(o => o !== it && o.pdf && o.letter >= 0.1 && o.fontKey === it.fontKey && Math.abs(o.pdf.size - it.pdf.size) < 0.02 * it.pdf.size && Math.abs(o.pdf.y - it.pdf.y) < 0.5);
+          if (!mate || it.pdf.width > (1.4 + 2 * mate.letter) * it.pdf.size) return;
+          it.str = it.str.replace(' ', '');
+          it.letter = mate.letter;
+        });
         // (a line that ends in a tab's leader isn't justified, though a
         // contents' or an agenda's lines all end where their dots do: its
         // words were spread out when the dots were made up again, and the
@@ -4085,6 +4095,7 @@ export default function PdfEditor({ active }) {
   // isn't spread to its old width, justified though it was — "4.69% fixed
   // until 30 April 2029, then our SVR, currently 7.24%" stood across its
   // cell with gaps a word wide.
+  const grounds = useRef(new Map()); // (a dark ground's reach either side of a line: `groundOf`)
   const lastNow = useMemo(() => {
     const out = new Set();
     if (!doc) return out;
@@ -4289,6 +4300,33 @@ export default function PdfEditor({ active }) {
       // (how far `row[i]`'s new words may reach: see Room, above)
       // The nearest upright rule past a piece's end (`way` 1) or before its
       // start (-1) that crosses its line: a cell's border
+      // Words on a dark ground — a band across a card, a tag: where that
+      // ground ends each side of the line, read from the page's picture a
+      // hundredth of the page at a time (once a line: `grounds`). White
+      // letters past it are white on the paper: a badge's heading, made
+      // far too long, lost its first letter.
+      const groundOf = (o, e) => {
+        if (!(Array.isArray(e?.bg) && e.bg[0] + e.bg[1] + e.bg[2] < 540) || !o.box || o.pdf.angle) return null;
+        const key = `${doc.id}:${o.id}`;
+        if (grounds.current.has(key)) return grounds.current.get(key);
+        let out = null;
+        try {
+          const img = imgRefs.current[`${doc.id}-${o.page + 1}`];
+          const b = o.box.sample || o.box;
+          const same = (left) => {
+            const c = sampleColors(img, { ...b, left, width: 0.6 }, true).bg;
+            return Math.abs(c[0] - e.bg[0]) + Math.abs(c[1] - e.bg[1]) + Math.abs(c[2] - e.bg[2]) < 60;
+          };
+          let l = b.left;
+          while (l > 0.5 && same(l - 1)) l -= 1;
+          let r = b.left + b.width;
+          while (r < 99.5 && same(r + 0.4)) r += 1;
+          const unit = o.pdf.width / b.width;
+          out = { x0: o.pdf.x - (b.left - l) * unit, x1: o.pdf.x + o.pdf.width + (r - b.left - b.width) * unit };
+        } catch { /* (no ground known) */ }
+        grounds.current.set(key, out);
+        return out;
+      };
       const wallBy = (o, way) => {
         let best = null;
         (p.walls || []).forEach((wl) => {
@@ -4480,7 +4518,11 @@ export default function PdfEditor({ active }) {
         // as one sentence with it when the saved file was opened again —
         // closer than words that run on — and the columns' words were
         // mixed on the next change)
-        const hard = Math.min(next ? next.pdf.x - 1 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - 0.25 * q.pdf.size, beside - 0.5 * q.pdf.size) - q.pdf.x - tail;
+        const hard1 = Math.min(next ? next.pdf.x - 1 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - 0.25 * q.pdf.size, beside - 0.5 * q.pdf.size) - q.pdf.x - tail;
+        // (nor past the dark ground its words stand on: a tag's white
+        // words ran on over the pale picture beside it)
+        const ground = groundOf(last, edits[last.id] || edits[q.id]);
+        const hard = ground ? Math.min(hard1, ground.x1 - 0.3 * q.pdf.size - q.pdf.x - tail) : hard1;
         // (its paragraph's edge counts with something beside it too — the
         // next column, another block of prose: a block's last line made
         // longer was narrowed out to an em from the block beside it, far
@@ -4705,10 +4747,14 @@ export default function PdfEditor({ active }) {
             const leftEdge = t && !t[1] && t[0] > 0 ? -t[4] / t[0] : 0;
             const wl = wallBy(q, -1);
             const wr = wallBy(q, 1);
-            const hard = 2 * Math.min(
+            const hard0 = 2 * Math.min(
               mid - Math.max(before ? before.pdf.x + before.pdf.width + 0.3 * em : leftEdge + 0.5 * em, wl === null ? -Infinity : wl + 0.25 * em),
               Math.min(next ? next.pdf.x - 0.3 * em : sheet - 0.5 * em, wr === null ? Infinity : wr - 0.25 * em) - mid,
             );
+            // (no further than the dark ground it stands on reaches)
+            const ground = groundOf(q, edit);
+            const onGround = ground ? 2 * Math.min(mid - ground.x0 - 0.3 * em, ground.x1 - 0.3 * em - mid) : Infinity;
+            const hard = Math.min(hard0, onGround);
             const soft = Math.min(hard, 2 * Math.min(before ? Infinity : mid - (starts - 0.5 * em), next ? Infinity : edge - 0.5 * em - mid));
             const was = widthOf(q, q.str);
             const now = widthOf(styled(q, edit.style), edit.text);

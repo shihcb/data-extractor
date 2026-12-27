@@ -2353,6 +2353,25 @@ Editing in the PDF editor:
   baseline files when tried for every middle).
   invite.pdf's round trip: 0 lines off. The eighteen older files' and
   the eleven newer ones' marks, justified counts, rb (19) as they were.
+- Two letters of a letter-spaced line come as "A T" (`unspaced` joins
+  three and more): beside a spaced piece of their font and size on
+  their baseline they're one word, spaced as it is (the open) —
+  invite.pdf's "AT", so "at two" is found and replaced over its pieces.
+  A sheet of name badges (Chromium, scratch `mkbadge.mjs` → badge.pdf:
+  one card eight times — a heading in spaced capitals on a dark band, a
+  name in 19pt bold, a title, a firm, a date at the left and a seat at
+  the right of its foot), ten replacements: every card changed alike,
+  each line centred in its own card, the seats by their right ends. One
+  thing put right: the band's heading, made far too long, ran a little
+  past the band's ends — its first letter white on the paper. Words on
+  a dark ground are kept on it (`groundOf` in the pushes: where that
+  ground ends each side of the line, read from the page's picture a
+  hundredth of the page at a time, once a line — `grounds`): a centred
+  line's room is twice what its nearer side has on the ground, a
+  left-held one's ends 0.3em short of it (`roomFor`'s `hard`).
+  home.pdf's tag is set smaller to stay on it; dark.pdf's pills are
+  fitted inside the pills; a page dark all through has the whole page
+  for its ground. big.pdf's open and replace all as fast (4.5s, 3.6s).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
