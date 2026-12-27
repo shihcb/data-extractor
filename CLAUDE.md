@@ -1777,6 +1777,20 @@ Editing in the PDF editor:
   ("ﬁ" → "fi"), a fraction, a circled or full-width figure, a minus
   sign ("−" → "-"), an arrow ("→" → "->") — "?" was written. Such
   letters aren't flagged as lost.
+- Saves after changes made by hand (scratch `hs.mjs <file>
+  style|dup|add`: a line typed in with odd letters and made bold,
+  italic, underlined, struck and highlighted; a line changed and
+  duplicated eight times; new lines typed at the top, off the right
+  edge and at the foot with an emoji and Hebrew) on six files of four
+  makers: every one saves, and the styled line reads right.
+  The stand-ins, the rest of the sweep (chrome4, news, ds, recipe,
+  prog, pr, menu): bold lines get a bold stand-in, italic an italic,
+  at the size of the lines around them.
+  What the sweep showed in news.pdf: its last paragraph — two lines
+  under a picture — ran on across the sidebar beside it, to the page's
+  margin. A paragraph of one or two lines has its story's column
+  (`columnOf`: the column of the rows in its font and size that start
+  where it does, when it fits in it as it is).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

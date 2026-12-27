@@ -4223,6 +4223,15 @@ export default function PdfEditor({ active }) {
             if (block.filter(h => h.words >= 5 && h.end - left >= 0.85 * (end - left)).length < 2) return;
             block.forEach(h => h.ids.forEach(id => columns.set(id, end)));
           });
+          // (a paragraph of one or two lines has its story's column: that
+          // of the rows in its font that start where it does — a
+          // newsletter's last two lines, a picture between them and the
+          // paragraphs over them, ran on across the sidebar beside them)
+          heads.forEach((h) => {
+            if (columns.has(h.ids[0]) || h.words < 3) return;
+            const mate = heads.find(u => u !== h && columns.has(u.ids[0]) && Math.abs(u.o.pdf.x - h.o.pdf.x) < 1 && u.fonts.has(h.o.fontKey) && Math.abs(u.o.pdf.size - h.o.pdf.size) < 0.1);
+            if (mate && h.end <= columns.get(mate.ids[0]) + 1.5 * h.o.pdf.size) h.ids.forEach(id => columns.set(id, columns.get(mate.ids[0])));
+          });
         }
         return columns.get(q.id) ?? Infinity;
       };
