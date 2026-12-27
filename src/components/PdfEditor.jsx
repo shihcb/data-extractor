@@ -2930,8 +2930,16 @@ export default function PdfEditor({ active }) {
                 && Math.abs(o.pdf.x - it.pdf.x) < 3.5 * em && Math.abs(o.pdf.size - em) < 0.31 * em);
               const flush = near.filter(o => Math.abs(o.pdf.x + o.pdf.width - end) < 1);
               if (!flush.length || !(narrowed || flush.some(o => ours(o) && o.fontKey !== it.fontKey))) return;
-              if (!flush.some(o => o.just || (o.hscale >= 0.745 && o.hscale < 0.99 && ours(o)))) return;
-              if (near.some(o => o.pdf.x + o.pdf.width < end - em && !/[.!?:;]["'’”)\]]?\d*\s*$/.test(o.str))) return;
+              // (one justified line ending where it does, or two narrowed ones:
+              // two entries alone, each fitted to the box's edge, end alike)
+              if (!flush.some(o => o.just) && flush.filter(o => o.hscale >= 0.745 && o.hscale < 0.99 && ours(o)).length < 2) return;
+              // (in whatever typeface: the lines an earlier save left alone are
+              // in the PDF's own, and a ragged one of those says the block is
+              // ragged — a sidebar's two entries, each narrowed to the box's
+              // edge, "justified" each other and were spread out when changed back)
+              const around = items.filter(o => o !== it && ok(o) && wordsOf(o) >= 3 && Math.abs(o.pdf.y - it.pdf.y) > 0.5 && Math.abs(o.pdf.y - it.pdf.y) < 3.2 * em
+                && Math.abs(o.pdf.x - it.pdf.x) < 3.5 * em && Math.abs(o.pdf.size - em) < 0.31 * em);
+              if (around.some(o => o.pdf.x + o.pdf.width < end - em && !/[.!?:;]["'’”)\]]?\d*\s*$/.test(o.str))) return;
               it.just = { width: it.pdf.width, whole: true };
               more = true;
             });

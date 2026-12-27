@@ -2168,6 +2168,26 @@ Editing in the PDF editor:
   mort.pdf: 0 lines off (8); the others as they were (word 16, word2
   12, chrome2 6, rl9 4, rl8 7, contract 4, cv 0, li 8, lab 6, judg 3:
   other line breaks only); rb 19 ok.
+- Round trips of rent, pr, min, paper, news ("the" → "the very" →
+  back): every word back (rent's "set-off" as before), lines off 6, 4,
+  4, 13 and 8, other line breaks but for news.pdf. Its sidebar's two
+  entries — "8 April — Work starts on the very sea wall", "20 April —
+  Spring fair on the very green," — were each narrowed to the box's
+  edge by the first save, so ended alike; opened again, each was
+  "justified by the other" (the saved column's rule: a narrowed line
+  ending where a narrowed or justified one of this editor's does), and
+  changed back one was spread out word by word. That rule wants one
+  justified line ending where the line does, or two narrowed ones (a
+  pair alone tells nothing), and a ragged line near it in whatever
+  typeface says no (the lines a save left alone are in the PDF's own).
+  word3.pdf's saved columns still come back flush (2 lines off);
+  chrome2 6, rl4 0, word 16; the justified counts of the eighteen
+  older files, rb (19) as they were.
+  Left: news.pdf's paragraph beside the drop capital comes back a line
+  longer — the first save leaves its old last line ragged over a
+  wrapped "cranes are on site." (a last line made longer goes on two
+  lines: the first of the two isn't justified, and the second is a line
+  of its own once saved).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
