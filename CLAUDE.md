@@ -1908,6 +1908,36 @@ Editing in the PDF editor:
   ("2.  Budget…": pdf.js gives them as one) from the run's own words —
   one heading came out right, another moved 2.4pt where it had moved
   0.9. Left as it was.
+- Find, typed as a person would (scratch `fq.mjs <file> [-w] <words>…`:
+  what's counted and which lines are marked) on an invoice, a contract
+  and a school report. Numbers in other forms, codes without their
+  spaces, phrases over a row's cells and down two lines, a hyphenated
+  word: found. Two things weren't, now put right:
+  a phrase down three lines and more — a table cell's wrapped comment,
+  a narrow column: "check her spelling of" / "longer words before" /
+  "handing work in." — wasn't found at all (`chains`, beside `spans`:
+  from a line whose end could start it, down the nearest lines under it
+  of its size, eight at most, only when the whole second line is in
+  what's looked for; `replaceDown` in findText.js). Every line is
+  marked, it counts once, and it's replaced across them: each line takes
+  its part of the new words by its part of the old ones (as many words:
+  each keeps its count), fewer words than lines fill from the top, the
+  full stop after the phrase goes with its last words; then the cell or
+  column re-breaks (`proven2` for each pair). One undo step in replace
+  all; "replace" takes the chain the line is in.
+  A close match (punctuation left out) is looked for down two lines and
+  down several too (`spanPass(true)`): "typography with two rounds of
+  revisions" where the page has "…typography, with two rounds of" /
+  "revisions…", "payment of commercial debts interest act" over
+  "…Commercial" / "Debts (Interest) Act 1998.".
+  Left: a phrase that crosses both a bold word and a line's end (a row
+  of pieces, then the next line: "the Supplier and Northwind Consulting
+  LLP"); a date in another form ("19/07/2024" for "19 July 2024") isn't
+  found — not built unasked.
+  The full pass of every script (the other tabs' too) before it: all
+  pass; r35's one failure is its own (it reads the stats' numbers
+  twice), r32–r34 want fonts.googleapis.com, which the build machine
+  can't reach, e25 needs arguments, r53 / r57 need 270s each.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

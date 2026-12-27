@@ -295,6 +295,56 @@ export function alongHits(parts, query, opts, seps) {
   const { joined, pieceOf } = along(parts, seps);
   return findIn(joined, query, opts).map(([s, e]) => [pieceOf(s), pieceOf(e - 1)]).filter(([i, j]) => i !== j);
 }
+// A phrase that runs down three lines or more — a table cell's wrapped
+// comment, a narrow column: "check her spelling of" / "longer words before"
+// / "handing work in." — starting in the first of `lines` (their words,
+// top to bottom): the lines it's on with it replaced, or null. The
+// replacement is shared out as the phrase was, each line taking its part
+// of the new words by its part of the old ones (as many words: each line
+// keeps its count), so the lines stay about as long as they were.
+export function replaceDown(lines, query, replacement, opts) {
+  if (!lines || lines.length < 3) return null;
+  const { joined, starts, pieceOf } = along(lines);
+  const hit = findIn(joined, query, opts).find(([s, e]) => pieceOf(s) === 0 && pieceOf(e - 1) >= 2);
+  if (!hit) return null;
+  const [s, e] = hit;
+  const j = pieceOf(e - 1);
+  const words = (t) => t.trim().split(/\s+/).filter(Boolean);
+  const counts = [];
+  for (let k = 0; k <= j; k++) counts.push(words(joined.slice(Math.max(s, starts[k]), Math.min(e, starts[k] + lines[k].length))).length);
+  const total = counts.reduce((a, b) => a + b, 0) || 1;
+  const put = words(cased(replacement, joined.slice(s, e), query));
+  const share = [];
+  let given = 0;
+  let seen = 0;
+  counts.forEach((c, k) => {
+    seen += c;
+    const upto = Math.max(given, k === j ? put.length : Math.round(put.length * seen / total));
+    share.push(put.slice(given, upto));
+    given = upto;
+  });
+  // (fewer new words than lines: they fill the lines from the top, so no
+  // empty line is left over words)
+  const full = share.filter(w => w.length);
+  if (full.length < share.length) share.forEach((_, k) => { share[k] = full[k] || []; });
+  let rest = joined.slice(e, starts[j] + lines[j].length);
+  // (the comma or full stop after the phrase goes with its last words)
+  let last = j;
+  while (last > 0 && !share[last].length) last--;
+  let tail = '';
+  if (!share[j].length) {
+    const mark = rest.match(/^[.,;:!?)\]’”'"]+/);
+    if (mark) { tail = mark[0]; rest = rest.slice(tail.length); }
+  }
+  const out = [];
+  for (let k = 0; k <= j; k++) {
+    const mine = share[k].join(' ') + (k === last ? tail : '');
+    if (k === 0) out.push((lines[0].slice(0, s) + share[0].join(' ')).trimEnd() + (last === 0 ? tail : ''));
+    else if (k === j) out.push((mine + (mine && rest && !/^[\s.,;:!?)\]]/.test(rest) ? ' ' : '') + rest).trimStart());
+    else out.push(mine);
+  }
+  return { lines: out };
+}
 // The first such place replaced: the pieces' words after it (null when
 // there's none). The replacement is shared out as the phrase was when it
 // has as many words (each piece keeps its count: "due within" + "thirty

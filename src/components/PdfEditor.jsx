@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { ArrowDown, CopyPlus, CornerDownLeft, Highlighter, ArrowLeft, ArrowRight, ArrowUp, Bold, Check, ChevronDown, FileUp, Italic, Minus, Pipette, Plus, ScanSearch, Search, Sparkles, Strikethrough, TextCursorInput, Trash2, Underline, ZoomIn, ZoomOut } from 'lucide-react';
 import { closePdf, loadPdfLib, loadPdfjs, openPdf, renderPage, isPasswordError, refusedWords, whyRefused } from '../pdf';
 import { inkCopy, readBlock, readLine, readPage, rereadLine, votedReading, headerLabel, headingI, tidyAddress, readingIn } from '../ocr';
-import { BREAK, alongHits, fold, replaceAlong, findIn, replaceIn, replaceAcross } from '../findText';
+import { BREAK, alongHits, fold, replaceAlong, findIn, replaceIn, replaceAcross, replaceDown } from '../findText';
 import { removeText } from '../pdfText';
 import { baseName, canvasToBlob, isPdfFile, loadLibrary, dragLeft, saveFiles, shortName, useDoneFlags, usePastedFiles, workShown } from '../utils';
 import { MOTION, MOTION_MS, canAnimate, motionEase, prefersReducedMotion } from '../motion';
@@ -5692,23 +5692,30 @@ export default function PdfEditor({ active }) {
   // line's start (a name, an address wrapped by the page): both lines hold
   // it, and it's replaced across the two
   const spans = [];
+  // (and one that runs down three lines or more: a table cell's wrapped
+  // comment, a narrow column — "check her spelling of" / "longer words
+  // before" / "handing work in." wasn't found at all)
+  const chains = [];
   // (or a word the page broke with a hyphen at a line's end: "infor-" /
   // "mation" is found as "information")
   const severalWords = /\S\s+\S/.test(findKey.trim());
   const brokenAt = findKey.trim() ? doc.pages.some(p => p.items.some(q => BREAK.test(textOf(q).trimEnd()))) : false;
-  if (severalWords || brokenAt) {
+  // (`loose`: the close matches' pass — spaces and punctuation left out)
+  const spanPass = (loose) => {
+    if (!(severalWords || (brokenAt && !loose))) return;
     const firstWord = findKey.trim().split(/\s+/)[0];
+    const manyWords = findKey.trim().split(/\s+/).length >= 3;
     doc.pages.forEach((p) => {
       const rows = p.items.filter(q => q.box && textOf(q).trim());
       rows.forEach((a) => {
         // (only a line whose end could start the phrase: asked of every
         // pair on every draw, a long PDF's find box lagged)
-        const tail = textOf(a).slice(-(findKey.length + 4));
+        const tail = textOf(a).slice(-(findKey.length + (loose ? 16 : 4)));
         // (a broken word's first half must be in what's looked for)
         const end = textOf(a).trimEnd();
         const half = BREAK.test(end) ? fold(end.slice(0, -1).split(/\s+/).pop(), { ocr: ocrRead(a) }).s : '';
-        const broken = !!half && fold(findKey, { ocr: ocrRead(a) }).s.includes(half);
-        if (!broken && !(severalWords && findIn(tail, firstWord, { ocr: ocrRead(a) }).length)) return;
+        const broken = !loose && !!half && fold(findKey, { ocr: ocrRead(a) }).s.includes(half);
+        if (!broken && !(severalWords && findIn(tail, firstWord, { ocr: ocrRead(a), loose }).length)) return;
         // The line under it: the nearest one lower down (not far) that lies
         // under it sideways too — not the next in reading order: in a table
         // or two columns that's the cell beside it, and a row's last cell
@@ -5727,7 +5734,7 @@ export default function PdfEditor({ active }) {
         // column: the nearest line to its right level with its own
         // column's first, about as wide and as large — "found the" / "very
         // final" over a newsletter's column break wasn't found)
-        const across = (q) => !!q && !!replaceAcross(textOf(a), textOf(q), findKey, '', { ocr: ocrRead(a) || ocrRead(q), whole: wholeWords });
+        const across = (q) => !!q && !!replaceAcross(textOf(a), textOf(q), findKey, '', { ocr: ocrRead(a) || ocrRead(q), whole: wholeWords, loose });
         // (what's a little under the column — a heading, the next block —
         // isn't its next line when the phrase doesn't go on there)
         // (the column's foot: no line of its size right under it)
@@ -5764,10 +5771,44 @@ export default function PdfEditor({ active }) {
           found += 1;
           matches.add(a.id);
           matches.add(b.id);
+        } else if (manyWords && a.pdf && !a.pdf.angle) {
+          // Down the lines under it, each the nearest lower one that lies
+          // under the last sideways, in its size — only when the whole of
+          // the second line is in what's looked for
+          const below = (x) => {
+            const hx = x.box.height || 1;
+            let n = null;
+            rows.forEach((q) => {
+              const down = q.box.top - x.box.top;
+              if (q === x || !q.pdf || !(down > hx * 0.5 && down < hx * 3.5)) return;
+              if (!(q.box.left < x.box.left + x.box.width && q.box.left + q.box.width > x.box.left)) return;
+              if (Math.abs(q.pdf.size - a.pdf.size) > 0.02 * a.pdf.size) return;
+              if (!n || down < n.box.top - x.box.top) n = q;
+            });
+            return n;
+          };
+          const second = below(a);
+          const o = { ocr: ocrRead(a), loose };
+          if (second && fold(findKey, o).s.includes(fold(textOf(second), o).s.trim())) {
+            const lines = [a, second];
+            while (lines.length < 8) {
+              const n = below(lines[lines.length - 1]);
+              if (!n || lines.includes(n)) break;
+              lines.push(n);
+            }
+            const done = replaceDown(lines.map(textOf), findKey, '', { ocr: lines.some(ocrRead), whole: wholeWords, loose });
+            if (done) {
+              const on = lines.slice(0, done.lines.length);
+              chains.push({ lines: on });
+              found += 1;
+              on.forEach(q => matches.add(q.id));
+            }
+          }
         }
       });
     });
-  }
+  };
+  spanPass(false);
   // A phrase that runs along a row over several pieces (a sentence's plain
   // words and its bold ones, a table's label and its value): each piece
   // holding part of it is marked, and it's replaced across them
@@ -5821,6 +5862,9 @@ export default function PdfEditor({ active }) {
         hits.forEach(([i, j]) => { for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
       });
     });
+    // (and down two lines: "typography with two rounds of revisions" where
+    // the page has "…typography, with two rounds of" / "revisions…")
+    spanPass(true);
     nearly = matches.size > 0;
   }
   const putRow = (next, row) => {
@@ -6387,6 +6431,13 @@ export default function PdfEditor({ active }) {
     putText(next, b, done.b);
     proven2.current.add(`${a.id}>${b.id}`);
   };
+  const putChain = (next, { lines }) => {
+    const now = (q) => next[q.id]?.text ?? q.str;
+    const done = replaceDown(lines.map(now), findText, replaceText, { ocr: lines.some(ocrRead), whole: wholeWords, loose: nearly });
+    if (!done) return;
+    done.lines.forEach((t, k) => putText(next, lines[k], t));
+    for (let k = 0; k + 1 < done.lines.length; k++) proven2.current.add(`${lines[k].id}>${lines[k + 1].id}`);
+  };
   // Enter in the find box goes to the next line holding the words (Shift:
   // the one before), in reading order, round and round: the box glides to
   // it (the slide; a second press mid-way adds its piece on top) and it's
@@ -6459,6 +6510,7 @@ export default function PdfEditor({ active }) {
     putText(next, item, replaceIn(next[item.id]?.text ?? item.str, findText, replaceText, { ocr: ocrRead(item), whole: wholeWords, loose: nearly }));
     const mine = spans.filter(sp => sp.a.id === item.id || sp.b.id === item.id);
     mine.forEach(sp => putSpan(next, sp));
+    chains.filter(ch => ch.lines.some(q => q.id === item.id)).forEach(ch => putChain(next, ch));
     // (and one running along its row, over the pieces beside it)
     const along = rowSpans.filter(row => row.items.some(q => q.id === item.id));
     along.forEach(row => putRow(next, row));
@@ -6536,6 +6588,7 @@ export default function PdfEditor({ active }) {
         }
       }
       spans.forEach(sp => putSpan(next, sp));
+      chains.forEach(ch => putChain(next, ch));
       rowSpans.forEach(row => putRow(next, row));
       reflow(next, from);
     } finally {
