@@ -5695,6 +5695,10 @@ export default function PdfEditor({ active }) {
   const findKey = findOpen && doc ? findText : '';
   const [wholeWords, setWholeWords] = useState(false); // only where the words stand whole
   const matches = new Set();
+  // (where each match starts — a line holding the words, the first line or
+  // piece of a phrase that runs on: what Enter goes to, once a match, not
+  // once for each line it's on)
+  const heads = new Set();
   // (how many times the words are there — what the stats say: a line
   // holding them twice is two, a phrase wrapped over two lines one. By
   // lines marked, 61 names on three pages were "matches 75".)
@@ -5714,7 +5718,7 @@ export default function PdfEditor({ active }) {
         hit = findIn(text, findKey, { ocr, whole: wholeWords }).length;
         seen.set(text, hit);
       }
-      if (hit) { matches.add(item.id); found += hit; }
+      if (hit) { matches.add(item.id); heads.add(item.id); found += hit; }
     }));
   }
   // A phrase of several words that runs from one line's end onto the next
@@ -5789,16 +5793,30 @@ export default function PdfEditor({ active }) {
           if (top !== a) {
             rows.forEach((q) => {
               if (!q.pdf || q.box.left <= a.box.left + a.box.width || Math.abs(q.box.top - top.box.top) > h * 0.5) return;
-              if (Math.abs(q.pdf.size - a.pdf.size) > 0.02 * a.pdf.size || Math.abs(q.box.width - top.box.width) > 0.5 * top.box.width) return;
+              // (a shorter one may be a paragraph's last line at the column's
+              // top: "…on the next" / "page. Paragraph 6 ends here.")
+              if (Math.abs(q.pdf.size - a.pdf.size) > 0.02 * a.pdf.size || q.box.width - top.box.width > 0.5 * top.box.width) return;
               if (q.box.left - (a.box.left + a.box.width) > top.box.width * 0.5) return;
               if (!b || q.box.left < b.box.left) b = q;
             });
+          }
+          // (or the next column starts higher than this one — a heading
+          // over the first column only: the line to its right with none
+          // of its size over it, higher than this one, that the phrase
+          // goes on in)
+          if (!across(b)) {
+            b = rows.filter(q => q.pdf && !q.pdf.angle && q.box.left > a.box.left + a.box.width && q.box.top < a.box.top
+              && Math.abs(q.pdf.size - a.pdf.size) <= 0.02 * a.pdf.size
+              && q.box.left - (a.box.left + a.box.width) < Math.max(top.box.width, a.box.width)
+              && !rows.some(r => r !== q && r.pdf && Math.abs(r.pdf.size - q.pdf.size) <= 0.02 * q.pdf.size && q.box.top - r.box.top > h * 0.5 && q.box.top - r.box.top < h * 2.2 && over(r, q)))
+              .sort((p1, p2) => p1.box.left - p2.box.left).find(across) || null;
           }
         }
         if (across(b)) {
           spans.push({ a, b });
           found += 1;
           matches.add(a.id);
+          heads.add(a.id);
           matches.add(b.id);
         } else if (manyWords && a.pdf && !a.pdf.angle) {
           // Down the lines under it, each the nearest lower one that lies
@@ -5831,6 +5849,7 @@ export default function PdfEditor({ active }) {
               chains.push({ lines: on });
               found += 1;
               on.forEach(q => matches.add(q.id));
+              heads.add(a.id);
             }
           }
         }
@@ -5855,7 +5874,7 @@ export default function PdfEditor({ active }) {
       if (!hits.length) return;
       rowSpans.push({ ...row, hits: hits.length });
       found += hits.length;
-      hits.forEach(([i, j]) => { for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
+      hits.forEach(([i, j]) => { heads.add(row.items[i].id); for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
     }));
   }
   // A phrase that runs from a row of several pieces on to the row under it
@@ -5888,7 +5907,7 @@ export default function PdfEditor({ active }) {
       if (!hits.length) return;
       rowSpans.push({ items, seps, hits: hits.length, wrapAt: nA });
       found += hits.length;
-      hits.forEach(([i, j]) => { for (let k = i; k <= j; k++) matches.add(items[k].id); });
+      hits.forEach(([i, j]) => { heads.add(items[i].id); for (let k = i; k <= j; k++) matches.add(items[k].id); });
     }));
   };
   wrapPass(false);
@@ -5909,7 +5928,7 @@ export default function PdfEditor({ active }) {
           hit = findIn(text, findKey, { ocr: ocrRead(item), whole: wholeWords, loose: true }).length;
           seen.set(key, hit);
         }
-        if (hit) { matches.add(item.id); found += hit; }
+        if (hit) { matches.add(item.id); heads.add(item.id); found += hit; }
       });
       rowsOf(p.items).forEach((row) => {
         const parts = row.items.map(textOf);
@@ -5922,7 +5941,7 @@ export default function PdfEditor({ active }) {
         if (!hits.length) return;
         rowSpans.push({ ...row, hits: hits.length });
         found += hits.length;
-        hits.forEach(([i, j]) => { for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
+        hits.forEach(([i, j]) => { heads.add(row.items[i].id); for (let k = i; k <= j; k++) matches.add(row.items[k].id); });
       });
     });
     // (and down two lines: "typography with two rounds of revisions" where
@@ -6542,7 +6561,7 @@ export default function PdfEditor({ active }) {
   useEffect(() => () => cancelAnimationFrame(glide.current.frame), []);
   const findNext = (back = false) => {
     if (!matches.size) return;
-    const list = doc.pages.flatMap(p => readingOrder(p.items)).filter(q => matches.has(q.id));
+    const list = doc.pages.flatMap(p => readingOrder(p.items)).filter(q => heads.has(q.id));
     const i = list.findIndex(q => q.id === currentMatch);
     const item = list[i < 0 ? (back ? list.length - 1 : 0) : (i + (back ? -1 : 1) + list.length) % list.length];
     setFindAt({ key: findKey, id: item.id });

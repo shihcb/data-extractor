@@ -1960,6 +1960,28 @@ Editing in the PDF editor:
   the next piece starts 2.7pt in from the row's start (a try at moving
   it up in the pushes changed nothing and was taken back); a phrase
   over three rows of pieces isn't found (`chains` are plain lines).
+- "· matches N" against a count by hand (`pdftotext <file> - | tr "\n"
+  " " | grep -o -i <words> | wc -l`: "the", "and", "of", "to" and
+  phrases of two to four words, on word, word3, rl9, contract, sr, inv2,
+  chrome2, chrome4, news, gl, rent): the same everywhere but one — no
+  phrase is counted twice by the lines' own matches, `spans`, `chains`,
+  the rows and `wrapPass` together. (rent.pdf's "to": 7 by hand, 6
+  here: "set-" / "off" reads "setoff" to pdftotext.) The one: rl9.pdf's
+  "on the next page", five of six — its sixth runs from the first
+  column's foot to the top of the second, which starts higher than the
+  first (a heading over the first column only), and is a paragraph's
+  short last line. `spans`' next column: when no line level with this
+  column's top takes the phrase on, the lines to its right with none
+  of their size over them, higher than this one, are tried (leftmost
+  first; the phrase must go on in it); and a column's top line may be
+  shorter than this column's (not half as wide again).
+  Enter in the find box goes once to each match (`heads`: a line
+  holding the words, the first line or piece of a phrase that runs on),
+  not once to each line a phrase is on — three presses for one match
+  down three lines. "replace" takes the whole phrase in one step, goes
+  on to the next, and each is one undo (scratch `k1.mjs <file> <find>
+  <replace>`: Enter, Enter, replace, replace, undo, undo, redo — what's
+  current, marked and changed after each).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
