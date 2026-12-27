@@ -2623,6 +2623,20 @@ Editing in the PDF editor:
   centred lines; a heading in a one-line cell is narrowed as before.
   tt.pdf (entries with a line right under them) and lo3.pdf's merged
   heading: as they were, screen and save alike.
+- The wrapped cell, the rest. Saved and opened again (cw.pdf's "Fragile
+  goods inside" on three lines, "Open until Friday the fourteenth" on
+  two centred ones): each line a line of its own, the centred ones
+  marked centred; a phrase is found across them, and made "Fragile" /
+  "Shut" again they're one line at full size — screen and save alike.
+  By hand (scratch `wh.mjs`): a tap on the wrapped line opens it with
+  all its words on one line, typed longer it wraps again on Enter, undo
+  takes it back. One thing on screen, put right: a narrowed line's
+  patch was narrowed with its words (`scaleX` on the whole box), so
+  where the new first line was shorter than the old words — a wrapped
+  line's — their last letter showed beside it ("Fragile" with an "e"
+  after it). A narrowed box is as much wider before it's narrowed
+  (`minWidth` ÷ the squeeze). stmt.pdf and inv.pdf: screen and save
+  alike.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

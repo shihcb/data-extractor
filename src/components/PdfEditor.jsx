@@ -7494,7 +7494,11 @@ export default function PdfEditor({ active }) {
                       ...(centred ? { textAlign: 'center', transformOrigin: '50% 0' } : null),
                       left: flushRight ? 'auto' : centred ? `${item.box.left + item.box.width / 2}%` : `${item.box.left}%`,
                       top: `${item.box.top}%`,
-                      minWidth: `${item.box.width}%`,
+                      // (narrowed, the box is narrowed with its words: as much wider
+                      // first, so its patch still reaches the old words' end — a
+                      // wrapped line's first line, shorter than the old words and
+                      // narrowed, left their last letter showing beside it)
+                      minWidth: `${item.box.width / (!typing && narrowed < 1 ? narrowed : 1)}%`,
                       height: `${padTop + 1 + padBottom}em`,
                       paddingTop: `${padTop}em`,
                       paddingBottom: `${padBottom}em`,
