@@ -2524,6 +2524,27 @@ Editing in the PDF editor:
   (screen and save, by their fonts' widths for a long run of capitals
   and hyphens); a `rowEnd` row isn't fitted when it meets what's before
   it (RE).
+- The spill, the rest (scratch `mksp.mjs` → sp.pdf: words at the right
+  of a pale band, centred on one, at its left; a right-held amount in
+  a tinted cell; a tagged phrase). Three things, put right:
+  "Plain left", in a band at the left margin, was held by its right
+  end — it ends where "Balance" under it does — and made longer ran
+  off the paper's left edge. Words whose right end only one other line
+  shares aren't flush right when two lines and more start about where
+  they do (within 2.5pt: a margin a padding's width off theirs)
+  (`markAligned`); the baselines' marks are as they were.
+  A line alone on a light ground — a pale band, a tinted cell: any
+  ground that isn't the paper's white — is held as it stands on it
+  too (`groundOf`'s `tint`, for `q.onGround` only: a step of 20 ends a
+  pale ground; words may still run off a light one): "Ref 4471" at a
+  pale band's right end grew rightwards off the paper, "Notice"
+  centred on one grew to the right.
+  And the spill is told for right-held and centred lines too
+  (`spillAt`: the page's colour at each new end): an amount grown
+  leftwards out of its tinted cell, a heading longer than its band,
+  had a tinted box on the paper on screen.
+  gr.pdf and stmt.pdf: screen and save alike. (big.pdf's times drift
+  with the machine: 3.8–4.7s for the build before too.)
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

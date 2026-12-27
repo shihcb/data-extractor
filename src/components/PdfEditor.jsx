@@ -971,7 +971,13 @@ function markAligned(items, pageMid, walls = []) {
     const tw = pageMid !== undefined && Math.abs(mid - pageMid) < 1 ? 2 * twins : 0;
     const amid = mids >= 2 && mids > lefts + rights - tw && lefts + rights - tw <= 1 && (near || mids >= 3 || (pageMid !== undefined && Math.abs(mid - pageMid) < 1));
     if (amid) a.align = 'center';
-    else if (!prose && rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))) a.align = 'right';
+    // (words whose right end one other line shares, starting about where
+    // two and more lines start — a margin a padding's width off theirs:
+    // one chance meeting. "Plain left" in a band at the left margin ended
+    // where "Balance" under it does, was held by its right end and, made
+    // longer, ran off the paper's left edge.)
+    else if (!prose && rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))
+      && !(rights === 1 && !NUMBER_LIKE.test(a.str) && lines.filter(b => b !== a && Math.abs(b.pdf.x - a.pdf.x) < 2.5).length >= 2)) a.align = 'right';
     // Centred: its middle lines up with other lines' middles and neither
     // end does with theirs — or, on its own, with the page's middle
     // (one line's middle somewhere else on the page is chance: two, or one
@@ -4340,9 +4346,13 @@ export default function PdfEditor({ active }) {
       // hundredth of the page at a time (once a line: `grounds`). White
       // letters past it are white on the paper: a badge's heading, made
       // far too long, lost its first letter.
-      const groundOf = (o, e) => {
-        if (!(Array.isArray(e?.bg) && e.bg[0] + e.bg[1] + e.bg[2] < 540) || !o.box || o.pdf.angle) return null;
-        const key = `${doc.id}:${o.id}`;
+      // (`tint`: a light ground too — a pale band or a tinted cell, any
+      // ground that isn't the paper's white: only to tell how a line
+      // alone on it is held; words may run off a light ground)
+      const groundOf = (o, e, tint) => {
+        const sum = Array.isArray(e?.bg) ? e.bg[0] + e.bg[1] + e.bg[2] : 999;
+        if (!(sum < 540 || (tint && sum < 742)) || !o.box || o.pdf.angle) return null;
+        const key = `${doc.id}:${o.id}${tint ? ':t' : ''}`;
         if (grounds.current.has(key)) return grounds.current.get(key);
         let out = null;
         try {
@@ -4354,7 +4364,7 @@ export default function PdfEditor({ active }) {
           let ref = e.bg;
           const same = (left) => {
             const c = sampleColors(img, { ...b, left, width: 0.6 }, true).bg;
-            if (c[0] + c[1] + c[2] >= 600 || Math.abs(c[0] - ref[0]) + Math.abs(c[1] - ref[1]) + Math.abs(c[2] - ref[2]) >= 60) return false;
+            if ((!tint && c[0] + c[1] + c[2] >= 600) || Math.abs(c[0] - ref[0]) + Math.abs(c[1] - ref[1]) + Math.abs(c[2] - ref[2]) >= (tint && sum >= 540 ? 20 : 60)) return false;
             ref = c;
             return true;
           };
@@ -4370,6 +4380,27 @@ export default function PdfEditor({ active }) {
         } catch { /* (no ground known) */ }
         grounds.current.set(key, out);
         return out;
+      };
+      // (a line grown past an end of its old box onto another ground: its
+      // patch on screen only where the old words were — `spills`. By the
+      // page's colour at the new end, read once.)
+      const spillAt = (o, e, x0, x1) => {
+        if (!Array.isArray(e?.bg) || !o.box || o.pdf.angle || o.picture) return;
+        try {
+          const b = o.box.sample || o.box;
+          const at = (x) => b.left + ((x - o.pdf.x) / o.pdf.width) * b.width;
+          const ends = [];
+          if (x0 < o.pdf.x - 0.5 * o.pdf.size) ends.push(Math.max(0.2, at(x0)));
+          if (x1 > o.pdf.x + o.pdf.width + 0.5 * o.pdf.size) ends.push(Math.min(99, at(x1)) - 0.8);
+          for (const left of ends) {
+            const key = `${doc.id}:${o.id}:sp${Math.round(left)}`;
+            if (!grounds.current.has(key)) {
+              const c = sampleColors(imgRefs.current[`${doc.id}-${o.page + 1}`], { ...b, left, width: 0.8 }, true).bg;
+              grounds.current.set(key, Math.abs(c[0] - e.bg[0]) + Math.abs(c[1] - e.bg[1]) + Math.abs(c[2] - e.bg[2]) > 30);
+            }
+            if (grounds.current.get(key)) spillMap.set(o.id, true);
+          }
+        } catch { /* (the patch as ever) */ }
       };
       const wallBy = (o, way) => {
         let best = null;
@@ -4769,7 +4800,7 @@ export default function PdfEditor({ active }) {
         // right end ran off it. Told once, at the line's first change.)
         if (!q.align && !q.rowMid && !q.rowEnd && !q.just && !q.added && !q.pdf.angle && q.onGround === undefined) {
           q.onGround = null;
-          const g = groundOf(q, edit);
+          const g = groundOf(q, edit, true);
           const alone = !row.some((o, k) => k !== i && Math.abs(base(o) - base(q)) <= 0.5 && g && o.pdf.x + o.pdf.width > g.x0 && o.pdf.x < g.x1);
           if (g && alone && g.x1 - g.x0 < 0.9 * (Number.isFinite(sheet) ? sheet : Infinity)) {
             const em = q.pdf.size;
@@ -4801,6 +4832,7 @@ export default function PdfEditor({ active }) {
             const room = q.pdf.x + q.pdf.width - Math.max(before ? bEnd + 0.3 * q.pdf.size : leftEdge + 0.5 * q.pdf.size, wall === null ? -Infinity : wall + 0.25 * q.pdf.size, ground ? ground.x0 + 0.3 * q.pdf.size : -Infinity);
             const was = widthOf(q, q.str);
             const now = widthOf(styled(q, edit.style), edit.text);
+            if (now > was) spillAt(q, edit, q.pdf.x + q.pdf.width - Math.min(now, Math.max(room, was)), q.pdf.x + q.pdf.width);
             if (now > was && now > Math.max(room, was) + 0.5) {
               const need = Math.max(room, was) / now;
               const squeeze = Math.max(0.75, need);
@@ -4846,6 +4878,7 @@ export default function PdfEditor({ active }) {
             const was = widthOf(q, q.str);
             const now = widthOf(styled(q, edit.style), edit.text);
             const room = Math.max(was, soft);
+            if (now > was) spillAt(q, edit, mid - Math.min(now, room) / 2, mid + Math.min(now, room) / 2);
             if (Number.isFinite(room) && now > was && now > room + 0.5) {
               const squeeze = Math.max(0.75, room / now);
               const most = Math.max(was, hard);
