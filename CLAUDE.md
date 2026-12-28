@@ -3079,6 +3079,35 @@ Editing in the PDF editor:
   an address, a common noun in a sentence. Typed small and replaced by
   a capital ("harbour" → "Harbor"), or with a capital inside
   ("iPhone"), it goes in as typed. fn.mjs: 36.
+- The saved-file sweep, the rest (svs.sh, three same-width swaps each,
+  on 37 more files: contract, rent, judg, min, pr, paper, lab, mort,
+  head, word, word2, word3, lo, lo2, lo3, rl4, rl9, chrome2, chrome4,
+  cv, li, gl, sr, stmt, quote, rep2, tt, pay, exam, brk, man, dark,
+  slide, receipt, recipe, rem, pb): 29 read back line for line. What
+  the others showed, put right:
+  a reference's "[2]" was parted from its words once saved (paper.pdf)
+  — a list's mark is a run of its own with its words 1.2em on from its
+  START, and a wide mark in small print, one space before its words, a
+  word a run in a saved file, passed: also more than a space (0.45em)
+  after the mark's END, where its run says it (`cells`);
+  a justified line left alone came back ragged when the line under it
+  was changed and saved (chrome4.pdf): "justified by a neighbour" wants
+  a line of its font, and the neighbour was in this editor's copy of
+  it — the two are one typeface there (`itemsOf`'s flush rule: `face`,
+  when one of the two is a copy);
+  a row sent its last word down when two of its letters were swapped
+  (gl.pdf's "…to even out the" / "gaps."): the page had set it a hair
+  over its column as the browser measures it. A row is too long only
+  when it's longer than it was, too (`reflow`).
+  Left, small: a line set without the browser's kerning ends 2–3pt
+  further on (gl); a numbered item's "1." and its words a little over
+  a space apart close up 2pt (lo2); a heading in a stand-in is 3pt
+  shorter (rep2: Lato for Carlito); head.pdf's firm name, 1.1pt off
+  the footer's middle, is "centred" once saved (1.0pt); exam.pdf's
+  "Extension = .......... cm" reads as leader + unit once saved (the
+  unit a piece of its own, in place).
+  Original files read as before (33 files' lines, the jc / al / al-new
+  / line-count baselines, txt); chrome4's round trip 16 lines off (20).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

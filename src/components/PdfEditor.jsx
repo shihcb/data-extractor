@@ -486,7 +486,11 @@ function linesOf(content, inks, runs, walls) {
       // save — "O." is an initial; parted from the name, their underline
       // was no line's and stayed behind when they moved)
       const starts = !lines.some(o => o !== l && !o.angle && Math.abs(o.f - l.f) < 0.5 && o.e < l.e && l.e - (o.e + (o.reach ?? o.width)) < 1.2 * l.size);
-      if (starts && along.length > 1 && (!wall || wall.x < along[1].x) && Math.abs(along[0].x - l.e) < 0.5 && /^(\(?([a-z]{1,4}|\d{1,3})[.)]|\[\d{1,3}\]|\d{1,2}(\.\d{1,2}){1,3}\.?)$/i.test(along[0].t.trim()) && along[1].x - along[0].x > 1.2 * l.size) { wall = { x: along[1].x - 0.05 }; marked = true; }
+      if (starts && along.length > 1 && (!wall || wall.x < along[1].x) && Math.abs(along[0].x - l.e) < 0.5 && /^(\(?([a-z]{1,4}|\d{1,3})[.)]|\[\d{1,3}\]|\d{1,2}(\.\d{1,2}){1,3}\.?)$/i.test(along[0].t.trim()) && along[1].x - along[0].x > 1.2 * l.size
+        // (and more than a space after the mark's end, where its run says it: a
+        // wide mark — "[2]" in 9pt — with its words one space on, a word a run
+        // in a file this editor saved, was parted from them)
+        && (along[0].x1 === undefined || along[1].x - along[0].x1 > 0.45 * l.size)) { wall = { x: along[1].x - 0.05 }; marked = true; }
     }
     if (!wall) return [l];
     const after = on.filter(r => r.x > wall.x && (r.t || '').trim()).sort((p, q) => p.x - q.x)[0];
@@ -818,7 +822,12 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
     // in the run isn't a stretch; two lines of a table's cell ended 0.6pt
     // from each other and were spread to their old width when changed)
     if (whole && !whole.tw && (!whole.adj || whole.adj <= 2 || whole.loose) && whole.x1 !== undefined && Math.abs(whole.x1 - a.pdf.x - a.pdf.width) < 0.5 + 0.01 * a.pdf.width && /\S \S/.test(whole.t || '')) return;
-    const flush = items.some(b => b !== a && b.pdf && !b.pdf.angle && b.fontKey === a.fontKey && bare(b.str) !== bare(a.str) && b.str.trim().split(/\s+/).length >= 3
+    // (the PDF's own font and this editor's copy of it — named …-1234 — are
+    // one typeface: a justified line left alone lost its neighbour when
+    // the line under it was changed and saved, and came back ragged)
+    const face = (q) => String(fonts?.[q.fontKey]?.name || q.fontKey).replace(/^[A-Z]{6}\+/, '').replace(/-\d{3,}$/, '');
+    const copy = (q) => /-\d{3,}$/.test(fonts?.[q.fontKey]?.name || '');
+    const flush = items.some(b => b !== a && b.pdf && !b.pdf.angle && (b.fontKey === a.fontKey || ((copy(a) || copy(b)) && face(a) === face(b))) && bare(b.str) !== bare(a.str) && b.str.trim().split(/\s+/).length >= 3
       && Math.abs(b.pdf.size - a.pdf.size) < 0.02 * a.pdf.size && Math.abs(b.pdf.y - a.pdf.y) > 0.5 && Math.abs(b.pdf.y - a.pdf.y) < 3.2 * a.pdf.size
       && Math.abs(b.pdf.x - a.pdf.x) < 1 && Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75);
     // (ending within three quarters of a point: at a point and a half two
@@ -7087,7 +7096,10 @@ export default function PdfEditor({ active }) {
           const text = cur(l).trim();
           const rest = cur(f).trim();
           const others = wide(row) - natural(l, cur(l));
-          if (wide(row) > column * 1.01) {
+          // (longer than its column — and than it was: a row the page set a
+          // hair over its column as the browser measures it, its widest,
+          // sent its last word down when two of its letters were swapped)
+          if (wide(row) > column * 1.01 && wide(row) > wide(row, q => q.str) + 0.5) {
             // Too long: its last words go on to the start of the row under it
             const words = text.split(BREAKS).filter(Boolean);
             let keep = words.length;
