@@ -3250,6 +3250,23 @@ Editing in the PDF editor:
   (k1.mjs). fn.mjs: 45.
   Left: a phrase over a mark and on down to the next row isn't found
   (`wrapPass` takes its rows whole).
+- An end-of-year tax certificate drawn as a grid of boxes (ReportLab
+  on a canvas, scratch `mkp60.py` → p60.pdf: a tiny label in each box's
+  corner over its value, values in Helvetica, bold and Courier, amounts
+  at the right of their boxes, a row of centred heading cells, an
+  address box of two lines), ten replacements: every value stays in
+  its box (a long name narrowed, a long heading fitted in its cell),
+  the amounts keep their right ends; svs / sv2 0. In find, put right:
+  "total for year 42650" and "in this employment 38,400.00 5,166.00"
+  weren't found — the label stands two points higher than the figures
+  in the boxes beside it, so they were on no one row. Rows whose pieces
+  aren't quite on one baseline are tried too (`nearRows`, with the
+  rows' own in both passes: pieces within three tenths of the
+  smaller's size of the first one's baseline, side by side, none over
+  another; only a phrase that runs from one baseline to another counts
+  there). Found, every piece marked, replaced along them. The counts of
+  "the" / "and" / "of" on word, rl9, contract, sr, chrome4, news are
+  still the hand count; big.pdf as fast (4.4s, 4.1s).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
