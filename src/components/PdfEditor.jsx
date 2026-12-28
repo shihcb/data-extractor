@@ -688,7 +688,12 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
             // as it'd be at full width — taken as it stands it passed for
             // the font's space, and every other line for justified)
             const h = along[k - 1].h || 1;
-            const gap = (along[k].x - along[k - 1].x - (ctx.measureText(along[k - 1].t.trim()).width / 100) * size * h) / (size * h);
+            // (less the run's own letter-spacing — a `Tc` after each of the
+            // word's letters and after the space: counted in, a letter-spaced
+            // page's space was a twelfth of an em too wide, every line "took"
+            // 15pt more room than it has, and no word fitted back up)
+            const spaced = (along[k - 1].tc || 0) * ([...along[k - 1].t.trim()].length + 1) * h;
+            const gap = (along[k].x - along[k - 1].x - spaced - (ctx.measureText(along[k - 1].t.trim()).width / 100) * size * h) / (size * h);
             if (gap > 0.12 && gap < 0.5) info.spaceGaps.push(gap);
           }
           if (info.spaceGaps.length) {
@@ -2877,7 +2882,10 @@ export default function PdfEditor({ active }) {
             // (a short word — "AT TWO", "O'CLOCK" on an invitation's second
             // line — by two gaps, when all of it is set letter by letter)
             const short = it.str.length < 8 && on.filter(r => (r.t || '').trim()).every(one);
-            if (gaps.length < (short ? 2 : 6) || gaps.length < 0.6 * on.length) return;
+            // (of its runs of one letter — the spaces between words are runs
+            // too, and a line of fourteen short words fell just under: its
+            // changed words lost the page's letter-spacing)
+            if (gaps.length < (short ? 2 : 6) || gaps.length < 0.6 * on.filter(one).length) return;
             gaps.sort((a, b) => a - b);
             const mid = gaps[gaps.length >> 1];
             if (mid > 0.008 * it.pdf.size && mid < 0.6 * it.pdf.size && gaps[gaps.length >> 2] > 0.5 * mid) it.letter = mid / it.pdf.size;

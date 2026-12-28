@@ -2912,6 +2912,25 @@ Editing in the PDF editor:
   Left in ls.pdf: the second row's pieces after the link stay a little
   narrow after the round trip (a ragged row of four pieces: the old
   `back` takes only a row whose words all fit at once).
+- ls.pdf, the rest (LS4). Its second row did go back to full width
+  after the round trip; what looked narrow was one piece without the
+  page's letter-spacing: `letter` wasn't told for "before that date,
+  and note that no refund is due for the two hours of" — the gaps
+  between single-letter runs had to be 60% of ALL the line's runs, and
+  the spaces between its fourteen words are runs too (40 of 69): now
+  60% of its one-letter runs. Changed, the piece keeps its spacing.
+  That showed a second fault: with every line of the page letter-
+  spaced in the saved file, each paragraph stayed as the first save
+  left it. A written font's space is guessed from the gaps between the
+  words it wrote (`spaceGaps`): a gap held the run's letter-spacing —
+  a `Tc` after each letter of the word before it and after the space —
+  so the space came out a twelfth of an em wide, every line measured
+  15pt over, and no word "fitted" back up (before, the one unspaced
+  piece gave the true space, by luck). The gap is taken less its run's
+  `Tc` × (the word's letters + 1). ls.pdf's round trip: 4 lines off,
+  the page as the original looks (rtl/ls.png). Only ls.pdf's one line
+  changes in how lines are read (letter lines counted on 24 files);
+  jc / al / al-new baselines, swaps, rb, chrome2 6, invite 0 as before.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
