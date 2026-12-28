@@ -3267,6 +3267,29 @@ Editing in the PDF editor:
   there). Found, every piece marked, replaced along them. The counts of
   "the" / "and" / "of" on word, rl9, contract, sr, chrome4, news are
   still the hand count; big.pdf as fast (4.4s, 4.1s).
+- Find as a person would, swept over the older forms and tables
+  (`fq.mjs` with a label and its value, a row's cells, on pay, form2,
+  gov, rem, stmt, quote, lab, mort, ins, itin, inv2, tkt, bill, ds,
+  cert, badge: some eighty searches): nearly all found. What wasn't,
+  put right: a table's row with a cell on two lines and the cells
+  beside it set half-way down — itin.pdf's "SK 204" beside "London
+  Heathrow (LHR)" / "Terminal 5", mort.pdf's "Total amount" / "payable"
+  beside "£549,871.20", ds.pdf's "Coefficient of" / "performance"
+  beside "4.62". `tallRows` (with `rowsOf` and `nearRows` in both row
+  passes): two lines one under the other (starting together, 0.7–1.9
+  sizes apart) and the pieces whose baseline lies between theirs, on
+  the baseline most of them share, read along with the two lines in
+  their place. Only a phrase that takes in a piece beside and one of
+  the two lines counts, once, and not when another pass marked all its
+  pieces already (`crosses`, for `nearRows` too: mort.pdf's "interest
+  rate 4.69%" counted twice). The counts of "the" / "and" / "of" on six
+  files and "the" / "a" / "1" on itin, mort, ds, lab, inv2, quote are
+  the hand count; big.pdf as fast (4.4s, 4.0s).
+  Left: a phrase replaced over such a row by another number of words
+  goes all into the first piece (the value's cell left empty); a label
+  over a value set a letter a box ("sort code 60 16 13"); "heating
+  capacity 8.4 kw" where "(A7/W35)" stands between; bill.pdf's rate 7pt
+  under its row.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

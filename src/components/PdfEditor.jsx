@@ -977,6 +977,45 @@ function nearRows(items) {
   return out;
 }
 
+// A table's row with a cell on two lines and the cells beside it set
+// half-way down — a flight's number beside "London Heathrow (LHR)" /
+// "Terminal 5", a label wrapped on two lines beside its value ("Total
+// amount" / "payable" and "£549,871.20"): the two lines (one under the
+// other, starting together, a line's depth apart) and the pieces whose
+// baseline lies between theirs, read along — the two lines in their
+// place, one after the other. For find only; `near` tells the two lines
+// (0) from the pieces beside them (1): a phrase must take in both.
+const TALL = new WeakMap();
+function tallRows(items) {
+  if (TALL.has(items)) return TALL.get(items);
+  const bases = basesOf(items);
+  const base = (q) => bases.get(q.id) ?? q.pdf.y;
+  const lines = items.filter(q => q.pdf && q.box && !q.added && !q.pdf.angle && q.pdf.width > 0 && (!q.picture || q.read));
+  const out = [];
+  lines.forEach((A) => {
+    const size = A.pdf.size;
+    const B = lines
+      .filter(q => q !== A && base(A) - base(q) > 0.7 * size && base(A) - base(q) < 1.9 * size && Math.abs(q.pdf.x - A.pdf.x) < size && q.pdf.size <= size * 1.05)
+      .sort((x, y) => base(y) - base(x))[0];
+    if (!B) return;
+    const x0 = Math.min(A.pdf.x, B.pdf.x);
+    const x1 = Math.max(A.pdf.x + A.pdf.width, B.pdf.x + B.pdf.width);
+    const between = lines
+      .filter(q => q !== A && q !== B && base(q) < base(A) - 0.15 * size && base(q) > base(B) + 0.15 * size && (q.pdf.x + q.pdf.width <= x0 + 0.5 || q.pdf.x >= x1 - 0.5));
+    // (the pieces on one baseline, the one most of them stand on: a raised
+    // mark after the second line's words is none of them)
+    const on = (q) => between.filter(o => Math.abs(base(o) - base(q)) <= 0.5);
+    const lead = between.slice().sort((x, y) => on(y).length - on(x).length || y.pdf.size - x.pdf.size)[0];
+    const mids = (lead ? on(lead) : []).filter(q => q.pdf.size >= 0.75 * size).sort((x, y) => x.pdf.x - y.pdf.x);
+    if (!mids.length || mids.length > 12) return;
+    if (mids.some((q, k) => k && q.pdf.x < mids[k - 1].pdf.x + mids[k - 1].pdf.width - 0.5)) return;
+    const row = [...mids.filter(q => q.pdf.x < x0), A, B, ...mids.filter(q => q.pdf.x >= x0)];
+    out.push({ items: row, seps: row.slice(1).map(() => ' '), near: row.map(q => (q === A || q === B ? 0 : 1)) });
+  });
+  TALL.set(items, out);
+  return out;
+}
+
 // Every line of the page as a row — one piece or several on a baseline —
 // with the row under it (the nearest lower one of its size that lies
 // under it sideways): what a phrase runs on to at a row's end.
@@ -6622,6 +6661,20 @@ export default function PdfEditor({ active }) {
     });
     return items.length > 1 ? { ...row, items, seps, markAt } : null;
   };
+  // (a row of two baselines: only what runs from one to the other counts
+  // there — the rest is its own baseline's row's — and only once)
+  const crossed = new Set();
+  const crosses = (row0, row, i, j) => {
+    const at = (q) => row0.near[row0.items.indexOf(q)];
+    const part = row.items.slice(i, j + 1);
+    if (!part.some(q => Math.abs(at(q) - at(part[0])) > 0.5)) return false;
+    const key = part.map(q => q.id).join('\u0001');
+    // (nor what another pass found already: a label beside its value's
+    // two lines is a phrase down two lines too)
+    if (crossed.has(key) || part.every(q => matches.has(q.id))) return false;
+    crossed.add(key);
+    return true;
+  };
   const rowHits = (row0, seen, o) => {
     let row = row0;
     const ask = (r, tag) => {
@@ -6637,12 +6690,12 @@ export default function PdfEditor({ active }) {
   };
   if (findKey.trim()) {
     const seen = asked.current.rows || (asked.current.rows = new Map());
-    doc.pages.forEach(p => [...rowsOf(p.items), ...nearRows(p.items)].forEach((row0) => {
+    doc.pages.forEach(p => [...rowsOf(p.items), ...nearRows(p.items), ...tallRows(p.items)].forEach((row0) => {
       const got = rowHits(row0, seen, r => ({ ocr: r.items.some(ocrRead), whole: wholeWords }));
       const row = got.row;
       // (a row of two baselines: only what runs from one to the other —
       // the rest is its own baseline's row's)
-      const hits = row0.near ? got.hits.filter(([i, j]) => row0.near.slice(i, j + 1).some(b => Math.abs(b - row0.near[i]) > 0.5)) : got.hits;
+      const hits = row0.near ? got.hits.filter(([i, j]) => crosses(row0, row, i, j)) : got.hits;
       if (!hits.length) return;
       rowSpans.push({ ...row, hits: hits.length });
       found += hits.length;
@@ -6702,10 +6755,10 @@ export default function PdfEditor({ active }) {
         }
         if (hit) { matches.add(item.id); heads.add(item.id); found += hit; }
       });
-      [...rowsOf(p.items), ...nearRows(p.items)].forEach((row0) => {
+      [...rowsOf(p.items), ...nearRows(p.items), ...tallRows(p.items)].forEach((row0) => {
         const got = rowHits(row0, seenRows, r => ({ ocr: r.items.some(ocrRead), whole: wholeWords, loose: true }));
         const row = got.row;
-        const hits = row0.near ? got.hits.filter(([i, j]) => row0.near.slice(i, j + 1).some(b => Math.abs(b - row0.near[i]) > 0.5)) : got.hits;
+        const hits = row0.near ? got.hits.filter(([i, j]) => crosses(row0, row, i, j)) : got.hits;
         if (!hits.length) return;
         rowSpans.push({ ...row, hits: hits.length });
         found += hits.length;
