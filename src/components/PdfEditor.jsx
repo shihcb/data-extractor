@@ -3859,7 +3859,7 @@ export default function PdfEditor({ active }) {
         // (pushed along its row, it still ends where it did: that much less wide)
         // (or the first of a wrap's lines in a justified paragraph: `flush`)
         const flushTo = two && !raw.just ? fits.current.get(raw.id)?.flush || 0 : 0;
-        const justTo = flushTo || (raw.just && (!item.moved || item.shoved) && !item.restyled && (!lastNow.has(item.id) || raw.just.hard) ? Math.max(0, raw.just.width + (tailRoom.get(raw.id) || 0) - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0);
+        const justTo = flushTo || (raw.just && (!item.moved || item.shoved) && !item.restyled && (!lastNow.has(item.id) || raw.just.hard) ? shares.current.get(raw.id)?.width ?? Math.max(0, raw.just.width + (tailRoom.get(raw.id) || 0) - (typeof item.shoved === 'number' ? item.shoved : 0)) : 0);
         const gapsIn = (t) => (t.trim().match(/ /g) || []).length;
         let wordGap = 0; // (added to each space: `Tw`, or the words placed apart)
         if (original) {
@@ -4236,7 +4236,7 @@ export default function PdfEditor({ active }) {
       // (pushed along its row by the pieces before it, a justified piece
       // still ends where it did — its margin: that much less wide. Spread
       // to its old width, it ran 40pt past the margin.)
-      const room = Math.max(0, item.just.width + (tailRoom.get(item.id) || 0) - (typeof item.shoved === 'number' ? item.shoved : 0)) / item.pdf.size;
+      const room = (shares.current.get(item.id)?.width ?? Math.max(0, item.just.width + (tailRoom.get(item.id) || 0) - (typeof item.shoved === 'number' ? item.shoved : 0))) / item.pdf.size;
       const natural = (cssWidthEm(css.letterSpacing ? { ...css, letterSpacing: undefined } : css, text) + base * gaps) * squeeze + (track || 0) * Math.max(0, [...text].length - 1);
       return gaps && natural < room && natural >= room * (item.just.hard ? 0 : justFill(text)) ? (room - natural) / gaps / squeeze : 0;
     };
@@ -4313,6 +4313,7 @@ export default function PdfEditor({ active }) {
   // price beside it; a longer line at the margin ran off the page.
   const pushFrom = useRef(new Map());
   const fits = useRef(new Map());
+  const shares = useRef(new Map()); // id → { dx, width }: a piece's share of a justified row
   // (leaders of dots whose words before them grew: drawn under those words)
   const leadsUnder = useRef(new Set());
   // (a standard font is this editor's stand-in only among lines in the
@@ -4324,6 +4325,7 @@ export default function PdfEditor({ active }) {
     const out = new Map();
     const fromMap = new Map();
     const fitMap = new Map();
+    shares.current = new Map();
     pushFrom.current = fromMap;
     fits.current = fitMap;
     const spillMap = new Map();
@@ -4689,6 +4691,7 @@ export default function PdfEditor({ active }) {
       // follows it — the changed plain words stood narrow and small
       // beside bold and italic ones at full width.
       const rowFit = new Map(); // id → the factor
+      const shareMap = shares.current;
       for (let i = 0; i < row.length; i++) {
         if (follows(i) || !follows(i + 1)) continue;
         let j = i;
@@ -4704,6 +4707,34 @@ export default function PdfEditor({ active }) {
         // mark — just moves along)
         const narrow = chain.filter(q => q.unfit);
         if (narrow.length && chain.every(q => (q.unfit ? Math.abs(q.unfit.squeeze - narrow[0].unfit.squeeze) < 0.2 : !own(q)))) {
+          // (a justified row: back at full width when its words as they
+          // are — unspread — fit it, each piece then with its share of the
+          // spare room. Measured spread to their old widths, they never
+          // "fitted", and the row stayed narrow with one piece spread wide.)
+          // (a row with a justified piece in it: its last may be an italic
+          // name of three words, not told as justified by itself)
+          if (chain.some(q => q.just && !q.just.hard) && !chain.some(q => q.just?.hard)) {
+            try {
+              const plain = (q) => (q.just ? { ...q, just: { ...q.just, width: 0 } } : q);
+              const texts = chain.map(q => (own(q)?.text ?? q.str).trim());
+              const nat = chain.map((q, k) => (texts[k] ? widthOf(own(q) ? styled(plain(q), own(q).style) : plain(q), own(q)?.text ?? q.str) / (lookOf(plain(q), own(q)?.text ?? q.str).squeeze || 1) : 0));
+              const was = chain.reduce((t, q) => t + q.pdf.width, 0);
+              const sum = nat.reduce((t, w) => t + w, 0);
+              const spaces = chain.map((q, k) => (q.just && !q.just.hard ? (texts[k].match(/ /g) || []).length : 0));
+              const all = spaces.reduce((t, n) => t + n, 0);
+              if (nat.every(w => w > 0) && all > 0 && sum <= was + 0.5) {
+                const spare = Math.max(0, was - sum);
+                let x = chain[0].pdf.x;
+                chain.forEach((q, k) => {
+                  if (k) x += q.pdf.x - chain[k - 1].pdf.x - chain[k - 1].pdf.width;
+                  const width = nat[k] + (spare * spaces[k]) / all;
+                  shareMap.set(q.id, { dx: x - q.pdf.x, width, movers: chain.slice(0, k), unfit: !!q.unfit });
+                  x += width;
+                });
+                continue;
+              }
+            } catch { /* (the old way, then) */ }
+          }
           try {
             const full = chain.map((q) => { const e = own(q); return !q.unfit ? q.pdf.width : e ? (e.text ? widthOf(styled(q, e.style), e.text) / (lookOf(q, e.text).squeeze || 1) : 0) : q.pdf.width / q.unfit.squeeze; });
             const was = chain.reduce((t, q) => t + q.pdf.width, 0);
@@ -4739,6 +4770,26 @@ export default function PdfEditor({ active }) {
             const most = Math.max(was, rooms.hard + rooms.tail - gaps);
             const smaller = sum * factor > most + 0.5 ? Math.max(0.7, most / (sum * factor)) : 1;
             chain.forEach(q => rowFit.set(q.id, { factor, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0, over: sum * factor * smaller > most * 1.03 }));
+          } else if (lastOne.just && !lastOne.just.hard && nows.every(w => w > 0)) {
+            // (a justified row of several pieces shares its spare room over
+            // all its spaces: each piece as wide as its words and its share,
+            // the gaps between pieces as they were. Each piece spread to
+            // its own old width, a plain piece made shorter stood spread
+            // wide — "The   Defendant   relies   on" — beside an italic
+            // name at ordinary spacing.)
+            const texts = chain.map(q => (own(q)?.text ?? q.str).trim());
+            const spaces = chain.map((q, k) => (q.just && !q.just.hard ? (texts[k].match(/ /g) || []).length : 0));
+            const all = spaces.reduce((t, n) => t + n, 0);
+            const spare = was - sum;
+            if (all > 0 && spare > 0.5 && sum + gaps >= justFill(texts[texts.length - 1]) * (was + gaps)) {
+              let x = chain[0].pdf.x;
+              chain.forEach((q, k) => {
+                if (k) x += q.pdf.x - chain[k - 1].pdf.x - chain[k - 1].pdf.width;
+                const width = nows[k] + (spare * spaces[k]) / all;
+                shareMap.set(q.id, { dx: x - q.pdf.x, width, movers: chain.slice(0, k) });
+                x += width;
+              });
+            }
           }
         } catch { /* (each piece's own fit, then) */ }
       }
@@ -4769,6 +4820,16 @@ export default function PdfEditor({ active }) {
       });
       row.forEach((q, i) => {
         const runsOn = follows(i);
+        if (shareMap.has(q.id)) {
+          // (its share of a justified row: where it stands and how wide)
+          const sh = shareMap.get(q.id);
+          const changed = edits[q.id] && edits[q.id].text !== q.str;
+          if (Math.abs(sh.dx) > 0.01 || !changed) { out.set(q.id, Math.abs(sh.dx) > 0.01 ? sh.dx : 1e-6); fromMap.set(q.id, sh.movers); }
+          if (sh.unfit) fitMap.set(q.id, { squeeze: 1, size: 0, unfit: true });
+          by = 0;
+          movers = [];
+          return;
+        }
         // (a leader of dots is held by its right end: nothing pushes it, nor
         // what stands after it)
         if (!runsOn || LEADS.test(q.str) || (q.align === 'right' && i > 0 && /([.…·_-])\1{5,}\s*$/.test(row[i - 1].str))) { by = 0; movers = []; }

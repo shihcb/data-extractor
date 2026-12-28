@@ -2785,6 +2785,26 @@ Editing in the PDF editor:
   case name, plain, italic — comes back with its first piece spread
   wide ("The   Defendant   relies   on") beside the others; its second
   row's "[2017] UKSC 24." and the italic name stay narrowed.
+- A justified row of several pieces shares its spare room (`shares`,
+  a ref beside `fits`: id → { dx, width }, worked out in the pushes'
+  chain loop; the look's `spread` and the save's `justTo` take a
+  piece's `width` from it): when a piece of such a row changes and the
+  row isn't over its room, every justified piece is as wide as its
+  words and its share of the room left — by its spaces — and stands
+  after the pieces before it, the gaps between pieces as they were (so
+  the save's own reckoning of a push, by the widths written, agrees).
+  Each piece spread to its own old width, a plain piece made shorter
+  stood spread wide beside an italic name at ordinary spacing
+  (judg.pdf's "[3] The   Defendant   relies   on Arnold v Britton…").
+  And a row an earlier save narrowed as one goes back as one when its
+  words as they are — unspread — fit it at full width (the `narrow`
+  branch, before the old `back`: any justified piece in the chain;
+  pieces get `unfit` through their share): measured spread to their old
+  widths they never fitted, and the row stayed at 91%. judg.pdf's
+  paragraph [3] comes back to the original's places to half a point.
+  Same-width swaps in judg / rent / rl9 rows move nothing; round trips
+  of judg / chrome2 / rl9 / min / rent / pr / contract / word / mort as
+  they were; rb 19.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
