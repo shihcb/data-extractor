@@ -3183,6 +3183,12 @@ Editing in the PDF editor:
   Left: on screen a shortened value shows no new dashes until saved
   (as with dots); "19 july" doesn't find "19 Jul" (a month's short
   form: with the dates in other forms, not built unasked).
+- The full pass again, after the rounds on letter-spaced print, saved
+  files read back, case in replace and dashed leaders (the other tabs'
+  r2–r72 with the slow ones, col, e1, f3 45 ok, find, find2, fn 42,
+  rd / mk / ra; the editor's own — rb 19, swaps, r7, ed, e2–e23, e12,
+  g9 — the round before): all pass. Script-side as before: r20's 401;
+  r32–r34 not run.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
