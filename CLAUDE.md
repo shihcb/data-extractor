@@ -2764,6 +2764,27 @@ Editing in the PDF editor:
   the first save (5.4 before): the row's widths as reckoned come a
   hundredth under what the save writes; "1.  Minutes…" loses one of
   its two spaces (MN2).
+- Round trips looked at: lab.pdf right; mort.pdf and judg.pdf showed
+  one thing: a line the page spreads right across its column (`hard`:
+  "In the High Court of Justice", "Signed for the Society") came back
+  with a hole where "very" had stood. Once saved such a line is a word
+  a run, each far from the next, and was read a piece a word: the word
+  taken out left its room. Words this editor wrote with its mark (a
+  word spacing on a run of one word) are one line however far apart,
+  as the words of one run of the page's are (`justified`'s `markOf` /
+  `sameLine`: single words only — a narrow column's whole line and the
+  one beside it in the next column aren't; evenly set, as before). Two
+  such words alone are joined after the column's-edges rule, so a
+  narrow column's "new      information" stays an ordinary justified
+  line (as a hard one it stopped its paragraph re-breaking: chrome2's
+  round trip went to 22 lines off). Two cells' headings side by side,
+  4–11pt apart, stay two lines (the gap between them isn't the lines'
+  own). The jc / al / al-new / line-count baselines and txt as they
+  were; round trips of chrome2 / mort / judg / word3 / bill / rl9 too.
+  Left in judg.pdf: paragraph [3]'s first row — plain words, an italic
+  case name, plain, italic — comes back with its first piece spread
+  wide ("The   Defendant   relies   on") beside the others; its second
+  row's "[2017] UKSC 24." and the italic name stay narrowed.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

@@ -535,6 +535,14 @@ function justified(lines, runs) {
   // into the first, narrowed and set small, the old run left in the file
   // under its cover.)
   const oneRun = (a, b) => !!runs && runs.some(r => Math.abs(r.y - a.f) < 0.5 && r.x1 !== undefined && r.x <= a.e + 0.5 && r.x1 >= b.e + b.width - 0.5);
+  // (or two words this editor wrote with its mark — a word spacing on a
+  // run of one word: a line it spread right across the column on an
+  // earlier save, a word a run. Read back a piece a word, "In the very
+  // High Court of Justice" less its "very" kept a hole where it stood.)
+  const markOf = (a) => !!runs && runs.some(r => Math.abs(r.y - a.f) < 0.5 && Math.abs(r.x - a.e) < 0.5 && r.tw > 0.02 * a.size && !/\s/.test((r.t || '').trim()));
+  // (single words only: a whole line of a narrow column, its first word
+  // marked, and the line beside it in the next column are no one line)
+  const sameLine = (a, b) => oneRun(a, b) || (markOf(a) && markOf(b) && !/\s/.test(a.str.trim()) && !/\s/.test(b.str.trim()));
   const close = () => {
     // (not a row of figures: a table's cells, each at the right of its
     // column and a cell's padding apart — "1", "£3,200.00", "20%",
@@ -561,7 +569,7 @@ function justified(lines, runs) {
     // spread out word by word)
     // (a piece of several words in a justified line has spaces as wide as
     // the gaps around it — the page gave it whole because they're small)
-    const wide = fits && gap > 0.15 * l.size && (gap < (/\s/.test(l.str.trim()) || /\s/.test(last.str.trim()) ? 0.6 : 2) * l.size || (gap < 40 * l.size && oneRun(last, l)));
+    const wide = fits && gap > 0.15 * l.size && (gap < (/\s/.test(l.str.trim()) || /\s/.test(last.str.trim()) ? 0.6 : 2) * l.size || (gap < 40 * l.size && sameLine(last, l)));
     const even = wide && (run.length < 2 || Math.abs(gap - gapTo(run[run.length - 2], last)) < 0.125 * gap);
     if (!even) {
       // (the word before may start a new run with this one: its gap to it
@@ -590,6 +598,12 @@ function justified(lines, runs) {
       i++;
     } else if (pair && edges.some(([font, x0, x1, y]) => font === a.fontName && Math.abs(y - a.f) > 0.5 && Math.abs(y - a.f) < 3.2 * a.size && Math.abs(x0 - a.e) < 1 && Math.abs(x1 - (b.e + b.width)) < 1.5 && x1 - x0 > (a.width + b.width) * 1.02)) {
       done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0], just: { words: a.width + b.width, gaps: 1 } });
+      i++;
+    } else if (pair && sameLine(a, b)) {
+      // (two words with the editor's mark and no column's edges to be told
+      // by: a line it spread across — after the edges' rule: a narrow
+      // column's "new      information" is no hard line)
+      done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0], just: { words: a.width + b.width, gaps: 1, ...(gapTo(a, b) >= 2 * a.size ? { hard: true } : null) } });
       i++;
     } else done.push(a);
   }
