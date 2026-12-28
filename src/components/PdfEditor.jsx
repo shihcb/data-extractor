@@ -586,6 +586,20 @@ function justified(lines, runs) {
   // words — "new        information" between two full lines
   // (a line of three words or more, within three lines of them: a table's
   // "Widget" and its "2" ended where a sentence far up the page did)
+  // (how far apart the page set a line's letters, in ems: the middle gap
+  // between its runs of one letter, or its run's character spacing)
+  const spacedOf = (l) => {
+    if (!runs || l.angle) return 0;
+    if (l.spaced !== undefined) return l.spaced;
+    const on = runs.filter(r => Math.abs(r.y - l.f) < 0.5 && r.x > l.e - 0.5 && r.x < l.e + l.width - 0.5 && r.x1 !== undefined).sort((p, q) => p.x - q.x);
+    const one = (r) => [...(r.t || '')].length === 1 && /\S/.test(r.t);
+    const tc = on.find(r => (r.t || '').trim())?.tc;
+    const gaps = [];
+    for (let k = 1; k < on.length; k++) if (one(on[k]) && one(on[k - 1])) gaps.push(on[k].x - on[k - 1].x1);
+    gaps.sort((p, q) => p - q);
+    l.spaced = tc > 0.008 * l.size ? tc / l.size : gaps.length >= 2 && on.filter(r => (r.t || '').trim()).every(one) ? gaps[gaps.length >> 1] / l.size : 0;
+    return l.spaced;
+  };
   const edges = out.filter(l => !l.angle && l.str.trim().split(/\s+/).length >= 3).map(l => [l.fontName, l.e, l.e + l.width, l.f]);
   const done = [];
   for (let i = 0; i < out.length; i++) {
@@ -593,11 +607,20 @@ function justified(lines, runs) {
     const b = out[i + 1];
     const pair = b && !a.angle && !b.angle && a.fontName === b.fontName && Math.abs(a.size - b.size) < a.size * 0.02 && Math.abs(a.f - b.f) < a.size * 0.1
       && !!a.slant === !!b.slant && gapTo(a, b) > 0.6 * a.size && gapTo(a, b) < 12 * a.size;
+    const near = b && !a.angle && !b.angle && a.fontName === b.fontName && Math.abs(a.size - b.size) < a.size * 0.02 && Math.abs(a.f - b.f) < a.size * 0.1
+      && !!a.slant === !!b.slant && !a.just && !b.just && gapTo(a, b) > 0.6 * a.size;
     if (pair && oneRun(a, b)) {
       done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0], just: { words: a.width + b.width, gaps: 1, ...(gapTo(a, b) >= 2 * a.size ? { hard: true } : null) } });
       i++;
     } else if (pair && edges.some(([font, x0, x1, y]) => font === a.fontName && Math.abs(y - a.f) > 0.5 && Math.abs(y - a.f) < 3.2 * a.size && Math.abs(x0 - a.e) < 1 && Math.abs(x1 - (b.e + b.width)) < 1.5 && x1 - x0 > (a.width + b.width) * 1.02)) {
       done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0], just: { words: a.width + b.width, gaps: 1 } });
+      i++;
+    } else if (near && spacedOf(a) >= 0.1 && Math.abs(spacedOf(a) - spacedOf(b)) < 0.02 && gapTo(a, b) < (0.6 + 2 * spacedOf(a)) * a.size) {
+      // (two words of letter-spaced print — a heading, "ANNUAL REVIEW" at
+      // 0.3em: the gap between them is a space and two letter-spacings,
+      // over the 0.6em that joins words. Two pieces, the second took a
+      // mark of its own — flush right — and grew leftwards over the first.)
+      done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0] });
       i++;
     } else if (pair && sameLine(a, b)) {
       // (two words with the editor's mark and no column's edges to be told

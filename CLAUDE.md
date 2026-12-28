@@ -2978,6 +2978,24 @@ Editing in the PDF editor:
   f3 45 ok, find, find2, fn 30, rd / mk / ra; the editor's own — rb 19,
   swaps, r7, ed, e2–e23, e12, g9 — the round before): all pass.
   Script-side as before: r20's 401; r32–r34 not run.
+- A letter-spaced heading of two words is one line (`justified`'s last
+  pass, `spacedOf`: how far apart the page set a line's letters, from
+  its one-letter runs or its run's `Tc`): two pieces on one baseline,
+  of one font and size, both spaced 0.1em and more and alike, are
+  joined when the gap between them is under 0.6em and two
+  letter-spacings — the gap is a space and a spacing either side, over
+  the 0.6em that joins words. ls2.pdf's "ANNUAL REVIEW" at 0.3em was
+  two pieces, "REVIEW" marked flush right: made "REVIEW OF THE YEAR" it
+  would have grown leftwards over "ANNUAL". One line now, held by its
+  start; changed, saved and changed back it's as it was. No other test
+  file's lines change (19 files with spaced print, bands and titles;
+  the jc / al / al-new / line-count baselines, txt).
+  invite.pdf's same-width swap in spaced capitals ("47 of 78 words
+  moved" by kw.py): nothing moves — the row is at 52.3–364.7pt before
+  and after. pdftotext reads the original's row a letter a word ("T W
+  O T H O U S A N D") and the saved one as words, so the two lists
+  don't pair. For spaced print compare the rows' ends
+  (`pdftotext -bbox`, min and max x a row), not kw.py's count.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
