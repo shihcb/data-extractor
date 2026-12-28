@@ -2811,6 +2811,20 @@ Editing in the PDF editor:
   r7, ed, e2–e23, e12, g9): all pass. Script-side as before: r20's 401;
   r32–r34 not run (fonts.googleapis.com). Never build while a pass
   runs in the background: its scripts then test the new build.
+- The row's fit (`rowFit`), its widths put right (RW3): a piece before
+  the row's first changed one isn't pushed, so it keeps its width on
+  the page — counted by its words alone ("3. Audit.", a tab's width
+  between the two), the row was narrowed 4pt too little and ended past
+  its paragraph: min.pdf's item 3 after "the" → "the very" ends 520.9
+  (524.8), where its paragraph's lines do. And on screen each piece of
+  a fitted row moves what follows by the width the fit reckoned for it
+  (`now` kept with the factor): a justified piece only pushed along is
+  drawn by its words, unspread, and by its old width the pieces after
+  it stood 1.5–4pt too far right on screen (judg.pdf's [3] made too
+  long: screen and save agree to half a point now — scratch `dj.mjs
+  <file> <find> <replace> <regex>` prints the boxes on screen in pt,
+  against `pdftotext -bbox` of the save). A shared row made longer
+  within its room: screen and save alike (rent.pdf's bold name).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

@@ -4749,8 +4749,17 @@ export default function PdfEditor({ active }) {
           // (a justified piece by its words alone, its spaces unspread: they
           // give way before any letter is narrowed — a bold dateline made
           // longer was narrowed to 85% beside plain words spread 10pt apart)
-          const bare = (q) => (q.just ? { ...q, just: undefined } : q);
-          const nows = chain.map((q) => { const e = own(q); return e ? (e.text ? widthOf(styled(bare(q), e.style), e.text) : 0) : q.just ? Math.min(q.pdf.width, widthOf(bare(q), q.str)) : q.pdf.width; });
+          // (still a justified piece, with no width to spread to: measured as
+          // it's drawn — with its `just` off, the look left its word spacing
+          // out and the pieces after it stood a point or two too far on screen)
+          const bare = (q) => (q.just ? { ...q, just: { ...q.just, width: 0 } } : q);
+          // (a piece before the first changed one isn't pushed, so its
+          // spaces give nothing up: it's as wide as it is on the page —
+          // counted by its words alone, "3. Audit." was 4pt short, and the
+          // row was narrowed that much too little: it ended past its
+          // paragraph's edge)
+          const first = chain.findIndex(q => own(q));
+          const nows = chain.map((q, k) => { const e = own(q); return e ? (e.text ? widthOf(styled(bare(q), e.style), e.text) : 0) : q.just && k > first ? Math.min(q.pdf.width, widthOf(bare(q), q.str)) : q.pdf.width; });
           const sum = nows.reduce((t, w) => t + w, 0);
           const was = chain.reduce((t, q) => t + q.pdf.width, 0);
           const gaps = chain[chain.length - 1].pdf.x + chain[chain.length - 1].pdf.width - chain[0].pdf.x - was;
@@ -4769,7 +4778,7 @@ export default function PdfEditor({ active }) {
             // when even that isn't enough)
             const most = Math.max(was, rooms.hard + rooms.tail - gaps);
             const smaller = sum * factor > most + 0.5 ? Math.max(0.7, most / (sum * factor)) : 1;
-            chain.forEach(q => rowFit.set(q.id, { factor, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0, over: sum * factor * smaller > most * 1.03 }));
+            chain.forEach((q, k) => rowFit.set(q.id, { factor, size: smaller < 1 ? Math.round(q.pdf.size * smaller * 2) / 2 : 0, over: sum * factor * smaller > most * 1.03, now: nows[k] }));
           } else if (lastOne.just && !lastOne.just.hard && nows.every(w => w > 0)) {
             // (a justified row of several pieces shares its spare room over
             // all its spaces: each piece as wide as its words and its share,
@@ -4913,7 +4922,7 @@ export default function PdfEditor({ active }) {
         if (rowFit.has(q.id)) {
           // (narrowed with its row: a piece with no change of its own is
           // drawn as one pushed, where it stands if nothing moved it)
-          const { factor, size, over, back } = rowFit.get(q.id);
+          const { factor, size, over, back, now: reckoned } = rowFit.get(q.id);
           const changed = edit && edit.text !== q.str;
           if (back !== undefined) {
             if (!out.has(q.id) && !changed) { out.set(q.id, 1e-6); fromMap.set(q.id, movers.slice()); }
@@ -4924,7 +4933,10 @@ export default function PdfEditor({ active }) {
           }
           if (!out.has(q.id) && !changed) { out.set(q.id, 1e-6); fromMap.set(q.id, movers.slice()); }
           try {
-            const now = changed ? (edit.text ? widthOf(styled(q, edit.style), edit.text) : 0) : q.pdf.width;
+            // (as wide as the row's fit reckoned it — a justified piece by its
+            // words: pushed, it's drawn unspread, and by its old width the
+            // pieces after it stood a few points too far on screen)
+            const now = reckoned ?? (changed ? (edit.text ? widthOf(styled(q, edit.style), edit.text) : 0) : q.pdf.width);
             fitMap.set(q.id, { squeeze: factor, size, ...(over && changed ? { over: true } : null) });
             by += now * factor * (size ? size / q.pdf.size : 1) - q.pdf.width;
             movers.push(q);
