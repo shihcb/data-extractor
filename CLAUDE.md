@@ -2887,6 +2887,16 @@ Editing in the PDF editor:
   unchanged italic piece only pushed along is narrowed twice (by the
   row's factor, and squeezed again to its shoved room: `Tz` 90 beside
   95).
+- rl9.pdf's first save, put right (SQ2): a justified piece in a
+  stand-in font that's only pushed along its fitted row was narrowed
+  twice — by the row's factor, and again by `fitWidth` to the room it
+  has left once pushed (`Tz` 90 beside 95, 76 beside 80): the row
+  ended 5pt short of its margin, its pieces unevenly narrow. A piece
+  that has its row's fit takes no second squeeze (the look and the
+  save: `item.shoved` with a fit under 1). After "the" → "the very"
+  each row of rl9 has one factor and ends at the margin (284.6 / 283.7
+  for 283.6); screen and save agree to under a point (dj.mjs).
+  The jc baseline after last round's `std`: unchanged.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

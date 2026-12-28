@@ -3931,7 +3931,11 @@ export default function PdfEditor({ active }) {
           // by its stretched spaces: they aren't stretched to fill it — its
           // spaces are, again; in the font's own standard face the letters
           // came out 1–2% wide and every word half a point off)
-          if (raw.just?.whole && !fit.track && fit.squeeze > 1) fit = { squeeze: 1, track: 0 };
+          // (nor narrowed to the room it has left once pushed, when its row
+          // is fitted as one: it has the row's factor already — narrowed
+          // twice, an italic run stood at 90% beside words at 95%, and the
+          // row ended 5pt short of its margin)
+          if (raw.just?.whole && !fit.track && (fit.squeeze > 1 || (item.shoved && fits.current.get(raw.id)?.squeeze < 1))) fit = { squeeze: 1, track: 0 };
           // (the page's own letter-spacing, in a stand-in too)
           if (raw.letter && !item.restyled && !fit.track) fit = { squeeze: 1, track: raw.letter * size };
           squeeze = fit.squeeze;
@@ -4294,7 +4298,7 @@ export default function PdfEditor({ active }) {
     // with its stretched spaces: it was stretched an eighth to fill them)
     const room = item.just && !item.just.whole ? (item.just.words + item.just.gaps * cssWidthEm(stand, ' ') * item.pdf.size) / item.pdf.size : item.pdf.width / item.pdf.size;
     let fit = item.restyled || fits.current.get(item.id)?.unfit ? { squeeze: 1, track: 0 } : fitWidth(room, cssWidthEm(stand, item.str), [...item.str].length, item.tracked);
-    if (item.just?.whole && !fit.track && fit.squeeze > 1) fit = { squeeze: 1, track: 0 };
+    if (item.just?.whole && !fit.track && (fit.squeeze > 1 || (item.shoved && fits.current.get(item.id)?.squeeze < 1))) fit = { squeeze: 1, track: 0 };
     // (nor a line spread right across its column — `hard`: its words'
     // widths as the page gives them reach to the next word, and the
     // stand-in was taken for letter-spaced print: "S i g n e d  f o r")
