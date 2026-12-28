@@ -2931,6 +2931,31 @@ Editing in the PDF editor:
   the page as the original looks (rtl/ls.png). Only ls.pdf's one line
   changes in how lines are read (letter lines counted on 24 files);
   jc / al / al-new baselines, swaps, rb, chrome2 6, invite 0 as before.
+- A letter-spaced page with justified paragraphs and a table
+  (Chromium, scratch `mkls2.mjs` → ls2.pdf: `letter-spacing: 0.05em`
+  on everything, a heading at 0.3em, a bold name and a link inside a
+  justified paragraph): `letter` is told on every line. Its round trip
+  showed the row with the bold name — "neighbour, and it mentions" |
+  "Olivia" | "Carter" | "and" | "the", each word after the first a
+  piece of its own — coming back narrow and short of its margin. Put
+  right:
+  a shared row shares its room over the gaps BETWEEN its pieces too
+  (`shareOut`, for both share branches): a gap is a space and the
+  stretch the row had (`e0`, what its pieces' inner spaces were
+  widened by), and takes the row's new stretch like any space; the
+  save reckons a push with what the gaps before a piece grew by
+  (`extra` on the piece's movers). A row counts as justified with ANY
+  justified piece in it (`flushRow`: its last may be one word);
+  a piece that is one word of a written font is as wide as the word
+  with its letter-spacing, however short pdf.js has it (`itemsOf`: the
+  30% cap is for lines of several words) — the bold "Olivia" read 10pt
+  wide for 37, and the name after it no longer ran on from it.
+  ls2's round trip: 0 lines off, the page as the original (the row
+  2pt over its margin). swaps (7 × 0 moved), rb 19, chrome2 6, ls 4,
+  judg 3, rl9 4, rent 6, pr 4, contract 4, min 0, word 16; the jc
+  baseline; first saves of rent / pr / contract looked at.
+  Left (LS3): the heading "ANNUAL REVIEW" at 0.3em is two pieces (the
+  gap between its words is over 0.6em), the second marked flush right.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
