@@ -2805,6 +2805,12 @@ Editing in the PDF editor:
   Same-width swaps in judg / rent / rl9 rows move nothing; round trips
   of judg / chrome2 / rl9 / min / rent / pr / contract / word / mort as
   they were; rb 19.
+- The full pass again, on the build with the shared rows (the other
+  tabs' r2–r72 with the slow ones, col, e1, f3 45 ok, find, find2, fn
+  30, rd / mk / ra; with the editor's own from the round before: rb 19,
+  r7, ed, e2–e23, e12, g9): all pass. Script-side as before: r20's 401;
+  r32–r34 not run (fonts.googleapis.com). Never build while a pass
+  runs in the background: its scripts then test the new build.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
