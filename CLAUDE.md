@@ -2857,6 +2857,18 @@ Editing in the PDF editor:
   stay open throughout, though the") and "car park at the east" left
   on the row under it, which starts further left (under the capital):
   the row doesn't take words up from it (it sent them down all right).
+- news.pdf's paragraph beside the drop capital, put right (NW2): it
+  came back with its third row spread wide and "car park at the east"
+  left on the row under. The first save's wrap line, under the row
+  that runs under the capital, stood 1.2 sizes down in a paragraph set
+  1.4 apart: the line over that row starts four ems further in (beside
+  the capital) and wasn't taken for "the line over it" (`wrapped`'s
+  `over0` wanted it to start within two ems: now anywhere over the
+  row's first half). Read back, that closer line made the paragraph's
+  pitch 12.6, and the row over it — 14.6 up — was "the next paragraph"
+  to `under`: nothing came up into it. The paragraph is back on the
+  page's own breaks (news 3 lines off for 7). Found with debug lines
+  after each of `under`'s tests (U0…U4: the one that drops the row).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

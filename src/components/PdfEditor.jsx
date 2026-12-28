@@ -4498,7 +4498,11 @@ export default function PdfEditor({ active }) {
         // the first line of the page's, or rule, in the way)
         // (a line's depth as the paragraph has it — the line over this one,
         // when there's one — else 1.2 × the size)
-        const over0 = p.items.find(r => r !== q && r.pdf && !r.added && Math.abs(r.pdf.size - em) < 0.05 * em && r.pdf.y - q.pdf.y > 0.9 * em && r.pdf.y - q.pdf.y < 1.7 * em && r.pdf.x < q.pdf.x + 2 * em && r.pdf.x + r.pdf.width > from - lead);
+        const over0 = p.items.find(r => r !== q && r.pdf && !r.added && Math.abs(r.pdf.size - em) < 0.05 * em && r.pdf.y - q.pdf.y > 0.9 * em && r.pdf.y - q.pdf.y < 1.7 * em && r.pdf.x < q.pdf.x + Math.max(2 * em, 0.5 * q.pdf.width) && r.pdf.x + r.pdf.width > from - lead);
+        // (starting anywhere over its first half: the line over the first
+        // line under a drop capital starts four ems further in — not found,
+        // the wrap's line stood 1.2 sizes down in a paragraph set 1.4 apart,
+        // and read back, the line over it was "another paragraph")
         const step = over0 ? (over0.pdf.y - q.pdf.y) / em : 1.2;
         // (the line over it, wherever it starts — set in beside a drop
         // capital, a first line's indent — for whether the paragraph is justified)
