@@ -3007,6 +3007,38 @@ Editing in the PDF editor:
   (the browser kerned "r," — kerning isn't written), and the row with
   the link is stretched by a hair the page doesn't say (0.015em a
   space, under what tells a browser's justified row): half a point.
+- More letter-spaced print (Chromium, scratch `mkls3.mjs` → ls3.pdf:
+  a spaced title centred and a line at the right margin, a tight
+  heading (-0.03em), a spaced phrase inside a sentence, a spaced label
+  beside a value, a spaced line wrapped over three lines, white on a
+  dark band, a table's spaced heading cells, three spaced labels in a
+  row), ten replacements. Put right:
+  a spaced line of several words came in pieces ("A SPACED LINE" |
+  "THAT" | "IS"): the joining of the round before is a pass of its own
+  now, down the whole row (`justified`, before its pairs: any two
+  neighbours spaced alike, a gap under 0.6em and two spacings, one
+  ink), a word of two letters ("I S") counted as spaced by its one gap
+  and written "IS";
+  a spaced line alone at the right margin wasn't held by its right end
+  — it ends a spacing past its last letter to the browser that set it:
+  the lone-row rule and the count of lines ending where a line does
+  (`markAligned`'s `endOf`) reckon with that. "ISSUE SEVEN" →
+  "ISSUE SEVENTEEN" grew rightwards, narrowed, past the margin; a
+  spaced heading in a right-aligned cell is right-held too;
+  a heading cell's "UNIT COST", flush left, was "centred" — its middle
+  happened to be the page's and a title's: not a line in a table's
+  cell that starts at the cell's padding (1.5em from the rule) with
+  its middle 2pt and more off the cell's (`amid`'s `offCell`).
+  Three spaced labels side by side, 14pt apart, stay three; the tight
+  heading, the band and the phrase in the sentence were right. ls3's
+  round trip: 0 lines off. Only ls3's lines change among 33 files
+  compared under both builds; the jc / al / al-new / line-count
+  baselines and txt as they were.
+  Left: a label without a colon ("ORDER REF" → "ORDER REFERENCE", its
+  value 12pt on) is narrowed where the value could move along; a
+  phrase replaced across two lines of the wrapped spaced block leaves
+  its second line short ("QUITE LONG ENOUGH") over a long third;
+  "UNIT COST EACH" fills its cell to the rule.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

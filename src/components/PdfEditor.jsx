@@ -597,30 +597,38 @@ function justified(lines, runs) {
     const gaps = [];
     for (let k = 1; k < on.length; k++) if (one(on[k]) && one(on[k - 1])) gaps.push(on[k].x - on[k - 1].x1);
     gaps.sort((p, q) => p - q);
-    l.spaced = tc > 0.008 * l.size ? tc / l.size : gaps.length >= 2 && on.filter(r => (r.t || '').trim()).every(one) ? gaps[gaps.length >> 1] / l.size : 0;
+    l.spaced = tc > 0.008 * l.size ? tc / l.size : gaps.length >= (/^\S \S$/.test(l.str.trim()) ? 1 : 2) && on.filter(r => (r.t || '').trim()).every(one) ? gaps[gaps.length >> 1] / l.size : 0;
     return l.spaced;
   };
   const edges = out.filter(l => !l.angle && l.str.trim().split(/\s+/).length >= 3).map(l => [l.fontName, l.e, l.e + l.width, l.f]);
+  // (words of letter-spaced print — a heading, "ANNUAL REVIEW" at 0.3em,
+  // a spaced line of several: the gap between two is a space and two
+  // letter-spacings, over the 0.6em that joins words. Pieces, the second
+  // took a mark of its own — flush right — and grew leftwards over the
+  // first.)
+  for (let i = 0; i + 1 < out.length;) {
+    const a = out[i];
+    const b = out[i + 1];
+    const near = !a.angle && !b.angle && a.fontName === b.fontName && Math.abs(a.size - b.size) < a.size * 0.02 && Math.abs(a.f - b.f) < a.size * 0.1
+      && !!a.slant === !!b.slant && !a.just && !b.just && gapTo(a, b) > 0.6 * a.size
+      && (!a.ink || !b.ink || (Math.abs(a.ink[0] - b.ink[0]) + Math.abs(a.ink[1] - b.ink[1]) + Math.abs(a.ink[2] - b.ink[2]) < 12));
+    if (near && spacedOf(a) >= 0.1 && Math.abs(spacedOf(a) - spacedOf(b)) < 0.02 && gapTo(a, b) < (0.6 + 2 * spacedOf(a)) * a.size) {
+      // (a word of two letters comes as "I S")
+      const two = (t) => (/^\S \S$/.test(t.trim()) ? t.trim().replace(' ', '') : t);
+      out.splice(i, 2, { ...a, str: `${two(a.str)} ${two(b.str)}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0], spaced: a.spaced });
+    } else i++;
+  }
   const done = [];
   for (let i = 0; i < out.length; i++) {
     const a = out[i];
     const b = out[i + 1];
     const pair = b && !a.angle && !b.angle && a.fontName === b.fontName && Math.abs(a.size - b.size) < a.size * 0.02 && Math.abs(a.f - b.f) < a.size * 0.1
       && !!a.slant === !!b.slant && gapTo(a, b) > 0.6 * a.size && gapTo(a, b) < 12 * a.size;
-    const near = b && !a.angle && !b.angle && a.fontName === b.fontName && Math.abs(a.size - b.size) < a.size * 0.02 && Math.abs(a.f - b.f) < a.size * 0.1
-      && !!a.slant === !!b.slant && !a.just && !b.just && gapTo(a, b) > 0.6 * a.size;
     if (pair && oneRun(a, b)) {
       done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0], just: { words: a.width + b.width, gaps: 1, ...(gapTo(a, b) >= 2 * a.size ? { hard: true } : null) } });
       i++;
     } else if (pair && edges.some(([font, x0, x1, y]) => font === a.fontName && Math.abs(y - a.f) > 0.5 && Math.abs(y - a.f) < 3.2 * a.size && Math.abs(x0 - a.e) < 1 && Math.abs(x1 - (b.e + b.width)) < 1.5 && x1 - x0 > (a.width + b.width) * 1.02)) {
       done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0], just: { words: a.width + b.width, gaps: 1 } });
-      i++;
-    } else if (near && spacedOf(a) >= 0.1 && Math.abs(spacedOf(a) - spacedOf(b)) < 0.02 && gapTo(a, b) < (0.6 + 2 * spacedOf(a)) * a.size) {
-      // (two words of letter-spaced print — a heading, "ANNUAL REVIEW" at
-      // 0.3em: the gap between them is a space and two letter-spacings,
-      // over the 0.6em that joins words. Two pieces, the second took a
-      // mark of its own — flush right — and grew leftwards over the first.)
-      done.push({ ...a, str: `${a.str} ${b.str}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0] });
       i++;
     } else if (pair && sameLine(a, b)) {
       // (two words with the editor's mark and no column's edges to be told
@@ -976,10 +984,12 @@ function markAligned(items, pageMid, walls = []) {
     // were 1.5pt off them all and "flush right")
     const midOf = (q) => q.pdf.x + (q.pdf.width + (q.letter ? q.letter * q.pdf.size : 0)) / 2;
     const mid = midOf(a);
+    const endOf = (q) => q.pdf.x + q.pdf.width + (q.letter ? q.letter * q.pdf.size : 0);
     lines.forEach((b) => {
       if (b === a) return;
       const sameL = Math.abs(b.pdf.x - a.pdf.x) < 0.75;
-      const sameR = Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75;
+      // (a letter-spaced line ends a spacing past its last letter)
+      const sameR = Math.abs(endOf(b) - endOf(a)) < 0.75;
       if (sameL) lefts++;
       if (sameR) rights++;
       // (a line of its own width, start to end: it says nothing of which
@@ -1021,7 +1031,18 @@ function markAligned(items, pageMid, walls = []) {
     // other share both ends and a middle too)
     const tw = pageMid !== undefined && Math.abs(mid - pageMid) < 1 ? 2 * twins : 0;
     const amid = mids >= 2 && mids > lefts + rights - tw && lefts + rights - tw <= 1 && (near || mids >= 3 || (pageMid !== undefined && Math.abs(mid - pageMid) < 1));
-    if (amid) a.align = 'center';
+    // (not a line in a table's cell — an upright rule each side — that
+    // starts at the cell's padding and whose middle isn't the cell's: a
+    // heading cell's "UNIT COST", flush left, happened to have the page's
+    // middle and a title's; made longer it grew both ways, small)
+    const offCell = () => {
+      if (!walls.length) return false;
+      const cross = walls.filter(wl => wl.y0 < a.pdf.y + em * 0.5 && wl.y1 > a.pdf.y);
+      const left = Math.max(-Infinity, ...cross.filter(wl => wl.x < a.pdf.x + 0.5).map(wl => wl.x));
+      const right = Math.min(Infinity, ...cross.filter(wl => wl.x > a.pdf.x + a.pdf.width - 0.5).map(wl => wl.x));
+      return Number.isFinite(left) && Number.isFinite(right) && Math.abs((left + right) / 2 - mid) > 2 && a.pdf.x - left < 1.5 * em;
+    };
+    if (amid && !offCell()) a.align = 'center';
     // (words whose right end one other line shares, starting about where
     // two and more lines start — a margin a padding's width off theirs:
     // one chance meeting. "Plain left" in a band at the left margin ended
@@ -1183,7 +1204,9 @@ function markAligned(items, pageMid, walls = []) {
         if (a.str.trim().split(/\s+/).length >= 6 || a.pdf.x < pageMid) return;
         const margin = Math.min(...lines.map(b => b.pdf.x));
         if (lines.filter(b => Math.abs(b.pdf.x - margin) < 1).length < 3) return;
-        if (Math.abs(2 * pageMid - (a.pdf.x + a.pdf.width) - margin) > 1.5) return;
+        // (a letter-spaced line ends a spacing past its last letter, to
+        // the browser that set it flush right)
+        if (Math.abs(2 * pageMid - (a.pdf.x + a.pdf.width + (a.letter ? a.letter * a.pdf.size : 0)) - margin) > 1.5) return;
         a.align = 'right';
         return;
       }
