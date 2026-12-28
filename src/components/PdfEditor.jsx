@@ -4837,6 +4837,12 @@ export default function PdfEditor({ active }) {
         // past its own lines, where it had room to go on a second line)
         const col = columnOf(q) + 0.05 * q.pdf.size - q.pdf.x - tail;
         const soft = next || wall !== null || Number.isFinite(beside) ? Math.min(hard, col) : Math.min(hard, edge - 0.5 * q.pdf.size - q.pdf.x - tail, col);
+        // (a justified line alone on its row ends where the page set it —
+        // a line beside a floated picture, shorter than the paragraph's
+        // lines under the picture: with nothing level with it to its right
+        // it had "room" to the paragraph's edge, and given a word ran on
+        // under the picture's caption, longer than the lines over it)
+        if (q.just && !q.just.hard && last === q && !tail) return { soft: Math.min(soft, q.pdf.width + 0.05 * q.pdf.size), hard, tail };
         return { soft, hard, tail };
       };
       // A row of several pieces (a sentence's plain words, its bold ones,
@@ -6568,16 +6574,41 @@ export default function PdfEditor({ active }) {
   // words and its bold ones, a table's label and its value): each piece
   // holding part of it is marked, and it's replaced across them
   const rowSpans = [];
+  // (a row less its raised marks — a footnote's number after a sentence:
+  // "…in three places.¹ The repairs were…" is found by "three places. The
+  // repairs", the mark staying where it is)
+  const unmarked = (row) => {
+    const mark = (q, k) => k > 0 && /^[\d*†‡§]{1,3}$/.test(String(q.str || '').trim()) && q.pdf.size < 0.85 * row.items[k - 1].pdf.size && q.pdf.y - row.items[k - 1].pdf.y > 0.1 * row.items[k - 1].pdf.size;
+    if (!row.items.some(mark)) return null;
+    const items = [];
+    const seps = [];
+    let gap = '';
+    row.items.forEach((q, k) => {
+      if (k) gap = gap || row.seps[k - 1];
+      if (mark(q, k)) return;
+      if (items.length) seps.push(gap);
+      items.push(q);
+      gap = '';
+    });
+    return items.length > 1 ? { ...row, items, seps } : null;
+  };
+  const rowHits = (row0, seen, o) => {
+    let row = row0;
+    const ask = (r, tag) => {
+      const parts = r.items.map(textOf);
+      const key = tag + parts.join('\u0001');
+      let hits = seen.get(key);
+      if (hits === undefined) { hits = alongHits(parts, findKey, o(r), r.seps); seen.set(key, hits); }
+      return hits;
+    };
+    let hits = ask(row, '');
+    if (!hits.length) { const bare = unmarked(row0); if (bare) { row = bare; hits = ask(bare, '\u0002'); } }
+    return { row, hits };
+  };
   if (findKey.trim()) {
     const seen = asked.current.rows || (asked.current.rows = new Map());
-    doc.pages.forEach(p => rowsOf(p.items).forEach((row) => {
-      const parts = row.items.map(textOf);
-      const key = parts.join('\u0001');
-      let hits = seen.get(key);
-      if (hits === undefined) {
-        hits = alongHits(parts, findKey, { ocr: row.items.some(ocrRead), whole: wholeWords }, row.seps);
-        seen.set(key, hits);
-      }
+    doc.pages.forEach(p => rowsOf(p.items).forEach((row0) => {
+      const { row, hits } = rowHits(row0, seen, r => ({ ocr: r.items.some(ocrRead), whole: wholeWords }));
       if (!hits.length) return;
       rowSpans.push({ ...row, hits: hits.length });
       found += hits.length;
@@ -6637,14 +6668,8 @@ export default function PdfEditor({ active }) {
         }
         if (hit) { matches.add(item.id); heads.add(item.id); found += hit; }
       });
-      rowsOf(p.items).forEach((row) => {
-        const parts = row.items.map(textOf);
-        const key = parts.join('\u0001');
-        let hits = seenRows.get(key);
-        if (hits === undefined) {
-          hits = alongHits(parts, findKey, { ocr: row.items.some(ocrRead), whole: wholeWords, loose: true }, row.seps);
-          seenRows.set(key, hits);
-        }
+      rowsOf(p.items).forEach((row0) => {
+        const { row, hits } = rowHits(row0, seenRows, r => ({ ocr: r.items.some(ocrRead), whole: wholeWords, loose: true }));
         if (!hits.length) return;
         rowSpans.push({ ...row, hits: hits.length });
         found += hits.length;

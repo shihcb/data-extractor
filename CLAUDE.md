@@ -3206,6 +3206,35 @@ Editing in the PDF editor:
   saved. ins.pdf and gl.pdf's index: screen and save alike (the added
   dots half a point high on screen). A dashed rule right across a page
   (receipt, form2, gov) is no line's leader: nothing covered or added.
+- An article printed from a web page (Chromium, scratch `mkart.mjs` →
+  art.pdf: a header of the paper's name and the page's address, a
+  kicker, a 22pt headline on two lines, an italic standfirst, a byline
+  row, a picture floated right with its caption, justified hyphenated
+  paragraphs with raised footnote marks and a link, a pull quote with
+  its source, tags in pills, footnotes), ten replacements: the headline
+  re-breaks, the byline, caption, source, link, tags and footnotes take
+  their words ("Flooding" → "Flood defences" in the headline's small
+  letters too). Read back, found and round-tripped. Put right:
+  a phrase that runs over a raised mark — "…in three places.¹ The
+  repairs were…", looked for as "three places. The repairs" — wasn't
+  found: a row is tried again less its raised marks (`unmarked`,
+  `rowHits`, in the rows' pass and the close one: a figure or sign of
+  three characters at most, smaller and raised after another piece),
+  found, and replaced over its words with the mark left where it
+  stands;
+  a justified line beside the floated picture, given a word, ran on
+  25pt past the lines over it, under the picture's caption (nothing
+  level with it to its right: its "room" was the paragraph's edge) —
+  and kept that on the way back. A justified line alone on its row has
+  its room to its own end (`roomFor`'s soft room): it's narrowed as the
+  lines over it are. art.pdf's round trip: 15 lines off, other breaks
+  (its last paragraph comes back on three lines for four).
+  rb 19, swaps, chrome2 6, chrome4 16, news 3, contract 4, the ls
+  files as they were.
+  Left: the two lines beside the picture are narrowed where the
+  paragraph could re-break (no line free under it; a row ending in a
+  footnote mark keeps its words); a tag's longer words are set tiny
+  inside its pill.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
