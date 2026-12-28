@@ -2956,6 +2956,23 @@ Editing in the PDF editor:
   baseline; first saves of rent / pr / contract looked at.
   Left (LS3): the heading "ANNUAL REVIEW" at 0.3em is two pieces (the
   gap between its words is over 0.6em), the second marked flush right.
+- `shareOut`, checked on the letter-spaced page (ls2.pdf). Screen
+  against save in numbers (dj.mjs): the row's pieces agree to a point
+  and a half. Same-width swaps showed each piece after a rewritten one
+  standing a letter-spacing further on (0.55pt a piece, 1.65 at the
+  row's end): in the PDF's own font a letter-spaced piece is reckoned
+  with a `Tc` after its last letter too, and the page's pieces, as
+  read, end at their last letter — the save's `written` width of such
+  a piece is less that one `Tc` (not for a piece spread to its share:
+  that one is as wide as its share). The pieces after a changed one
+  stay where they were now. Left: inside a rewritten letter-spaced
+  justified piece its words move up to 1.2pt (ls2's swaps: 2–5 words
+  "moved", so they aren't in swaps.sh); invite.pdf's swap of a word in
+  spaced capitals moves 47 of 78 words by kw.py's count — it did
+  before these rounds too: look at what moves.
+  ls2's first save looked at: rows flush, the letter-spacing kept,
+  the two rows that took most words narrowed to 80% (no line free
+  under the paragraph).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

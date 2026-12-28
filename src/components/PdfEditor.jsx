@@ -3999,7 +3999,13 @@ export default function PdfEditor({ active }) {
           newWidth *= fit.squeeze;
           runs.forEach((r) => { r.along *= fit.squeeze; });
         }
-        if (pass === 0) written.set(raw.id, newWidth);
+        // (a letter-spaced piece in the PDF's own font is reckoned with a
+        // letter-spacing after its last letter; the page's pieces, as read,
+        // end at their last letter: by its own width each piece after a
+        // rewritten one stood that much further on — half a point a piece
+        // along a letter-spaced row)
+        // (not a piece spread to its share: that one is as wide as its share)
+        if (pass === 0) written.set(raw.id, newWidth - (original && track > 0 && newWidth > track && !(justTo && Math.abs(newWidth - justTo) < 0.05) ? track : 0));
         // (its drawn underline: painted over where it was; a new one goes
         // under the words as they are now)
         const ruleOver = (r) => page.drawRectangle({ x: r.x0 - 0.4, y: r.y - r.h / 2 - 0.4, width: r.x1 - r.x0 + 0.8, height: r.h + 0.8, color: color(edit.bg), borderWidth: 0 });
