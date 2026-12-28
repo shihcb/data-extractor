@@ -3108,6 +3108,31 @@ Editing in the PDF editor:
   unit a piece of its own, in place).
   Original files read as before (33 files' lines, the jc / al / al-new
   / line-count baselines, txt); chrome4's round trip 16 lines off (20).
+- Second saves read back (scratch `sv2.sh <file> <word> <swapped>`
+  inside srv.sh: swap, save, swap back, save — the second save's lines
+  against the original's by sv.py): contract, judg, chrome2, rl9, news,
+  inv2 line for line. The letter-spaced pages showed three things, put
+  right:
+  a short word of a spaced line this editor wrote comes from pdf.js a
+  letter at a time — "A SPACED LINE THAT I S", written again so: a
+  word of two or three letters that is a run of its own with a
+  character spacing is read whole (`linesOf`, by the run's words);
+  two letters "A T" beside a spaced piece are one word, spaced as it
+  is, when that piece is in this editor's copy of their font too
+  (the open's mate rule: `faceOf`) — invite.pdf's "AT" lost its
+  spacing once "TWO" beside it had been changed and saved;
+  ls2.pdf's "ANNUAL REVIEW" was two pieces again after two saves:
+  pdf.js counts the letter-spacing after a run's last letter in its
+  width, so the written "ANNUAL" read a spacing longer and the gap to
+  "REVIEW" came under the 0.6em the spaced-chain pass started from
+  (it starts from 0.15em now), and a written line's width is less
+  that trailing spacing (`itemsOf`, by its last word's measure) — a
+  spaced line read a spacing longer after each save.
+  What's left on spaced lines is kerning: Chromium kerned "PA", "AT"
+  in ls3's capitals, and rewritten unkerned the line ends 1.8pt on
+  (invite 1.6). The subset fonts a browser writes carry no kerning
+  table to take it from.
+  Original files read as before (33 files' lines, the baselines).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

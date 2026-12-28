@@ -366,6 +366,19 @@ function linesOf(content, inks, runs, walls) {
     if (!item0.str || item0.dir === 'ttb') return;
     const item = { ...item0 };
     item.str = unspaced(printable(respaced(item)));
+    // (a short word of a letter-spaced line this editor wrote — a run of
+    // its own with a character spacing — comes from pdf.js a letter at a
+    // time: "A SPACED LINE THAT I S" for "…IS", and written again so)
+    if (runs && /(^| )\S \S( |$)/.test(item.str)) {
+      const [, , , , e0, f0] = item.transform;
+      runs.filter(q => q.tc > 0 && Math.abs(q.y - f0) < 0.5 && q.x > e0 - 0.5 && q.x < e0 + (item.width || 0) + 0.5).forEach((q) => {
+        const w = (q.t || '').trim();
+        if (/\s/.test(w) || [...w].length < 2 || [...w].length > 3) return;
+        const apart = [...w].join(' ');
+        const at = ` ${item.str} `.indexOf(` ${apart} `);
+        if (at >= 0 && !` ${item.str} `.includes(` ${w} `)) item.str = `${` ${item.str} `.slice(0, at + 1)}${w}${` ${item.str} `.slice(at + 1 + apart.length)}`.trim();
+      });
+    }
     // (two spaces in a row — a note's "3  The fee…" — come as one: read
     // back from the page's run when the line is that one run, its spaces
     // as they are (no word spacing). Written again with one, the words
@@ -614,7 +627,7 @@ function justified(lines, runs, walls) {
     const a = out[i];
     const b = out[i + 1];
     const near = !a.angle && !b.angle && a.fontName === b.fontName && Math.abs(a.size - b.size) < a.size * 0.02 && Math.abs(a.f - b.f) < a.size * 0.1
-      && !!a.slant === !!b.slant && !a.just && !b.just && gapTo(a, b) > 0.6 * a.size
+      && !!a.slant === !!b.slant && !a.just && !b.just && gapTo(a, b) > 0.15 * a.size
       && (!a.ink || !b.ink || (Math.abs(a.ink[0] - b.ink[0]) + Math.abs(a.ink[1] - b.ink[1]) + Math.abs(a.ink[2] - b.ink[2]) < 12));
     // (not over a table's upright rule: two heading cells' spaced words,
     // one made longer up to the rule and saved, were one line on the next
@@ -713,6 +726,11 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
           // 10pt wide for 37: the name after it no longer ran on from it)
           const real = last.x + ((ctx.measureText(word).width / 100) * size + (last.tc || 0) * Math.max(0, [...word].length - 1)) * (last.h || 1) - e;
           if (real > width * 1.02 && (real < width * 1.3 || word === item.str.trim())) width = real;
+          // (pdf.js counts the letter-spacing after a run's last letter in
+          // its width; the page's own lines, as read, end at their last
+          // letter: a spaced line came back a spacing longer each save)
+          const tail = (last.tc || 0) * (last.h || 1);
+          if (tail > 0 && width - real > 0.5 * tail && width - real < 1.5 * tail) width = real;
         }
         // (and its space: the font has none — as far as from one word's
         // end, as the browser measures the word, to where the next starts
@@ -3110,7 +3128,9 @@ export default function PdfEditor({ active }) {
         // their baseline they're one word, spaced as it is)
         items.forEach((it) => {
           if (!it.pdf || it.pdf.angle || it.letter || !/^\S \S$/.test(it.str || '')) return;
-          const mate = items.find(o => o !== it && o.pdf && o.letter >= 0.1 && o.fontKey === it.fontKey && Math.abs(o.pdf.size - it.pdf.size) < 0.02 * it.pdf.size && Math.abs(o.pdf.y - it.pdf.y) < 0.5);
+          const faceOf = (q) => String(fonts?.[q.fontKey]?.name || q.fontKey).replace(/^[A-Z]{6}\+/, '').replace(/-\d{3,}$/, '');
+          // (or in this editor's copy of their font: the piece beside "A T" changed and saved)
+          const mate = items.find(o => o !== it && o.pdf && o.letter >= 0.1 && (o.fontKey === it.fontKey || faceOf(o) === faceOf(it)) && Math.abs(o.pdf.size - it.pdf.size) < 0.02 * it.pdf.size && Math.abs(o.pdf.y - it.pdf.y) < 0.5);
           if (!mate || it.pdf.width > (1.4 + 2 * mate.letter) * it.pdf.size) return;
           it.str = it.str.replace(' ', '');
           it.letter = mate.letter;
