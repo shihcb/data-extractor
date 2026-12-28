@@ -3290,6 +3290,20 @@ Editing in the PDF editor:
   over a value set a letter a box ("sort code 60 16 13"); "heating
   capacity 8.4 kw" where "(A7/W35)" stands between; bill.pdf's rate 7pt
   under its row.
+- A label and its value replaced together by another number of words
+  (`replaceAlong`'s `kinds`): where the phrase's pieces are words in
+  some and figures in others — a table row's cells, a label and its
+  amount — and the new words come as runs of words and of figures in
+  the same order, each run goes where its kind stood (a run over
+  several pieces shared among them by their words). They all went into
+  the first piece: ds.pdf's "Coefficient of performance 4.62" →
+  "Seasonal coefficient of performance 5.10" had "5.10" in the label's
+  cell and the value's left empty. Now "Seasonal coefficient of" /
+  "performance" and "5.10" in its place; p60.pdf's "Total for the tax
+  year" + "43,000.00" in its box; quote.pdf's "Managed hosting,
+  twenty-four months" + "24" + "21.00"; "replace" takes it in one step
+  and one undo. A piece holding both (a code: "SK 204") or a phrase of
+  words only goes as before. fn.mjs: 49.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

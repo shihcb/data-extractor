@@ -511,10 +511,41 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
       return { parts: out, from: i, to: j };
     }
   }
+  // Words and figures in pieces of their own — a label and its value, a
+  // table row's cells ("Coefficient of" / "performance" + "4.62") — and
+  // not as many new words: the new figures go where the old ones stood
+  // and the new words where the words did, when they come in the same
+  // order (runs of words and of figures, piece group by piece group).
+  // All in the first piece, "5.10" stood in the label's cell and the
+  // value's was left empty.
+  let kinds = null;
+  if (!shared && !split && j > i) {
+    const fig = (w) => /^[^\p{L}]*\d[^\p{L}]*$/u.test(w);
+    const kindOf = (ws) => (ws.length && ws.every(fig) ? 'f' : ws.length && !ws.some(fig) ? 'w' : '');
+    const olds = [];
+    for (let k = i; k <= j; k++) olds.push(kindOf(words(joined.slice(Math.max(s, starts[k]), Math.min(e, starts[k] + parts[k].length)))));
+    const groups = [];
+    olds.forEach((kind, n) => { const g = groups[groups.length - 1]; if (g && g.kind === kind) g.at.push(n); else groups.push({ kind, at: [n] }); });
+    const runs = [];
+    put.forEach((w) => { const kind = fig(w) ? 'f' : 'w'; const r = runs[runs.length - 1]; if (r && r.kind === kind) r.words.push(w); else runs.push({ kind, words: [w] }); });
+    if (olds.every(Boolean) && groups.length > 1 && groups.length === runs.length && groups.every((g, n) => g.kind === runs[n].kind)) {
+      kinds = olds.map(() => '');
+      groups.forEach((g, n) => {
+        const ws = runs[n].words.slice();
+        const total = g.at.reduce((sum, at) => sum + counts[at], 0);
+        let left = total;
+        g.at.forEach((at, m) => {
+          const take = m === g.at.length - 1 ? ws.length : Math.min(ws.length - (g.at.length - 1 - m), Math.max(1, Math.round(ws.length * counts[at] / left)));
+          left -= counts[at];
+          kinds[at] = ws.splice(0, Math.max(0, take)).join(' ');
+        });
+      });
+    }
+  }
   for (let k = i; k <= j; k++) {
     const head = k === i ? parts[k].slice(0, s - starts[k]) : '';
     const tail = k === j ? parts[k].slice(e - starts[k]) : '';
-    const mid = shared ? put.splice(0, counts[k - i]).join(' ') : split ? (k === i ? put.slice(0, split).join(' ') : k === lower ? put.slice(split).join(' ') : '') : k === i ? put.join(' ') : '';
+    const mid = kinds ? kinds[k - i] : shared ? put.splice(0, counts[k - i]).join(' ') : split ? (k === i ? put.slice(0, split).join(' ') : k === lower ? put.slice(split).join(' ') : '') : k === i ? put.join(' ') : '';
     // (a piece that starts right where the one before ends — the O of
     // "H2O" — keeps the space its own words began with: there's none
     // between the pieces, and "CO2" met the "and" after it)
@@ -525,7 +556,7 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
   // (all of it in the first piece: the full stop or comma the last piece is
   // left starting with goes after it — a space apart from it on the page,
   // "1st March." → "2nd April" read "2nd April .")
-  if (!shared && !split && j > i && seps?.[j - 1] !== '') {
+  if (!shared && !split && !kinds && j > i && seps?.[j - 1] !== '') {
     const m = /^[.,;:!?)\]%»”’]+/.exec(out[j]);
     if (m && out[i].trim()) {
       out[i] += m[0];
