@@ -550,7 +550,12 @@ export function removeText(lib, page, boxes) {
     let free = f.b.gaps || 0;
     for (const [lo, hi] of spans) {
       if (lo > reach) {
-        if (reach > 0 && free > 0 && lo - reach <= 1.6 * f.b.size) free--;
+        // (nor the letter-spacing between letters the page set one by one —
+        // `letter`, in ems: a spaced heading's twelve letters left 3em of
+        // "gaps", and every changed spaced line got a patch it didn't need)
+        const spacing = (f.b.letter || 0) * f.b.size;
+        if (reach > 0 && spacing > 0 && lo - reach <= spacing * 1.3 + 0.3) { /* letter-spacing */ }
+        else if (reach > 0 && free > 0 && lo - reach <= 1.6 * f.b.size + 2 * spacing) free--;
         else gap += lo - reach;
       }
       reach = Math.max(reach, hi);

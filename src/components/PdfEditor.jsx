@@ -514,7 +514,7 @@ function linesOf(content, inks, runs, walls) {
     delete right.just;
     return [left, ...cells(right)];
   };
-  return justified(lines.flatMap(cells), runs);
+  return justified(lines.flatMap(cells), runs, walls);
 }
 
 // A justified line set word by word (Chromium's narrow columns: every
@@ -523,7 +523,7 @@ function linesOf(content, inks, runs, walls) {
 // gaps between them all the same (within an eighth) and under 2em, are one
 // line. A column's gutter is another width than the spaces either side of
 // it, and parts the lines there. Two words alone tell nothing, and stay.
-function justified(lines, runs) {
+function justified(lines, runs, walls) {
   const out = [];
   let run = [];
   const gapTo = (a, b) => b.e - (a.e + a.width);
@@ -612,7 +612,11 @@ function justified(lines, runs) {
     const near = !a.angle && !b.angle && a.fontName === b.fontName && Math.abs(a.size - b.size) < a.size * 0.02 && Math.abs(a.f - b.f) < a.size * 0.1
       && !!a.slant === !!b.slant && !a.just && !b.just && gapTo(a, b) > 0.6 * a.size
       && (!a.ink || !b.ink || (Math.abs(a.ink[0] - b.ink[0]) + Math.abs(a.ink[1] - b.ink[1]) + Math.abs(a.ink[2] - b.ink[2]) < 12));
-    if (near && spacedOf(a) >= 0.1 && Math.abs(spacedOf(a) - spacedOf(b)) < 0.02 && gapTo(a, b) < (0.6 + 2 * spacedOf(a)) * a.size) {
+    // (not over a table's upright rule: two heading cells' spaced words,
+    // one made longer up to the rule and saved, were one line on the next
+    // open)
+    const walled = !!walls?.length && walls.some(wl => wl.x > a.e + a.width - 0.5 && wl.x < b.e + 0.5 && wl.y0 < a.f + a.size * 0.5 && wl.y1 > a.f);
+    if (near && !walled && spacedOf(a) >= 0.1 && Math.abs(spacedOf(a) - spacedOf(b)) < 0.02 && gapTo(a, b) < (0.6 + 2 * spacedOf(a)) * a.size) {
       // (a word of two letters comes as "I S")
       const two = (t) => (/^\S \S$/.test(t.trim()) ? t.trim().replace(' ', '') : t);
       out.splice(i, 2, { ...a, str: `${two(a.str)} ${two(b.str)}`, width: b.e + b.width - a.e, pad: [a.pad?.[0] || 0, b.pad?.[1] || 0], spaced: a.spaced });
@@ -2928,7 +2932,11 @@ export default function PdfEditor({ active }) {
             // (or by the page's own character spacing — `Tc` on the run the
             // line starts in: this editor's lines, saved with theirs)
             const tc = on.find(r => (r.t || '').trim())?.tc;
-            if (tc > 0.008 * it.pdf.size && tc < 0.6 * it.pdf.size && !it.tracked) { it.letter = tc / it.pdf.size; return; }
+            // (the page's own figure goes before "its letters stand apart"
+            // — `tracked`, a line pdf.js gave a letter at a time: a spaced
+            // heading this editor saved came back without its spacing,
+            // and on the next change was spaced by guess)
+            if (tc > 0.008 * it.pdf.size && tc < 0.6 * it.pdf.size) { it.letter = tc / it.pdf.size; delete it.tracked; return; }
             // (a short word — "AT TWO", "O'CLOCK" on an invitation's second
             // line — by two gaps, when all of it is set letter by letter)
             const short = it.str.length < 8 && on.filter(r => (r.t || '').trim()).every(one);
@@ -3836,7 +3844,7 @@ export default function PdfEditor({ active }) {
       // (with the standard fonts' widths, which files using them leave out)
       const textLib = { ...lib, standardFonts: await import('@pdf-lib/standard-fonts').catch(() => null) };
       doc.pages.forEach((p) => {
-        const boxes = p.items.filter(item => (edits[item.id] || pushes.has(item.id)) && !item.picture && !item.added && !item.scan && !item.annot).map(item => ({ id: item.id, ...item.pdf, ...item.run, gaps: (String(item.str || '').trim().match(/\s+/g) || []).length }));
+        const boxes = p.items.filter(item => (edits[item.id] || pushes.has(item.id)) && !item.picture && !item.added && !item.scan && !item.annot).map(item => ({ id: item.id, ...item.pdf, ...item.run, letter: item.letter || 0, gaps: (String(item.str || '').trim().match(/\s+/g) || []).length }));
         if (!boxes.length) return;
         try {
           removeText(textLib, pdf.getPage(p.num - 1), boxes).forEach(id => gone.add(id));
@@ -4764,7 +4772,7 @@ export default function PdfEditor({ active }) {
         // as one sentence with it when the saved file was opened again —
         // closer than words that run on — and the columns' words were
         // mixed on the next change)
-        const hard1 = Math.min(next ? next.pdf.x - 1 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - 0.25 * q.pdf.size, beside - 0.5 * q.pdf.size) - q.pdf.x - tail;
+        const hard1 = Math.min(next ? next.pdf.x - 1 * q.pdf.size : sheet - 0.5 * q.pdf.size, wall === null ? Infinity : wall - (0.25 + (q.letter || 0)) * q.pdf.size, beside - 0.5 * q.pdf.size) - q.pdf.x - tail;
         // (nor past the dark ground its words stand on: a tag's white
         // words ran on over the pale picture beside it)
         const ground = groundOf(last, edits[last.id] || edits[q.id]);

@@ -3039,6 +3039,30 @@ Editing in the PDF editor:
   phrase replaced across two lines of the wrapped spaced block leaves
   its second line short ("QUITE LONG ENOUGH") over a long third;
   "UNIT COST EACH" fills its cell to the rule.
+- ls3.pdf, the rest. Screen against save: alike. Find over the spaced
+  lines (a phrase down two of the wrapped block's lines, a heading
+  cell): found. What the saved file showed when opened again, put
+  right:
+  two heading cells' spaced words were one line — "UNIT COST EACH",
+  made longer up to the rule, and "TOTAL NOW DUE" beside it: the
+  spaced-chain pass doesn't join over a table's upright rule
+  (`justified` takes the page's `walls`), and a spaced line's room
+  stops a letter-spacing further from a rule (`roomFor`'s `hard`);
+  a spaced line this editor saved lost its spacing on the next open —
+  pdf.js gives such a run a letter at a time, so it was `tracked`
+  (spaced by guess to its old width), and that went before the run's
+  own `Tc`: the page's figure wins (`letter` set, `tracked` dropped).
+  "ISSUE SEVEN" → "SEVENTEEN" → back is at 286.8–378.5 again, spaced
+  0.25em as it was;
+  every changed spaced line got a cover it didn't need: the blanks
+  between letters set one by one — the letter-spacing — were counted
+  as words left behind (`removeText`'s boxes carry `letter`: a blank
+  up to 1.3 spacings is none, and a space may be two spacings wider).
+  No patch now on ls3's, ls2's and invite.pdf's changed lines; no old
+  word left (gaps.py) there or on inv / chrome4 / rl9 / gov.
+  The tools: cmpx.py can't take ss-<name>.png of an A5 page — paste
+  the screen (scaled to the save's width) beside `pdftoppm -r 150` of
+  the save with PIL instead.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
