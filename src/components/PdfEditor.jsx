@@ -2973,6 +2973,12 @@ export default function PdfEditor({ active }) {
             items.forEach((it) => {
               if (it.just || !ok(it) || wordsOf(it) < 3) return;
               const narrowed = it.hscale >= 0.745 && it.hscale < 0.99 && ours(it);
+              // (a narrowed line in the PDF's own font as this editor wrote
+              // it carries the editor's mark when it was justified — told
+              // above; with none, it wasn't: a paragraph's last line made
+              // longer, narrowed to the column's edge, came back spread
+              // right across it)
+              if (narrowed && /-\d{3,}$/.test(fonts?.[it.fontKey]?.name || '')) return;
               const em = it.pdf.size;
               const end = it.pdf.x + it.pdf.width;
               const near = items.filter(o => o !== it && ok(o) && wordsOf(o) >= 3 && face(o) === face(it) && Math.abs(o.pdf.y - it.pdf.y) > 0.5 && Math.abs(o.pdf.y - it.pdf.y) < 3.2 * em
@@ -6422,7 +6428,9 @@ export default function PdfEditor({ active }) {
     // many dots as fill its old width — the amount stays where it is.
     doc.pages.forEach((p) => p.items.forEach((q) => {
       const e = next[q.id];
-      const lead = /^(.*?)\s?([.…·_-])\2{5,}\s*$/.exec(q.str || '');
+      // (the space before the dots is the line's own: "Date: ......" came
+      // back "Date:......")
+      const lead = /^(.*?)(\s?)([.…·_-])\3{5,}\s*$/.exec(q.str || '');
       if (!lead || !lead[1] || e?.style || !q.pdf || q.pdf.angle) return;
       // (or the amount after it made longer or shorter: the dots give way)
       const after = p.items.find(o => o !== q && o.pdf && !o.pdf.angle && o.align === 'right' && Math.abs(o.pdf.y - q.pdf.y) <= 0.5 && Math.abs(o.pdf.x - q.pdf.x - q.pdf.width) < 0.6 * q.pdf.size);
@@ -6434,12 +6442,12 @@ export default function PdfEditor({ active }) {
       if (!words) return;
       try {
         const unit = q.pdf.width / natural(q, q.str);
-        const dot = natural(q, lead[2].repeat(20)) / 20;
+        const dot = natural(q, lead[3].repeat(20)) / 20;
         const give = longer ? natural(after, ae.text) * (after.pdf.width / natural(after, after.str)) - after.pdf.width : 0;
         // (a dot that's all but there counts: a line saved once and changed
         // back came a dot short of its time)
-        const n = Math.max(3, Math.floor(((q.pdf.width - give) / unit - natural(q, words)) / dot + 0.2));
-        const text = !longer && words === lead[1].trimEnd() ? q.str : words + lead[2].repeat(n);
+        const n = Math.max(3, Math.floor(((q.pdf.width - give) / unit - natural(q, words + lead[2])) / dot + 0.2));
+        const text = !longer && words === lead[1].trimEnd() ? q.str : words + lead[2] + lead[3].repeat(n);
         if (text !== text0) putText(next, q, text);
       } catch { /* (as typed) */ }
     }));

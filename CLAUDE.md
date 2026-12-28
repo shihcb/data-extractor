@@ -2711,6 +2711,24 @@ Editing in the PDF editor:
   short after the round trip — the bold run can't come back up a row
   (PX); contract.pdf's clause 3.1: its last line comes back spread
   flush; rent.pdf's signature line loses the spaces round its dots.
+- contract.pdf's clause 3.1, put right: its last line, made longer
+  and narrowed to the column's edge by the first save, was read back
+  as justified ("a narrowed line ending where a justified one does":
+  the saved column's rule) and came back spread right across the
+  column. A narrowed line in the PDF's own font as this editor wrote it
+  (named …-1234) carries the editor's mark when it was justified; with
+  none, that rule leaves it alone. word3's and chrome2's saved columns
+  as before (2, 6), rl4 0.
+  rent.pdf's signature line, put right: a line's leader made up again
+  keeps the space before its dots (`reflow`'s first leader pass:
+  "Date: ......" came back "Date:......"). Left: of a line's two
+  leaders only the last is made up (the first save shortens "Date:"'s
+  dots; changed back, the first leader takes the room and "Date:"
+  stays a word's width to the right).
+  Seen in word3.pdf's round trip (rtl/word3.png), left: the two
+  columns' paragraphs' last lines ("…Part 1 ends here.") come back
+  spread flush; the underlined "O. Carter" has its rule from mid-word
+  to past its end.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
