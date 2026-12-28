@@ -2837,6 +2837,26 @@ Editing in the PDF editor:
   whole row evenly spaced — but for a heading of a word or two before
   them ("3.  Audit.": a tab's width in it), which stays as it stands
   (`rigid`). rent.pdf's first row after "the" → "the very": even, flush.
+- By hand on a justified row of pieces (judg.pdf's "The Defendant
+  relies on", rent.pdf's first piece: typed longer, Enter, undo): the
+  row is fitted as one, and undone it's as it was but for the
+  selection. Nothing to put right.
+  Round trips looked at: rl4 right; chrome2.pdf's first two columns'
+  last lines ("difficult to fit in the", "people who all live in the":
+  a column's foot, the sentence going on at the next column's top) came
+  back ragged where the page has them justified. After the first save
+  each has a line the wrap added under it; changed back, that line
+  gives its words up, and the foot was "its paragraph's last line now"
+  (`lastNow`): not spread. A last line ends a sentence: a line whose
+  words break off stays spread; and it's judged piece by piece — the
+  lines of three columns on one baseline are one row to `flowsOf`, and
+  the third column's "that to say." spoke for all three. word3.pdf's
+  real last lines stay ragged.
+  Left in news.pdf (rtl/news.png): the paragraph beside the drop
+  capital comes back with its third row spread wide ("the front will
+  stay open throughout, though the") and "car park at the east" left
+  on the row under it, which starts further left (under the capital):
+  the row doesn't take words up from it (it sent them down all right).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

@@ -4184,7 +4184,16 @@ export default function PdfEditor({ active }) {
     doc.pages.forEach((p) => {
       if (!p.items.some(gone)) return;
       flowsOf(p.items).forEach((row) => {
-        if (row.under && row.under.items.every(gone) && !row.items.every(gone)) row.items.forEach(q => out.add(q.id));
+        if (!(row.under && row.under.items.every(gone) && !row.items.every(gone))) return;
+        // (a line that ends a sentence: one whose words break off — a
+        // column's foot, the sentence going on at the next column's top —
+        // is no paragraph's last line, and stays spread as it was)
+        // (piece by piece: the lines of three columns on one baseline are
+        // one row here — only what stands over the emptied line counts)
+        const over = row.items.filter(q => q.pdf.x < row.under.x1 && q.pdf.x + q.pdf.width > row.under.x0);
+        const tail = over[over.length - 1];
+        if (!tail || !/[.!?:;…]["'”’)\]]*\d*\s*$/.test(String(edits[tail.id]?.text ?? tail.str))) return;
+        over.forEach(q => out.add(q.id));
       });
     });
     return out;
