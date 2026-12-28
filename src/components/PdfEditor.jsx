@@ -845,7 +845,10 @@ function itemsOf(page, content, viewport, n, fonts, inks, runs, walls) {
     // the line under it was changed and saved, and came back ragged)
     const face = (q) => String(fonts?.[q.fontKey]?.name || q.fontKey).replace(/^[A-Z]{6}\+/, '').replace(/-\d{3,}$/, '');
     const copy = (q) => /-\d{3,}$/.test(fonts?.[q.fontKey]?.name || '');
-    const flush = items.some(b => b !== a && b.pdf && !b.pdf.angle && (b.fontKey === a.fontKey || ((copy(a) || copy(b)) && face(a) === face(b))) && bare(b.str) !== bare(a.str) && b.str.trim().split(/\s+/).length >= 3
+    // (or two fonts of one name — a standard font, the page's and the one
+    // this editor wrote a changed line in: "Helvetica" both)
+    const named = (p, q) => !!fonts?.[p.fontKey]?.name && fonts[p.fontKey].name === fonts?.[q.fontKey]?.name;
+    const flush = items.some(b => b !== a && b.pdf && !b.pdf.angle && (b.fontKey === a.fontKey || ((copy(a) || copy(b)) && face(a) === face(b)) || named(a, b)) && bare(b.str) !== bare(a.str) && b.str.trim().split(/\s+/).length >= 3
       && Math.abs(b.pdf.size - a.pdf.size) < 0.02 * a.pdf.size && Math.abs(b.pdf.y - a.pdf.y) > 0.5 && Math.abs(b.pdf.y - a.pdf.y) < 3.2 * a.pdf.size
       && Math.abs(b.pdf.x - a.pdf.x) < 1 && Math.abs(b.pdf.x + b.pdf.width - a.pdf.x - a.pdf.width) < 0.75);
     // (ending within three quarters of a point: at a point and a half two
@@ -1079,6 +1082,14 @@ function markAligned(items, pageMid, walls = []) {
     // one chance meeting. "Plain left" in a band at the left margin ended
     // where "Balance" under it does, was held by its right end and, made
     // longer, ran off the paper's left edge.)
+    // (a long value in a column of right-held ones — an address under a
+    // name and over a date, each ending where the others do and starting
+    // somewhere else: no paragraph's lines. Six words made it "prose",
+    // held by its start: made shorter it stood left of its column.)
+    else if (prose && !lefts && rights >= 2 && (() => {
+      const mates = lines.filter(b => b !== a && Math.abs(endOf(b) - endOf(a)) < 0.75 && Math.abs(b.pdf.y - a.pdf.y) < 4.5 * em && Math.abs(b.pdf.size - em) < 0.1 * em && b.str.trim().split(/\s+/).length < 6);
+      return mates.length >= 2 && mates.every(b => Math.abs(b.pdf.x - a.pdf.x) > 2 && mates.every(o => o === b || Math.abs(o.pdf.x - b.pdf.x) > 2));
+    })()) a.align = 'right';
     else if (!prose && rights && (rights > lefts || (rights === lefts && a.str.length <= 16 && NUMBER_LIKE.test(a.str)))
       && !(rights === 1 && !NUMBER_LIKE.test(a.str) && lines.filter(b => b !== a && Math.abs(b.pdf.x - a.pdf.x) < 2.5).length >= 2)) a.align = 'right';
     // Centred: its middle lines up with other lines' middles and neither
@@ -1296,6 +1307,8 @@ async function picturesOf(page, OPS) {
   out.edges = edges;
   let stroke = [0, 0, 0];
   let lineW = 1;
+  let dash = null; // (the dash pattern strokes are drawn with, if any)
+  const dashed = [];
   const ruled = (op, box) => {
     if (!box || !OPS) return;
     const filled = op === OPS.fill || op === OPS.eoFill || op === OPS.fillStroke || op === OPS.eoFillStroke;
@@ -1321,6 +1334,16 @@ async function picturesOf(page, OPS) {
       const y1 = Math.max(a[1], b[1]);
       walls.push({ x: x0, y0, y1 }, { x: x1, y0, y1 });
       edges.push({ x0, x1, y: y0 }, { x0, x1, y: y1 });
+      return;
+    }
+    // (a leader drawn as one dashed stroke — ReportLab's `setDash`, a
+    // form's dotted rule from a label to its value: a row of marks at the
+    // dash's pitch, as a browser's dots are. A value made longer was
+    // written over it, the dots showing between its words.)
+    if (stroked && !filled && colour && dash && dash.length && dash[0] > 0 && Math.abs(b[1] - a[1]) < 0.01 && x1 - x0 >= 10 && lineW * Math.abs(ctm[3]) <= 2) {
+      const sx = Math.abs(ctm[0]);
+      const h = lineW * Math.abs(ctm[3]);
+      dashed.push({ x0, x1, y: a[1] - h / 2, s: h, w: dash[0] * sx, pitch: (dash[0] + (dash[1] ?? dash[0])) * sx, ink: colour });
       return;
     }
     // (a dot of a dotted leader — a browser's dotted border: a row of tiny
@@ -1433,8 +1456,8 @@ async function picturesOf(page, OPS) {
     const args = list.argsArray[i];
     // (the text state goes with the rest: a piece's letter stretch, set
     // inside a saved state, was still on for every run after it)
-    if (fn === OPS.save) stack.push({ ctm, fill, mode, stroke, lineW, hScale, charSpace, wordSpace });
-    else if (fn === OPS.restore) ({ ctm, fill, mode, stroke = stroke, lineW = lineW, hScale = hScale, charSpace = charSpace, wordSpace = wordSpace } = stack.pop() || { ctm, fill, mode });
+    if (fn === OPS.save) stack.push({ ctm, fill, mode, stroke, lineW, hScale, charSpace, wordSpace, dash });
+    else if (fn === OPS.restore) ({ ctm, fill, mode, stroke = stroke, lineW = lineW, hScale = hScale, charSpace = charSpace, wordSpace = wordSpace, dash = dash } = stack.pop() || { ctm, fill, mode });
     else if (fn === OPS.transform) ctm = compose(ctm, args);
     else if (fn === OPS.paintFormXObjectBegin) { stack.push({ ctm, fill, mode }); if (args?.[0]) ctm = compose(ctm, args[0]); }
     else if (fn === OPS.paintFormXObjectEnd) ({ ctm, fill, mode } = stack.pop() || { ctm, fill, mode });
@@ -1442,6 +1465,7 @@ async function picturesOf(page, OPS) {
     else if (fn === OPS.setStrokeRGBColor) stroke = hex(args?.[0]);
     else if (fn === OPS.setStrokeColorN || fn === OPS.setStrokeColor) stroke = null;
     else if (fn === OPS.setLineWidth) lineW = args?.[0] ?? 1;
+    else if (fn === OPS.setDash) dash = Array.isArray(args?.[0]) && args[0].length ? args[0].slice() : null;
     else if (fn === OPS.constructPath) ruled(args?.[0], args?.[2]);
     else if (fn === OPS.setFillColorN || fn === OPS.setFillColor) fill = null; // (a pattern: no one colour)
     else if (fn === OPS.setTextRenderingMode) mode = args?.[0] ?? 0;
@@ -1482,6 +1506,7 @@ async function picturesOf(page, OPS) {
     if (j - i >= 5) out.leaders.push({ x0: dots[i].x, x1: dots[j].x + dots[j].s, y: dots[i].y, s: dots[i].s, pitch: (dots[j].x - dots[i].x) / (j - i), ink: dots[i].ink });
     i = j + 1;
   }
+  out.leaders.push(...dashed);
   return out;
 }
 
@@ -4131,13 +4156,13 @@ export default function PdfEditor({ active }) {
             if (l.x0 > was1 - 1 && l.x0 - was1 < 1.5 * raw.pdf.size) {
               const gap = Math.max(1, l.x0 - was1);
               if (now1 + gap > l.x0) page.drawRectangle({ x: l.x0 - pad, y: l.y - pad, width: Math.min(l.x1 + pad, now1 + gap) - l.x0 + pad, height: l.s + 2 * pad, color: color(edit.bg), borderWidth: 0 });
-              else for (let dx = l.x0 - l.pitch; dx > now1 + gap - 0.01; dx -= l.pitch) page.drawRectangle({ x: dx, y: l.y, width: l.s, height: l.s, color: ink(l.ink), borderWidth: 0 });
+              else for (let dx = l.x0 - l.pitch; dx > now1 + gap - 0.01; dx -= l.pitch) page.drawRectangle({ x: dx, y: l.y, width: l.w || l.s, height: l.s, color: ink(l.ink), borderWidth: 0 });
             }
             // (the leader before them: a page number held by its right end)
             if (l.x1 < was0 + 1 && was0 - l.x1 < 1.5 * raw.pdf.size) {
               const gap = Math.max(1, was0 - l.x1);
               if (now0 - gap < l.x1) page.drawRectangle({ x: Math.max(l.x0 - pad, now0 - gap), y: l.y - pad, width: l.x1 + pad - Math.max(l.x0 - pad, now0 - gap), height: l.s + 2 * pad, color: color(edit.bg), borderWidth: 0 });
-              else for (let dx = l.x1 - l.s + l.pitch; dx + l.s < now0 - gap + 0.01; dx += l.pitch) page.drawRectangle({ x: dx, y: l.y, width: l.s, height: l.s, color: ink(l.ink), borderWidth: 0 });
+              else for (let dx = (l.w ? l.x0 + Math.ceil((l.x1 - l.x0) / l.pitch) * l.pitch : l.x1 - l.s + l.pitch); dx + (l.w || l.s) < now0 - gap + 0.01; dx += l.pitch) page.drawRectangle({ x: dx, y: l.y, width: l.w || l.s, height: l.s, color: ink(l.ink), borderWidth: 0 });
             }
           });
         }

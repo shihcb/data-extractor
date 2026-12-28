@@ -3149,6 +3149,40 @@ Editing in the PDF editor:
   its own) (`casedOnly`). As before: "iPhone" → "iPad" goes in as
   typed everywhere, "VAT" → "GST" gives "Gst" for "Vat", "the" → "a"
   "A CAT" for "THE CAT". fn.mjs: 42.
+- Two new documents, ten replacements each, the save beside the
+  original, read back (svs / sv2 / sv3), find, a round trip: an
+  itinerary email printed from a browser (Chromium, scratch
+  `mkitin.mjs` → itin.pdf: the print header and footer, From / Sent /
+  To / Subject, a table of flights with a second small line in some
+  cells, totals at the right, justified small print) — right all
+  through (round trip 4 lines off); and an insurance schedule
+  (ReportLab on a canvas, `mkins.py` → ins.pdf: two columns of label
+  and value with a dashed rule between, the values flush right, a
+  boxed premium, justified small print). What that one showed, put
+  right:
+  a leader drawn as one dashed stroke (`setDash`) is a leader as a
+  browser's row of dots is (`picturesOf`: the dash pattern is followed
+  through save / restore; a thin level stroke with one, 10pt and more,
+  is a row of marks `w` wide at the dash's pitch): the save covers it
+  where a longer value or label reaches over it and goes on with its
+  marks where they're shorter. "Ms Olivia Carter" → "Dr Olivia J.
+  Carter-Smith" was written over the dots, which showed between its
+  words; "Graphic designer" → "Designer" left a gap;
+  a long value in a column of right-held ones — the address, six
+  words, under the name and over the date of birth, each ending where
+  the others do and starting somewhere else — is held by its right
+  end (`markAligned`: two lines and more within 4.5 lines end where it
+  does, none starts where it or another of them starts): "prose" by
+  its six words, it was held by its start, and made shorter stood left
+  of its column. bill.pdf's "12 Feb – 11 Mar 2024" at the right margin
+  is right-held by it too (no other line of 33 files changes; the
+  baselines as they were);
+  a justified line in a standard font this editor rewrote is told by
+  the line beside it in the page's own font of that name ("Helvetica"
+  both: `itemsOf`'s flush rule, `named`).
+  Left: on screen a shortened value shows no new dashes until saved
+  (as with dots); "19 july" doesn't find "19 Jul" (a month's short
+  form: with the dates in other forms, not built unasked).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
