@@ -464,12 +464,27 @@ export function replaceAlong(parts, query, replacement, opts, seps) {
   // the upper in its first piece of the phrase, the lower in its own
   // first — "at two" / "o'clock" given six words had them all on the
   // upper row, set tiny and off the card.
-  const lower = opts?.wrapAt;
+  // (or a raised mark the phrase runs over — `markAt`: the piece after a
+  // footnote's number, which stays after the word it followed: "three
+  // places.¹ The repairs" given "four places. All of the repairs" had
+  // them all before the mark)
+  const lower = opts?.wrapAt ?? (opts?.markAt || []).find(m => m > i && m <= j);
   let split = 0;
   if (!shared && lower > i && lower <= j && put.length >= 2) {
     const upper = counts.slice(0, lower - i).reduce((a, b) => a + b, 0);
     const total = counts.reduce((a, b) => a + b, 0);
-    if (upper > 0 && upper < total) split = Math.min(put.length - 1, Math.max(1, Math.round(put.length * upper / total)));
+    if (upper > 0 && upper < total) {
+      split = Math.min(put.length - 1, Math.max(1, Math.round(put.length * upper / total)));
+      // (where the old words before it end a sentence or a clause, the
+      // new ones part at the same mark, the nearest such)
+      const end = (words(joined.slice(s, e))[upper - 1] || '').slice(-1);
+      if (/[.,;:!?)”’"]/.test(end)) {
+        const near = (ok) => put.map((w, k) => (k < put.length - 1 && ok(w) ? k + 1 : 0)).filter(Boolean).sort((x, y) => Math.abs(x - split) - Math.abs(y - split))[0];
+        // (or at another mark, when the new words haven't that one)
+        const at = near(w => w.endsWith(end)) || near(w => /[.,;:!?]$/.test(w));
+        if (at) split = at;
+      }
+    }
   }
   const out = parts.slice();
   // Two pieces that meet inside a word — small capitals' big first letter

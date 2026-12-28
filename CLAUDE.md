@@ -3235,6 +3235,21 @@ Editing in the PDF editor:
   paragraph could re-break (no line free under it; a row ending in a
   footnote mark keeps its words); a tag's longer words are set tiny
   inside its pill.
+- Round trips looked at: itin, ins, pack — right (the first save and
+  the way back). A phrase over a raised mark, the rest: replaced by
+  another number of words, they all went before the mark ("three
+  places.¹ The repairs" → "four places. All of the repairs¹ were").
+  The mark stays after the word it followed (`replaceAlong`'s `markAt`,
+  from `unmarked`: the piece after the mark, as `wrapAt` is the lower
+  row's first): the new words part where the old ones before the mark
+  ended — at the same mark of punctuation, the nearest such to their
+  share by words; at another one when the new words haven't that; by
+  their share alone with none. "four places.¹ All of the repairs
+  were", "several different places.¹ The repairs", "places,¹ and so the
+  repairs". "replace" one by one takes it in one step and one undo
+  (k1.mjs). fn.mjs: 45.
+  Left: a phrase over a mark and on down to the next row isn't found
+  (`wrapPass` takes its rows whole).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

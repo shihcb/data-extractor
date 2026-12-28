@@ -6582,15 +6582,16 @@ export default function PdfEditor({ active }) {
     if (!row.items.some(mark)) return null;
     const items = [];
     const seps = [];
+    const markAt = [];
     let gap = '';
     row.items.forEach((q, k) => {
       if (k) gap = gap || row.seps[k - 1];
-      if (mark(q, k)) return;
+      if (mark(q, k)) { markAt.push(items.length); return; }
       if (items.length) seps.push(gap);
       items.push(q);
       gap = '';
     });
-    return items.length > 1 ? { ...row, items, seps } : null;
+    return items.length > 1 ? { ...row, items, seps, markAt } : null;
   };
   const rowHits = (row0, seen, o) => {
     let row = row0;
@@ -6688,7 +6689,7 @@ export default function PdfEditor({ active }) {
     // looked for would be found there again, for good)
     for (let n = 0; n < row.hits; n++) {
       const parts = row.items.map(now);
-      const done = replaceAlong(parts, findText, replaceText, { ocr: row.items.some(ocrRead), whole: wholeWords, loose: nearly, sizes: row.items.map(q => q.pdf.size), wrapAt: row.wrapAt }, row.seps);
+      const done = replaceAlong(parts, findText, replaceText, { ocr: row.items.some(ocrRead), whole: wholeWords, loose: nearly, sizes: row.items.map(q => q.pdf.size), wrapAt: row.wrapAt, markAt: row.markAt }, row.seps);
       if (!done) return;
       // (two rows: the lower one doesn't start with the space its first
       // words are left with)
