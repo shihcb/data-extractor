@@ -481,7 +481,12 @@ function linesOf(content, inks, runs, walls) {
     // told as justified, and came back ragged, the tab a single space)
     if (!wall || !wall.y1) {
       const along = on.filter(r => (r.t || '').trim()).sort((p, q) => p.x - q.x);
-      if (along.length > 1 && (!wall || wall.x < along[1].x) && Math.abs(along[0].x - l.e) < 0.5 && /^(\(?([a-z]{1,4}|\d{1,3})[.)]|\[\d{1,3}\]|\d{1,2}(\.\d{1,2}){1,3}\.?)$/i.test(along[0].t.trim()) && along[1].x - along[0].x > 1.2 * l.size) { wall = { x: along[1].x - 0.05 }; marked = true; }
+      // (a mark starts its row: after words on its line — "Signed for the
+      // board:" and then "O. Carter", written a word a run by an earlier
+      // save — "O." is an initial; parted from the name, their underline
+      // was no line's and stayed behind when they moved)
+      const starts = !lines.some(o => o !== l && !o.angle && Math.abs(o.f - l.f) < 0.5 && o.e < l.e && l.e - (o.e + (o.reach ?? o.width)) < 1.2 * l.size);
+      if (starts && along.length > 1 && (!wall || wall.x < along[1].x) && Math.abs(along[0].x - l.e) < 0.5 && /^(\(?([a-z]{1,4}|\d{1,3})[.)]|\[\d{1,3}\]|\d{1,2}(\.\d{1,2}){1,3}\.?)$/i.test(along[0].t.trim()) && along[1].x - along[0].x > 1.2 * l.size) { wall = { x: along[1].x - 0.05 }; marked = true; }
     }
     if (!wall) return [l];
     const after = on.filter(r => r.x > wall.x && (r.t || '').trim()).sort((p, q) => p.x - q.x)[0];
@@ -3022,6 +3027,18 @@ export default function PdfEditor({ active }) {
         // contents' or an agenda's lines all end where their dots do: its
         // words were spread out when the dots were made up again, and the
         // dots ran into the time after them)
+        // (a line in the PDF's own font as this editor wrote it — named
+        // …-1234 — says itself whether it's justified: the editor's mark,
+        // a word spacing on its runs. With none it isn't, whatever ends
+        // where it does: a paragraph's last line made longer, its words
+        // just filling the column, came back spread right across it)
+        if (pictures?.runs) {
+          items.forEach((it) => {
+            if (!it.just || it.just.hard || !it.pdf || it.pdf.angle || !/-\d{3,}$/.test(fonts?.[it.fontKey]?.name || '')) return;
+            const on = pictures.runs.filter(r => Math.abs(r.y - it.pdf.y) < 0.5 && r.x > it.pdf.x - 0.5 && r.x < it.pdf.x + it.pdf.width - 0.5 && (r.t || '').trim());
+            if (on.length > 1 && !on.some(r => r.tw > 0.02 * it.pdf.size)) delete it.just;
+          });
+        }
         items.forEach((it) => { if (it.just && !it.just.hard && /([.…·_-])\1{5,}\s*$/.test(it.str || '')) delete it.just; });
         // (nor words set evenly apart by their letter-spacing — an
         // invitation's line of spaced capitals, centred: its new words
@@ -4098,7 +4115,7 @@ export default function PdfEditor({ active }) {
         // "this line is justified". Opened again, a rewritten row's last
         // piece and an indented clause had no neighbour to be told by, and
         // came back short of their margin.)
-        const justMark = original && raw.just && !item.restyled && !wordGap ? 0.05 * size : 0;
+        const justMark = original && (raw.just || flushTo) && !item.restyled && !wordGap && (!lastNow.has(item.id) || raw.just?.hard) ? 0.05 * size : 0;
         const spaced = squeeze !== 1 || track || wordGap || justMark;
         if (spaced) {
           page.pushOperators(pushGraphicsState());

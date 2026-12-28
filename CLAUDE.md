@@ -2729,6 +2729,25 @@ Editing in the PDF editor:
   columns' paragraphs' last lines ("…Part 1 ends here.") come back
   spread flush; the underlined "O. Carter" has its rule from mid-word
   to past its end.
+- word3.pdf's round trip, put right (it comes back as the original
+  looks now):
+  the columns' last lines came back spread flush. Made longer by the
+  first save, such a line's words just filled the column: it ended
+  where its neighbours do and was "justified by a neighbour". A line
+  in the PDF's own font as this editor wrote it (named …-1234) says
+  itself whether it's justified — the editor's mark, a word spacing on
+  its runs: with none it isn't, whatever the rules before say (the
+  open, before the leaders' pass; not `hard` lines). So the mark is
+  also written on the wrap's flush first line (`flushTo`), and not on
+  a line that's its paragraph's last now (`lastNow`).
+  The underlined "O. Carter" after "Signed for the board:" had its
+  rule left behind: once saved (a word a run), "O." passed for a
+  list's mark — a letter and a full stop, the words 1.2em on — and was
+  parted from "Carter"; their rule, as long as both, was then no
+  line's. A mark starts its row (`cells`' `starts`: nothing ends just
+  before it on its baseline).
+  The jc / al / al-new / line-count baselines and txt as they were;
+  round trips of word3 / chrome2 / pb / contract / word / rl9 too.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
