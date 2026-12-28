@@ -2825,6 +2825,18 @@ Editing in the PDF editor:
   <file> <find> <replace> <regex>` prints the boxes on screen in pt,
   against `pdftotext -bbox` of the save). A shared row made longer
   within its room: screen and save alike (rent.pdf's bold name).
+- The shared rows have a check of their own (scratch `swaps.sh`, run
+  inside srv.sh: seven same-width swaps in rows of pieces — rent, judg
+  ×2, rl9, min, contract, pr — each "N words, 0 moved"; pr 1, half a
+  point): run after any change to the pushes' chain loop. It caught the
+  last change at once: with the pieces before the first changed one
+  counted at their width on the page (right for `rowFit`), the shared
+  row gave them a share on top, and an unchanged piece's words all
+  moved (rent.pdf: 15 words). In a shared row every justified piece is
+  taken by its words (`nats`), those before the changed one too — the
+  whole row evenly spaced — but for a heading of a word or two before
+  them ("3.  Audit.": a tab's width in it), which stays as it stands
+  (`rigid`). rent.pdf's first row after "the" → "the very": even, flush.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

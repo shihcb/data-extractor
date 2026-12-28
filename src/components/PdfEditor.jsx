@@ -4787,14 +4787,21 @@ export default function PdfEditor({ active }) {
             // wide — "The   Defendant   relies   on" — beside an italic
             // name at ordinary spacing.)
             const texts = chain.map(q => (own(q)?.text ?? q.str).trim());
-            const spaces = chain.map((q, k) => (q.just && !q.just.hard ? (texts[k].match(/ /g) || []).length : 0));
+            // (every justified piece by its words, those before the first
+            // changed one too: the whole row evenly spaced)
+            // (not a heading of a word or two before them — "3.  Audit.",
+            // a tab's width inside it: that one stays as it stands)
+            const gapsIn = chain.map((q, k) => (q.just && !q.just.hard ? (texts[k].match(/ /g) || []).length : 0));
+            const rigid = (k) => k < first && gapsIn[k] < 2;
+            const nats = chain.map((q, k) => (k < first && !rigid(k) && q.just && !q.just.hard ? Math.min(q.pdf.width, widthOf(bare(q), q.str)) : nows[k]));
+            const spaces = gapsIn.map((n, k) => (rigid(k) ? 0 : n));
             const all = spaces.reduce((t, n) => t + n, 0);
-            const spare = was - sum;
+            const spare = was - nats.reduce((t, w) => t + w, 0);
             if (all > 0 && spare > 0.5 && sum + gaps >= justFill(texts[texts.length - 1]) * (was + gaps)) {
               let x = chain[0].pdf.x;
               chain.forEach((q, k) => {
                 if (k) x += q.pdf.x - chain[k - 1].pdf.x - chain[k - 1].pdf.width;
-                const width = nows[k] + (spare * spaces[k]) / all;
+                const width = nats[k] + (spare * spaces[k]) / all;
                 shareMap.set(q.id, { dx: x - q.pdf.x, width, movers: chain.slice(0, k) });
                 x += width;
               });
