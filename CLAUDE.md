@@ -2996,6 +2996,17 @@ Editing in the PDF editor:
   O T H O U S A N D") and the saved one as words, so the two lists
   don't pair. For spaced print compare the rows' ends
   (`pdftotext -bbox`, min and max x a row), not kw.py's count.
+- A letter-spaced line written in the PDF's own font ends at its last
+  letter (the save's `lay`: the spacing after the last letter is no
+  part of its width, as the page's own lines are read) — a justified
+  one was spread to end a letter-spacing short of its margin, each
+  word a hair to the left; this takes in the round before's `written`
+  less one `Tc`. ls2's "committee" → "commitete" in a whole justified
+  line: 0 moved (in swaps.sh now: eight). What's left in ls2's swaps
+  isn't letter-spacing: "neighbour," is 1.2pt wider once rewritten
+  (the browser kerned "r," — kerning isn't written), and the row with
+  the link is stretched by a hair the page doesn't say (0.015em a
+  space, under what tells a browser's justified row): half a point.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

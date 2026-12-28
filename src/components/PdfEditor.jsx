@@ -3920,6 +3920,10 @@ export default function PdfEditor({ active }) {
               if (ch === ' ' || ch === '\u00a0') { flush(); newWidth += space; } else word += ch;
             }
             flush();
+            // (the line ends at its last letter, as the page's own lines
+            // are read: the spacing after it is no part of its width — a
+            // justified line was spread to end a letter-spacing short)
+            if (track > 0 && newWidth > track) newWidth -= track;
           };
           lay(0);
           const gaps = gapsIn(drawnText);
@@ -4028,7 +4032,7 @@ export default function PdfEditor({ active }) {
         // rewritten one stood that much further on — half a point a piece
         // along a letter-spaced row)
         // (not a piece spread to its share: that one is as wide as its share)
-        if (pass === 0) written.set(raw.id, newWidth - (original && track > 0 && newWidth > track && !(justTo && Math.abs(newWidth - justTo) < 0.05) ? track : 0));
+        if (pass === 0) written.set(raw.id, newWidth);
         // (its drawn underline: painted over where it was; a new one goes
         // under the words as they are now)
         const ruleOver = (r) => page.drawRectangle({ x: r.x0 - 0.4, y: r.y - r.h / 2 - 0.4, width: r.x1 - r.x0 + 0.8, height: r.h + 0.8, color: color(edit.bg), borderWidth: 0 });
