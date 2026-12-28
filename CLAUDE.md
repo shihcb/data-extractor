@@ -3063,6 +3063,22 @@ Editing in the PDF editor:
   The tools: cmpx.py can't take ss-<name>.png of an A5 page — paste
   the screen (scaled to the save's width) beside `pdftoppm -r 150` of
   the save with PIL instead.
+- Saved files read back, as a sweep (scratch `svs.sh <file> <word>
+  <swapped>…` inside srv.sh: same-width swaps with e19.mjs, then the
+  saved file's lines — `lines.mjs | lq.py` — against the original's by
+  `sv.py`: a line gone or new, its end moved 1.5pt, its `letter`,
+  `just` or align changed) on badge, tkt, bill, home, poster, inv2,
+  prog, ds, news, cert, menu, gov, three swaps each: every line of
+  every file reads as it did (bill.pdf's chart label "Mar" loses its
+  flush-right mark: one of the two lines it ended with moved a hair).
+  What it showed, in find: "Harbour" → "Harbor" made the address
+  "bulletin@oldharbour.example" "bulletin@oldHarbor.example". Words
+  and replacement both typed in ordinary case (a capital only where a
+  word starts), the new ones go in small where the words found stand
+  all in small letters (`casedOnly`: three letters and more) — inside
+  an address, a common noun in a sentence. Typed small and replaced by
+  a capital ("harbour" → "Harbor"), or with a capital inside
+  ("iPhone"), it goes in as typed. fn.mjs: 36.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

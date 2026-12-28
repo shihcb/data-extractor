@@ -234,6 +234,16 @@ function casedOnly(replacement, was, query = '') {
   // (three letters and more each: not "UK" → "EU")
   const shout = (t) => { const l = t.match(/\p{L}/gu) || []; return l.length >= 3 && l.every(ch => ch === ch.toUpperCase()) && l.some(ch => ch !== ch.toLowerCase()); };
   if (replacement && query && shout(replacement) && shout(query) && (was.match(/\p{L}/gu) || []).some(ch => ch !== ch.toUpperCase())) return cased(replacement.toLowerCase(), was, '');
+  // Both typed in ordinary case — "Harbour" → "Harbor", a capital only
+  // where a word starts — where the words found stand all in small
+  // letters (inside an email or a web address, a common noun in a
+  // sentence): the new ones go in small too. "bulletin@oldharbour.example"
+  // came out "bulletin@oldHarbor.example".
+  if (replacement && query && replacement !== replacement.toLowerCase() && query !== query.toLowerCase()) {
+    const titledAll = (t) => t.split(/[^\p{L}\p{N}]+/u).filter(Boolean).every(w => w.slice(1) === w.slice(1).toLowerCase());
+    const l = was.match(/\p{L}/gu) || [];
+    if (titledAll(replacement) && titledAll(query) && l.length >= 3 && l.every(ch => ch === ch.toLowerCase())) return replacement.toLowerCase();
+  }
   if (!replacement || replacement !== replacement.toLowerCase() || replacement === replacement.toUpperCase()) return replacement;
   const letters = was.match(/\p{L}/gu) || [];
   if (!letters.length) return replacement;
