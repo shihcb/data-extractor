@@ -3189,6 +3189,23 @@ Editing in the PDF editor:
   rd / mk / ra; the editor's own — rb 19, swaps, r7, ed, e2–e23, e12,
   g9 — the round before): all pass. Script-side as before: r20's 401;
   r32–r34 not run.
+- A packing list from a spreadsheet (openpyxl → LibreOffice Calc,
+  scratch `mkpack.py` → pack.pdf: a merged title, two merged address
+  cells that wrap, white headings on a dark fill, a wrapped description,
+  numbers at the right, a totals row, a wrapped note), ten replacements,
+  read back (svs / sv2 / sv3 all 0), find ("hafenstrasse" finds
+  "Hafenstraße", a phrase over the wrapped cell's two lines, "total
+  670" over two cells), a round trip (0 lines off): right all through.
+  Leaders on screen as the save has them (`leadEls` where a line is
+  drawn: the page's `leaders` beside a changed line — a browser's dots,
+  a dashed stroke): covered (a `PicCover`) where the new words reach
+  over them, gone on with at their own pitch where they stop short (a
+  `.pdf-rule` with a repeating gradient: a mark `w` wide a pitch). On
+  screen "Date of birth" → "Born" left a blank up to the old dots, and
+  "Ms Olivia Carter" made longer touched them, until the file was
+  saved. ins.pdf and gl.pdf's index: screen and save alike (the added
+  dots half a point high on screen). A dashed rule right across a page
+  (receipt, form2, gov) is no line's leader: nothing covered or added.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

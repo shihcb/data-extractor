@@ -7922,6 +7922,46 @@ export default function PdfEditor({ active }) {
                         />
                       )),
                     ] : null;
+                    // A leader beside the changed words (a row of dots or a dashed
+                    // rule up to a value): covered where the new words reach over
+                    // it, gone on with at its own pitch where they stop short —
+                    // as the save draws it. On screen a shortened label left a
+                    // blank up to the old dots, a longer value touched them.
+                    const leadEls = [];
+                    if (!typing && edit && !edit.style && edit.text !== raw.str && edit.text && !raw.box.turn && !fit?.wrap && raw.view && p.leaders?.length && !raw.picture && !raw.added) {
+                      const size = raw.pdf.size;
+                      const near = p.leaders.filter(l => l.y > raw.pdf.y - 0.2 * size && l.y < raw.pdf.y + 0.6 * size);
+                      if (near.length) {
+                        const W = (cssWidthEm(look.css, edit.text) + (look.word || 0) * (edit.text.match(/ /g) || []).length + (look.track || 0) * [...edit.text].length) * item.pdf.size * (look.squeeze || 1) * narrowed;
+                        const was0 = raw.pdf.x;
+                        const was1 = raw.pdf.x + raw.pdf.width;
+                        const now0 = flushRight ? item.pdf.x + item.pdf.width - W : centred ? item.pdf.x + item.pdf.width / 2 - W / 2 : item.pdf.x;
+                        const now1 = now0 + W;
+                        const marks = (l, from, n, key) => {
+                          if (n < 1) return;
+                          const w = l.w || l.s;
+                          const rect = rectFor({ x0: from, x1: from + n * l.pitch, y0: l.y, y1: l.y + l.s }, raw.view);
+                          leadEls.push(<div key={`${item.id}-${key}`} className="pdf-rule over" style={{ left: `${rect.left}%`, top: `${rect.top}%`, width: `${rect.width}%`, height: `${rect.height}%`, background: `repeating-linear-gradient(to right, ${rgbCss(l.ink)} 0 ${(100 * w) / (n * l.pitch)}%, transparent ${(100 * w) / (n * l.pitch)}% ${100 / n}%)` }} />);
+                        };
+                        const hide = (l, x0, x1, key) => {
+                          if (x1 - x0 < 0.2) return;
+                          leadEls.push(<PicCover key={`${item.id}-${key}`} show rect={rectFor({ x0, x1, y0: l.y - l.s, y1: l.y + 2 * l.s }, raw.view)} bg={edit.bg} />);
+                        };
+                        near.forEach((l, k) => {
+                          if (l.x0 > was1 - 1 && l.x0 - was1 < 1.5 * size) {
+                            const gap = Math.max(1, l.x0 - was1);
+                            if (now1 + gap > l.x0) hide(l, l.x0 - l.s, Math.min(l.x1 + l.s, now1 + gap), `lead-a${k}`);
+                            else { const n = Math.floor((l.x0 - (now1 + gap) + 0.01) / l.pitch); marks(l, l.x0 - n * l.pitch, n, `lead-a${k}`); }
+                          }
+                          if (l.x1 < was0 + 1 && was0 - l.x1 < 1.5 * size) {
+                            const gap = Math.max(1, was0 - l.x1);
+                            const w = l.w || l.s;
+                            if (now0 - gap < l.x1) hide(l, Math.max(l.x0 - l.s, now0 - gap), l.x1 + l.s, `lead-b${k}`);
+                            else { const start = l.w ? l.x0 + Math.ceil((l.x1 - l.x0) / l.pitch) * l.pitch : l.x1 - l.s + l.pitch; marks(l, start, Math.floor((now0 - gap + 0.01 - w - start) / l.pitch) + 1, `lead-b${k}`); }
+                          }
+                        });
+                      }
+                    }
                     const under = (item.moved || (spills.current.get(item.id) && !typing)) && (typing || edit) ? (
                       <PicCover
                         key={`${item.id}-under`}
@@ -7951,7 +7991,7 @@ export default function PdfEditor({ active }) {
                     ) : null;
                     if (typing) {
                       const colors = draftColors;
-                      return [cover, under, ruleCover, (
+                      return [cover, under, ruleCover, leadEls, (
                         <LineInput
                           key={item.id}
                           itemId={item.id}
@@ -8068,7 +8108,7 @@ export default function PdfEditor({ active }) {
                     const combPitch = combN ? (raw.pdf.width / raw.pdf.size - 0.6) / (combN - 1) : 0;
                     const combMask = combPitch > 1.1 ? `repeating-linear-gradient(to right, #000 0, #000 0.85em, transparent 0.85em, transparent ${combPitch}em)` : null;
                     const patch = edit?.style?.mark ? MARK : edit?.bg;
-                    return [cover, under, ruleCover, (
+                    return [cover, under, ruleCover, leadEls, (
                       <TextItem
                         key={item.id}
                         data-item={item.id}
