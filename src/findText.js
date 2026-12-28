@@ -223,7 +223,10 @@ function casedOnly(replacement, was, query = '') {
   // ordinary case (a capital only where a word starts: not "iPhone").
   if (replacement && query && replacement !== replacement.toUpperCase() && query !== query.toUpperCase()) {
     const l = was.match(/\p{L}/gu) || [];
-    const caps = l.length >= 6 && l.every(ch => ch !== ch.toLowerCase() || ch === ch.toUpperCase()) && l.some(ch => ch !== ch.toLowerCase()) ;
+    // (two letters will do where the words looked for were typed with
+    // small letters in them: "Ltd" → "Limited" finds "LTD", "Mr" → "Dr"
+    // "MR SMITH" — the page's capitals are its own, not an acronym typed)
+    const caps = l.length >= (/\p{Ll}/u.test(query) ? 2 : 6) && l.every(ch => ch !== ch.toLowerCase() || ch === ch.toUpperCase()) && l.some(ch => ch !== ch.toLowerCase()) ;
     const plain = replacement.split(/[^\p{L}\p{N}]+/u).filter(Boolean).every(w => w.slice(1) === w.slice(1).toLowerCase());
     if (caps && plain && replacement !== replacement.toLowerCase()) return replacement.toUpperCase();
   }

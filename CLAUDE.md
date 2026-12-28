@@ -3133,6 +3133,22 @@ Editing in the PDF editor:
   (invite 1.6). The subset fonts a browser writes carry no kerning
   table to take it from.
   Original files read as before (33 files' lines, the baselines).
+- The second save, more files (sv2.sh on rent, min, pr, paper, lab,
+  mort, word, word3, lo3, rl4, chrome4, cv, gl): all line for line (gl's
+  kerning apart). And a longer change (scratch `sv3.sh <file>` inside
+  srv.sh: "the" → "the very", then the lines on rows the change didn't
+  touch against the original's, by sv3.py): contract, rent, judg, pr,
+  paper, word, word3, chrome2, chrome4, rl9, news, lab — every untouched
+  line where it was, with its `just`, `letter` and align.
+  Case in replace, probed as a person would (scratch `cs.mjs`, no
+  server): a short word the page has in capitals — "Acme LTD", "MR
+  SMITH", "E-MAIL US" — took its replacement in ordinary case ("Acme
+  Limited", "Dr SMITH", "Email US"): capitals wanted six letters (not
+  an acronym). Two will do where the words looked for were typed with
+  small letters in them ("Ltd", "Mr", "E-mail": the page's capitals are
+  its own) (`casedOnly`). As before: "iPhone" → "iPad" goes in as
+  typed everywhere, "VAT" → "GST" gives "Gst" for "Vat", "the" → "a"
+  "A CAT" for "THE CAT". fn.mjs: 42.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
