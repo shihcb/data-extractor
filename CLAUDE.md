@@ -2869,6 +2869,24 @@ Editing in the PDF editor:
   to `under`: nothing came up into it. The paragraph is back on the
   page's own breaks (news 3 lines off for 7). Found with debug lines
   after each of `under`'s tests (U0…U4: the one that drops the row).
+- A justified line written in a stand-in font says so in the file
+  too (the save's `stdMark`): there a word spacing does widen the
+  spaces, so the mark is one of 0.012pt — nothing to the eye — set
+  where the line isn't spread (narrowed to its room, or its words not
+  filling it); read back as justified by the just-by-spacing pass
+  (`std`: a run's `tw` between 0.0115 and 0.0125). rl9.pdf — a
+  ReportLab report in Times, justified, its rows of plain, bold,
+  italic and coloured pieces — came back from a round trip ragged all
+  through: narrowed by the first save, its rows had nothing to say
+  they were justified, and went back to full width unspread. It comes
+  back justified and flush (rtl/rl9.png). rl7 / rl8 (ragged prose, a
+  list) looked at: other breaks only. Round trips of rl4 / rl7 / rl8 /
+  rl9 / chrome2 / stmt / cert as they were (inv 8, noted now); swaps,
+  rb, g9 rl pass.
+  Left: in rl9's FIRST save some rows end 5pt short of the margin — an
+  unchanged italic piece only pushed along is narrowed twice (by the
+  row's factor, and squeezed again to its shoved room: `Tz` 90 beside
+  95).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

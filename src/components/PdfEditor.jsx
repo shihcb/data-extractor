@@ -2889,7 +2889,10 @@ export default function PdfEditor({ active }) {
           const words = it.str.trim().split(/\s+/).length;
           // (two words are enough where the page's `Tw` says it: a bold run
           // of three in a justified row was stretched to its width)
-          if (words < 2 || (words < 4 && !it.just && !pictures.runs.some(r => (r.tw > 0.02 * it.pdf.size || r.js1) && Math.abs(r.y - it.pdf.y) < 0.5 && Math.abs(r.x - it.pdf.x) < 0.5))) return;
+          // (this editor's mark on a line it wrote in a stand-in font: a
+          // word spacing of 0.012)
+          const std = (r) => r.tw > 0.0115 && r.tw < 0.0125;
+          if (words < 2 || (words < 4 && !it.just && !pictures.runs.some(r => (r.tw > 0.02 * it.pdf.size || r.js1 || std(r)) && Math.abs(r.y - it.pdf.y) < 0.5 && Math.abs(r.x - it.pdf.x) < 0.5))) return;
           // (a run that starts with a space a little before the piece — a
           // word processor's run after a bold name, "[<space> -404 <of> …]":
           // the piece's own run)
@@ -2916,7 +2919,7 @@ export default function PdfEditor({ active }) {
           // (this editor's own mark on a justified line it wrote word by
           // word: every run with a word spacing)
           if (on.length > 1 && /-\d{3,}$/.test(fonts?.[it.fontKey]?.name || '') && on.every(r => r.tw > 0.02 * it.pdf.size) && Math.abs(on[0].x - it.pdf.x) < 0.5) { it.just = { width: it.pdf.width, whole: true }; return; }
-          if (on.length === 1 && (on[0].tw > 0.02 * it.pdf.size || on[0].js) && (Math.abs(on[0].x - it.pdf.x) < 0.5 || led(on[0]))) { it.just = { width: it.pdf.width, whole: true }; return; }
+          if (on.length === 1 && (on[0].tw > 0.02 * it.pdf.size || on[0].js || std(on[0])) && (Math.abs(on[0].x - it.pdf.x) < 0.5 || led(on[0]))) { it.just = { width: it.pdf.width, whole: true }; return; }
           // (a short piece in a justified row — a bold name of two words
           // between the row's plain words: its one space is stretched too.
           // Written back with a plain space, "Carter" stood 4pt to the left.)
@@ -4130,12 +4133,17 @@ export default function PdfEditor({ active }) {
         // piece and an indented clause had no neighbour to be told by, and
         // came back short of their margin.)
         const justMark = original && (raw.just || flushTo) && !item.restyled && !wordGap && (!lastNow.has(item.id) || raw.just?.hard) ? 0.05 * size : 0;
-        const spaced = squeeze !== 1 || track || wordGap || justMark;
+        // (in a stand-in font, where a word spacing does widen the spaces:
+        // a hundredth of a point and a bit — nothing to the eye, and read
+        // back as the mark. A ReportLab report's justified rows, narrowed to
+        // fit longer words, came back ragged when the words were shortened.)
+        const stdMark = !original && raw.just && !item.restyled && !wordGap && (!lastNow.has(item.id) || raw.just?.hard) ? 0.012 : 0;
+        const spaced = squeeze !== 1 || track || wordGap || justMark || stdMark;
         if (spaced) {
           page.pushOperators(pushGraphicsState());
           if (squeeze !== 1) page.pushOperators(setCharacterSqueeze(squeeze * 100));
           if (track) page.pushOperators(setCharacterSpacing(track));
-          if (wordGap || justMark) page.pushOperators(setWordSpacing(wordGap || justMark));
+          if (wordGap || justMark || stdMark) page.pushOperators(setWordSpacing(wordGap || justMark || stdMark));
         }
         // (the PDF's own upright letters, slanted as the page had them)
         const sheared = original && item.slant ? { ySkew: degrees(12) } : null;
