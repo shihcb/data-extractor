@@ -2897,6 +2897,21 @@ Editing in the PDF editor:
   each row of rl9 has one factor and ends at the margin (284.6 / 283.7
   for 283.6); screen and save agree to under a point (dj.mjs).
   The jc baseline after last round's `std`: unchanged.
+- Round trips looked at: bill, ds, gl, head, dark right (other breaks
+  only). ls.pdf showed one thing, put right: its ragged first
+  paragraph came back with "morning." left at the start of the second
+  row, that row narrow and small. After the first save the second row
+  — narrowed to fit — reaches the paragraph's real edge, and the first
+  is shorter; "one row far longer than the next longest, of this
+  editor's writing, isn't the column's edge" took the first row's end
+  for the column, so its last word "wouldn't fit" back. A row narrowed
+  to fit (`Tz` between 76 and 99%) was fitted to its room: it is the
+  edge, or short of it (`edgeOf`'s `fitted`, and `columnOf`). ls 4
+  lines off for 10, word2 4 for 12; rb 19, swaps, chrome2 6, the
+  rest as they were.
+  Left in ls.pdf: the second row's pieces after the link stay a little
+  narrow after the round trip (a ragged row of four pieces: the old
+  `back` takes only a row whose words all fit at once).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both

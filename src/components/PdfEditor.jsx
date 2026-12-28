@@ -4615,7 +4615,7 @@ export default function PdfEditor({ active }) {
             // is its only full line was held to its next longest)
             const longest = block.find(h => h.end === ends[0]);
             const ours = !!longest && (longest.o.hscale < 0.99 || /-\d{3,}$/.test(doc.fonts?.[longest.o.fontKey]?.name || '') || (!doc.fonts?.[longest.o.fontKey]?.family && block.some(h => doc.fonts?.[h.o.fontKey]?.family)));
-            const end = ours && !(longest.o.just && !(longest.o.hscale < 0.99)) && ends[0] - ends[1] > 1.5 * em ? ends[1] : ends[0];
+            const end = ours && !(longest.o.just && !(longest.o.hscale < 0.99)) && !(longest.o.hscale > 0.76 && longest.o.hscale < 0.99) && ends[0] - ends[1] > 1.5 * em ? ends[1] : ends[0];
             const left = Math.min(...block.map(h => h.o.pdf.x));
             // (not lines that start with a label — "Date of birth: …", "NHS
             // number: …" under "Patient: …": a form's lines, each as long
@@ -6864,7 +6864,13 @@ export default function PdfEditor({ active }) {
           // "far longer" than its last line and the entry under it, so it
           // sent its last words down when changed back)
           const flush = !!longest && longest.some(q => q.just) && !longest.some(q => q.hscale < 0.99);
-          const wide0 = ours && !flush && ends.length >= 3 && ends[0] - ends[1] > 1.5 * r[0].pdf.size ? ends[1] : ends[0];
+          // (nor a row narrowed to fit — between 76 and 99%: it was fitted
+          // to its room, so it ends at the column's edge or short of it. A
+          // ragged paragraph's second row, narrowed by an earlier save, was
+          // "past its paragraph" beside a shorter first row: that one's end
+          // was the column, and it couldn't take its last word back up)
+          const fitted = !!longest && longest.some(q => q.hscale > 0.76 && q.hscale < 0.99);
+          const wide0 = ours && !flush && !fitted && ends.length >= 3 && ends[0] - ends[1] > 1.5 * r[0].pdf.size ? ends[1] : ends[0];
           return { base, column: wide0, edge: base + wide0 };
         };
         // (or a line this editor left short on an earlier save — in a font
