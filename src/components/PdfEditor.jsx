@@ -4712,7 +4712,11 @@ export default function PdfEditor({ active }) {
           const rooms = roomFor(i);
           const total = rooms.soft + rooms.tail + chain[0].pdf.width - chain[0].pdf.width;
           // (the room from the row's start: its first piece's, and what follows)
-          const room = Math.max(was, total - gaps);
+          // (a justified row ends at its column's edge: its room is to
+          // its own end — by the page's margin and half an em, a row of a
+          // justified paragraph ended 5pt past the lines around it)
+          const lastOne = chain[chain.length - 1];
+          const room = lastOne.just && !lastOne.just.hard ? was : Math.max(was, total - gaps);
           if (sum > was + 0.5 && sum > room + 0.5) {
             const factor = Math.max(0.75, room / sum);
             // (still past the paper's edge, or the next thing on its line:
@@ -6669,7 +6673,11 @@ export default function PdfEditor({ active }) {
         // paragraph a line now and then ends where a sentence does, and
         // "…for another year." / "The detail of…" is one paragraph)
         const ended = (r) => /[.!?:;\d]$/.test(r[r.length - 1].str.trim());
-        if (/^\p{Lu}/u.test(b[0].str.trim()) && ended(row) && blockOf(row).every(ended)) return null;
+        // (not after a justified row: the page spread it to the margin, so
+        // it wrapped there — "…held on 13" / "February were agreed…" is one
+        // sentence; taken for two entries, the row was spread wide with the
+        // words that belong on it left under it)
+        if (/^\p{Lu}/u.test(b[0].str.trim()) && ended(row) && !(row[row.length - 1].just && !row[row.length - 1].just.hard) && blockOf(row).every(ended)) return null;
         // (nor a list's next entry by its mark: "b. Order the materials"
         // under "a. Clear the ground…" took its last words)
         if (/^(\(?[a-z\d]{1,3}[.)]|[•◦▪‣–—*-])\s/iu.test(b[0].str.trim()) && !/^\d{1,3}\.\d/.test(b[0].str.trim())) return null;

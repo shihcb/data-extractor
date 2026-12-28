@@ -2748,6 +2748,22 @@ Editing in the PDF editor:
   before it on its baseline).
   The jc / al / al-new / line-count baselines and txt as they were;
   round trips of word3 / chrome2 / pb / contract / word / rl9 too.
+- Round trips looked at: pr.pdf right; paper.pdf other breaks only (a
+  paragraph a line shorter); min.pdf showed two things:
+  item 1 — a bold heading run into a justified row — came back with
+  "February were" left on the second row and the first spread wide:
+  once saved, the row ends "…held on 13" and the next starts
+  "February", which the guard against a list's entries (a capital
+  after a line ended by a full stop, colon or figure) took for two
+  entries. Not after a justified row (`under` in `reflow`): the page
+  spread it to the margin, so it wrapped there. min.pdf's round trip 0
+  lines off (4).
+  A justified row of several pieces fitted as one (`rowFit`) has its
+  room to its own old end, not to the page's margin and half an em.
+  Left: min.pdf's item 3 row still ends 3.9pt past its paragraph after
+  the first save (5.4 before): the row's widths as reckoned come a
+  hundredth under what the save writes; "1.  Minutes…" loses one of
+  its two spaces (MN2).
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
