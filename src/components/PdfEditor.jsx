@@ -1045,6 +1045,42 @@ function flowsOf(items) {
   return rows;
 }
 
+// A row's parts, cut where its pieces stand far apart (over 1.5em: the
+// next column on the same baseline), each with the part under it — an
+// ingredient's amount and name ("225 g" + "unsalted butter,") over the
+// name's second line ("softened"), beside a method's lines level with
+// them: as one row with the next column's words, the phrase broke off
+// there. Only the parts of rows that were cut, or whose part under was.
+const PARTS = new WeakMap();
+function partFlows(items) {
+  if (PARTS.has(items)) return PARTS.get(items);
+  const bases = basesOf(items);
+  const segs = [];
+  flowsOf(items).forEach((r) => {
+    let from = 0;
+    for (let k = 1; k <= r.items.length; k++) {
+      const a = r.items[k - 1];
+      const b = r.items[k];
+      if (b && b.pdf.x - (a.pdf.x + a.pdf.width) <= 1.5 * Math.max(a.pdf.size, b.pdf.size)) continue;
+      const part = r.items.slice(from, k);
+      segs.push({ items: part, seps: r.seps.slice(from, k - 1), cut: from > 0 || k < r.items.length, x0: part[0].pdf.x, x1: a.pdf.x + a.pdf.width, y: bases.get(part[0].id) ?? part[0].pdf.y, size: Math.max(...part.map(q => q.pdf.size)) });
+      from = k;
+    }
+  });
+  const out = [];
+  segs.forEach((a) => {
+    let b = null;
+    segs.forEach((q) => {
+      const down = a.y - q.y;
+      if (q === a || !(down > a.size * 0.5 && down < a.size * 3.5) || Math.abs(q.size - a.size) > 0.02 * a.size || !(q.x0 < a.x1 && q.x1 > a.x0)) return;
+      if (!b || q.y > b.y) b = q;
+    });
+    if (b && (a.cut || b.cut)) out.push({ ...a, under: b });
+  });
+  PARTS.set(items, out);
+  return out;
+}
+
 const LEADS = /^([.…·_-])\1{5,}/;
 function markAligned(items, pageMid, walls = []) {
   const lines = items.filter(it => it.pdf && !it.picture && !it.added && Math.abs(it.pdf.angle || 0) < 0.01 && it.pdf.width > 0);
@@ -6712,7 +6748,8 @@ export default function PdfEditor({ active }) {
     const firstWord = findKey.trim().split(/\s+/)[0];
     const name = loose ? 'wrapsLoose' : 'wraps';
     const seen = asked.current[name] || (asked.current[name] = new Map());
-    doc.pages.forEach(p => flowsOf(p.items).forEach((A) => {
+    const had = new Set();
+    doc.pages.forEach(p => [...flowsOf(p.items), ...partFlows(p.items)].forEach((A) => {
       const B = A.under;
       if (!B || (A.items.length === 1 && B.items.length === 1)) return;
       const items = [...A.items, ...B.items];
@@ -6729,6 +6766,8 @@ export default function PdfEditor({ active }) {
         seen.set(key, hits);
       }
       hits = hits.filter(([i, j]) => !(j === i + 1 && spans.some(sp => sp.a === items[i] && sp.b === items[j])));
+      // (once: a row's part and the whole row may both hold it)
+      hits = hits.filter(([i, j]) => { const k = items.slice(i, j + 1).map(q => q.id).join('\u0001'); if (had.has(k)) return false; had.add(k); return true; });
       if (!hits.length) return;
       rowSpans.push({ items, seps, hits: hits.length, wrapAt: nA });
       found += hits.length;

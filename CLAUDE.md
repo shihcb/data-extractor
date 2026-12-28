@@ -3304,6 +3304,22 @@ Editing in the PDF editor:
   twenty-four months" + "24" + "21.00"; "replace" takes it in one step
   and one undo. A piece holding both (a code: "SK 204") or a phrase of
   words only goes as before. fn.mjs: 49.
+- The find sweep, the rest of the older documents (rep2, tt, sr, cv,
+  menu, receipt, prog, recipe, home, man: forty searches of a label and
+  its value, a row's cells, a name and the line under it): all found
+  but what isn't a run of neighbours (a row's first and last cell, a
+  heading over its sub-heading) and one, put right: recipe.pdf's "225 g
+  unsalted butter, softened" — the amount and the name on one row, the
+  name's second line under it, and the method's lines level with them
+  in the next column. As one row with the method's words the phrase
+  broke off there. `partFlows` (with `flowsOf` in `wrapPass`): a row's
+  parts, cut where its pieces stand over 1.5em apart, each with the
+  part under it; a hit is taken once (`had`). Replaced by another
+  number of words, each row takes its share ("250 g salted butter," /
+  "at room temperature"). The hand counts on twelve files as they were;
+  big.pdf 4.7s / 4.3s.
+  The layout checks, not run for four find-only rounds: rb 19, swaps
+  (8), chrome2 6, ls 4, ls2 0, ls3 0 — as they were.
 - Close matches: when the words as typed are nowhere in the PDF (no
   line, no phrase down two lines or along a row), they're looked for once
   more with spaces and punctuation left out of the comparing on both
